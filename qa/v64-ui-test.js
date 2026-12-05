@@ -93,7 +93,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   if (panel.paused) fail('Select panel paused the game', srv);
   if (panel.top < panel.vh * 0.45) fail('Select panel covers the map centre (top ' + panel.top + ' mid ' + panel.mid + ')', srv);
   if (panel.gap > 8) fail('Select panel not docked to the bottom bar (gap ' + panel.gap + ')', srv);
-  const need = ['Army', 'Air', 'Sea', 'Builders', 'All'];
+  const need = ['VEHICLES', 'BOTS', 'AIR', 'COMMANDER'];
   if (!need.every(c => panel.cats.includes(c))) fail('missing category buttons: ' + JSON.stringify(panel.cats), srv);
   if (!panel.types.some(t => t.t === 'commander')) fail('owned types should list Commander: ' + JSON.stringify(panel.types), srv);
   if (panel.types.some(t => t.h < 44)) fail('type buttons too small: ' + JSON.stringify(panel.types), srv);
@@ -112,17 +112,17 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   if (!after.type.length || after.type.some(t => t !== 'commander')) fail('expected commander selected map-wide: ' + JSON.stringify(after), srv);
   console.log('ok one-tap type select closes panel', after);
 
-  // category: Builders should include the commander
+  // category: COMMANDER selects only the commander
   await p.evaluate(() => __ts.toggleSelPick());
   await p.waitForTimeout(150);
-  await p.evaluate(() => document.querySelector('#selPick [data-cat=builders]').click());
+  await p.evaluate(() => document.querySelector('#selPick [data-cat=commander]').click());
   await p.waitForTimeout(150);
   const bld = await p.evaluate(() => ({
     open: document.getElementById('selPick').classList.contains('show'),
     types: __ts.selected().map(id => { const e = __ts.state().ents.find(x => x.id === id); return e && e.type; })
   }));
   if (bld.open) fail('panel stayed open after a category tap', srv);
-  if (!bld.types.includes('commander')) fail('Builders should include the commander: ' + JSON.stringify(bld), srv);
+  if (!bld.types.includes('commander') || bld.types.some(typ => typ !== 'commander')) fail('COMMANDER should select only the commander: ' + JSON.stringify(bld), srv);
   console.log('ok category select', bld);
 
   // default: one-finger drag pans (selMode off)

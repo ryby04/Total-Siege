@@ -8,7 +8,7 @@
     { id: 'energy', title: 'Power your base', body: 'Build a Solar Collector or a Wind Turbine. The top bars are Metal (silver) and Energy (gold). Green numbers are income; red is what you are spending. If energy hits zero, building and firing slow to a crawl.' },
     { id: 'factory', title: 'Build a factory', body: 'Build a Vehicle Factory or a Bot Lab near your Commander. Factories are where your army is trained.' },
     { id: 'queue', title: 'Train and assist', body: 'Select the finished factory and queue a few units (tap Dart or Grunt several times). New units roll out of the factory and line up in formation; tap RALLY and then the map to send them somewhere else. Then select your Commander and tap the factory to assist — two workers finish units much faster.' },
-    { id: 'fight', title: 'Attack', body: 'Tap ARMY to grab every combat unit, or tap SELECT and pick Army (or hold SELECT). To drag a box, open SELECT and tap Box. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
+    { id: 'fight', title: 'Attack', body: 'Tap ARMY to grab land combat units (vehicles and bots, not aircraft), or tap SELECT and pick a group — VEHICLES, BOTS, or AIR — or hold SELECT for the land army. To drag a box, open SELECT and tap Box. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
     { id: 'reclaim', title: 'Reclaim a wreck', body: 'Wrecks hold leftover metal. Select your Commander, tap RECLAIM, then tap a wreck — there is one just beside your start. On a laptop you can also right-click a wreck.' },
     { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• Menu ☰ → FIELD GUIDE lists every unit and building with real stats. With one type selected, tap (i) on the selection panel.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or DESTRUCT a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
   ];
@@ -47,8 +47,8 @@
     ['Selecting', [
       ['Pick one unit or building', 'Tap it', 'Click it'],
       ['Box-select a group', 'Tap SELECT, then Box, then drag a box. Drag still pans when Box is off', 'Left-drag a box'],
-      ['All combat units, air, sea, or a type', 'Tap SELECT (bottom bar) and pick a group or type. Hold SELECT for the whole army', 'Same, or tap ARMY'],
-      ['All combat units (quick)', 'Tap ARMY, or hold SELECT', 'Tap ARMY'],
+      ['Vehicles, bots, air, or a type', 'Tap SELECT and pick VEHICLES, BOTS, or AIR (plus HOVER or NAVAL if you have them), then a type listed under that group. Aircraft stay under AIR and are not mixed into vehicles, bots, or the ARMY button. Hold SELECT or tap ARMY for the land combat army', 'Same, or tap ARMY'],
+      ['Land combat army (quick)', 'Tap ARMY, or hold SELECT — vehicles and bots only, not aircraft', 'Tap ARMY'],
       ['Control groups', 'Not on phone: use ARMY or SELECT', 'Ctrl/Alt + 1-9 sets a group, 1-9 picks it'],
       ['Cancel an order mode', 'Tap the lit button again', 'Esc or right-click']]],
     ['Building', [

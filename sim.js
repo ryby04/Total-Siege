@@ -1062,6 +1062,20 @@
   function income(S, p) { const pl = S.players[p]; return { m: pl.im, e: pl.ie, sm: pl.sm, se: pl.se }; }
   const afford = () => true; // TA-style: costs drain during construction
 
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps };
+  function selCategory(type) {
+    const d = D[type]; if (!d || d.kind !== 'unit') return null;
+    if (d.cls === 'air' || d.move === 'air') return 'air';
+    if (d.cls === 'bot') return 'bots';
+    if (d.cls === 'veh') return 'vehicles';
+    if (d.cls === 'hover' || d.move === 'hover') return 'hover';
+    if (d.cls === 'ship' || d.cls === 'sub' || d.move === 'ship') return 'naval';
+    if (d.cls === 'cmdr') return 'commander';
+    return null;
+  }
+  function isArmyUnit(type) {
+    const c = selCategory(type), d = D[type];
+    return !!d && (c === 'vehicles' || c === 'bots') && !d.W;
+  }
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

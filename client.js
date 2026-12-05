@@ -306,10 +306,17 @@
 
   // ---------- Select panel (categories + owned types, map-wide, does not pause) ----------
   const selPress = { t: 0, long: false };
-  const isBuilder = e => e.kind === 'unit' && D[e.type].W;
-  const isArmy = e => e.kind === 'unit' && !D[e.type].W && e.type !== 'commander';
-  const isAir = e => e.kind === 'unit' && e.cls === 'air';
-  const isSea = e => e.kind === 'unit' && (e.cls === 'ship' || e.cls === 'sub' || e.cls === 'hover');
+  const SEL_CATS = [
+    ['vehicles', 'VEHICLES'],
+    ['bots', 'BOTS'],
+    ['air', 'AIR'],
+    ['hover', 'HOVER'],
+    ['naval', 'NAVAL'],
+    ['commander', 'COMMANDER']
+  ];
+  const CORE_CATS = { vehicles: 1, bots: 1, air: 1 };
+  const isArmy = e => e.kind === 'unit' && Sim.isArmyUnit(e.type);
+  const isCat = cat => e => e.kind === 'unit' && Sim.selCategory(e.type) === cat;
   function unitsOf(pred) { return mine().filter(e => e.kind === 'unit' && pred(e)); }
   function pickUnits(pred, label) {
     const ids = unitsOf(pred).map(e => e.id);
@@ -324,31 +331,38 @@
   function closeSelPick() { selPickOn = false; const el = $('selPick'); if (el) el.classList.remove('show'); botSig = ''; }
   function renderSelPick() {
     const el = $('selPick'); if (!el || !S) return;
-    const cats = [
-      ['army', 'Army', isArmy],
-      ['air', 'Air', isAir],
-      ['sea', 'Sea', isSea],
-      ['builders', 'Builders', isBuilder],
-      ['all', 'All', e => e.kind === 'unit']
-    ];
     const counts = {};
-    for (const e of mine()) if (e.kind === 'unit') counts[e.type] = (counts[e.type] || 0) + 1;
-    const types = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+    for (const e of mine()) if (e.kind === 'unit') {
+      counts[e.type] = (counts[e.type] || 0) + 1;
+    }
+    const byCat = {};
+    for (const typ of Object.keys(counts)) {
+      const cat = Sim.selCategory(typ);
+      if (!cat) continue;
+      (byCat[cat] || (byCat[cat] = [])).push(typ);
+    }
+    for (const cat of Object.keys(byCat)) byCat[cat].sort((a, b) => (D[a].name || a).localeCompare(D[b].name || b) || a.localeCompare(b));
+    const shown = SEL_CATS.filter(([id]) => CORE_CATS[id] || (byCat[id] && byCat[id].length));
     let h = '<div class="sp-row">';
-    for (const [id, name, pred] of cats) {
-      const n = unitsOf(pred).length;
+    for (const [id, name] of shown) {
+      const n = unitsOf(isCat(id)).length;
       h += `<button class="ob" data-a="selcat" data-cat="${id}">${name}${n ? ' ' + n : ''}</button>`;
     }
     h += `<button class="ob${selMode ? ' on' : ''}" data-a="selbox">${selMode ? 'Box ON' : 'Box'}</button>`;
     h += '</div>';
-    if (types.length) {
-      h += '<div class="sp-lab">Your units</div><div class="sp-row sp-types">';
-      for (const typ of types) {
+    let any = false;
+    for (const [id, name] of shown) {
+      const list = byCat[id] || [];
+      if (!list.length) continue;
+      any = true;
+      h += `<div class="sp-lab">${name}</div><div class="sp-row sp-types">`;
+      for (const typ of list) {
         const d = D[typ];
         h += `<button class="ob" data-a="seltype" data-type="${typ}">${d.name || typ} ${counts[typ]}</button>`;
       }
       h += '</div>';
-    } else h += '<div class="sp-lab">No units yet — train some at a factory</div>';
+    }
+    if (!any) h += '<div class="sp-lab">No units yet — train some at a factory</div>';
     el.innerHTML = h;
   }
   function toggleSelPick() {
@@ -361,8 +375,8 @@
   $('selPick').addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b || !S) return; const a = b.dataset.a; A.init(); A.ui('click');
     if (a === 'selcat') {
-      const map = { army: [isArmy, 'Army'], air: [isAir, 'Air'], sea: [isSea, 'Sea'], builders: [isBuilder, 'Builders'], all: [e => e.kind === 'unit', 'All units'] };
-      const x = map[b.dataset.cat]; if (x) pickUnits(x[0], x[1]);
+      const row = SEL_CATS.find(c => c[0] === b.dataset.cat);
+      if (row) pickUnits(isCat(row[0]), row[1]);
     }
     if (a === 'seltype') pickUnits(e => e.type === b.dataset.type, (D[b.dataset.type] || {}).name || b.dataset.type);
     if (a === 'selbox') { selMode = !selMode; closeSelPick(); toast(selMode ? 'Box select ON: drag a box · two fingers pan/zoom' : 'Box select off: drag pans the map'); botSig = ''; }
@@ -380,7 +394,7 @@
 
   const HINTS = [
     'Drag one finger to pan the map. Pinch to zoom. Tap a unit to select it, tap the ground to move, tap an enemy to attack.',
-    'SELECT (bottom bar) opens Army, Air, Sea, Builders, or a type you own — map-wide. Hold SELECT to grab the whole army.',
+    'SELECT (bottom bar) opens VEHICLES, BOTS, AIR, and any HOVER or NAVAL you have, then each type you own. Aircraft stay under AIR. Hold SELECT to grab the land army.',
     'CMDR jumps to your Commander. Double-tap a unit to select every one of that type.'
   ];
   let hintN = 0;
