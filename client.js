@@ -819,8 +819,17 @@
   function mapThumb(id) {
     if (mapThumbs[id]) return mapThumbs[id];
     const m = Sim.Maps.genMap(id, 4, 1), c = document.createElement('canvas'); c.width = m.tw; c.height = m.th; const g = c.getContext('2d'), img = g.createImageData(m.tw, m.th);
-    const pal = { temperate: [92, 104, 64], tropical: [104, 122, 70], canyon: [160, 108, 70], lava: [160, 138, 102], arctic: [214, 220, 226], metal: [98, 94, 88] }[m.theme];
-    for (let i = 0; i < m.tw * m.th; i++) { const t = m.type[i], h = m.height[i]; let c3 = t === 1 ? [30, 70, 90] : t === 2 ? [70, 64, 58] : t === 3 ? [240, 90, 30] : pal.map(v => v * (0.8 + h * .5)); img.data.set([c3[0], c3[1], c3[2], 255], i * 4); }
+    const pal = { temperate: [92, 104, 64], tropical: [104, 122, 70], canyon: [160, 108, 70], lava: [160, 138, 102], arctic: [214, 220, 226], metal: [98, 94, 88], alpine: [120, 122, 100] }[m.theme] || [92, 104, 64];
+    const tw = m.tw, th = m.th, H = m.height;
+    for (let i = 0; i < tw * th; i++) {
+      const t = m.type[i], h = H[i], x = i % tw, y = (i / tw) | 0;
+      const hL = H[y * tw + Math.max(0, x - 1)], hR = H[y * tw + Math.min(tw - 1, x + 1)];
+      const hU = H[Math.max(0, y - 1) * tw + x], hD = H[Math.min(th - 1, y + 1) * tw + x];
+      const light = Math.max(0.4, Math.min(1.45, 1 - ((hR - hL) + (hD - hU)) * 4.2));
+      let c3 = t === 1 ? [30, 70, 90] : t === 2 ? [70, 64, 58] : t === 3 ? [240, 90, 30] : pal.map(v => v * (0.62 + h * 0.7) * light);
+      if (t === 2) c3 = c3.map(v => v * light);
+      img.data.set([c3[0], c3[1], c3[2], 255], i * 4);
+    }
     g.putImageData(img, 0, 0); g.fillStyle = '#e8d070'; for (const s of m.spots) g.fillRect(s.x / 40 - .5, s.y / 40 - .5, 1.5, 1.5); g.fillStyle = '#fff'; for (const s of m.starts) g.fillRect(s.x / 40 - 1.5, s.y / 40 - 1.5, 3, 3);
     return mapThumbs[id] = c;
   }

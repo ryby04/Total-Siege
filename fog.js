@@ -2,7 +2,8 @@
 /* Total Siege - line of sight + permanent exploration (black shroud). Pure functions, no DOM.
    vis: currently seen by me or allies; explored: ever seen (never cleared); radar/sonar: blips. */
 (function (root) {
-  const D = () => (typeof module !== 'undefined' && module.exports ? require('./sim.js') : root.Sim).DEFS;
+  const SimApi = () => (typeof module !== 'undefined' && module.exports ? require('./sim.js') : root.Sim);
+  const D = () => SimApi().DEFS;
   function create(S) { const N = S.map.tw * S.map.th; return { N, vis: new Uint8Array(N), radar: new Uint8Array(N), sonar: new Uint8Array(N), explored: new Uint8Array(N) }; }
   const allied = (S, me, o) => o === me || (S.players[me] && S.players[o] && S.players[me].team != null && S.players[me].team === S.players[o].team);
   function update(S, me, F) {
@@ -12,10 +13,14 @@
     const px = S.players[me] && S.players[me].explored;
     if (px) { const n = Math.min(F.N, px.length); for (let i = 0; i < n; i++) if (px[i]) F.explored[i] = 1; }
     const mark = (arr, x, y, r, v) => { const R = r / ts, cx = x / ts, cy = y / ts; for (let ty = Math.max(0, Math.floor(cy - R)); ty <= Math.min(th - 1, Math.floor(cy + R)); ty++) for (let tx = Math.max(0, Math.floor(cx - R)); tx <= Math.min(tw - 1, Math.floor(cx + R)); tx++) { const dx = tx + .5 - cx, dy = ty + .5 - cy; if (dx * dx + dy * dy <= R * R) arr[ty * tw + tx] = v; } };
+    const SIM = SimApi();
     for (const e of S.ents) {
       if (e.dead || e.carried || !allied(S, me, e.owner)) continue;
-      const d = DEF[e.type], sg = e.kind === 'building' && !e.done ? 120 : d.sight;
-      mark(F.vis, e.x, e.y, sg, 1);
+      const d = DEF[e.type];
+      const air = e.cls === 'air' || (d && d.move === 'air');
+      const sg = SIM.sightOf ? SIM.sightOf(S, e) : (e.kind === 'building' && !e.done ? 120 : d.sight);
+      if (SIM.markSight) SIM.markSight(F.vis, S, e.x, e.y, sg, air);
+      else mark(F.vis, e.x, e.y, sg, 1);
       if (d.radar && e.done) mark(F.radar, e.x, e.y, d.radar, 1);
       if (d.sonar && e.done) mark(F.sonar, e.x, e.y, d.sonar, 1);
     }

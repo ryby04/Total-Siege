@@ -184,3 +184,19 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 - [x] Factories get Formation in their STANCE popover (default = the last formation you picked). New units gather at the rally point in that shape, taking the next free slot nearest the rally. Factory `f.form` is hashed and survives save/load. Screenshots: qa/v702-form-box.png, form-line, form-wedge, form-column, form-reform, factory-form.
 - [x] Maps scale with player count and are never smaller than the old 2800 default (Training Yard stays 1600). World sizes, all multiples of 40: 2p 4200 (~1.5×), 3p 4920, 4p 5600, 5p 6320, 6p 7000 (~2.5×). Start positions stay well spread; metal spots, vents, water, and features scale with map area. New games store `cfg.world`. Old saves without `cfg.world` still load at 2800 so entities are not dropped onto a regenerated 4200 map. Pathfinding expansion and AI site/assist radii scale with world size so the AI can expand on 7000 maps. Minimap still fits the phone (200×200 atlas, 104px corner in landscape, side-panel in portrait). Screenshots: qa/v702-map-2p.png and qa/v702-map-6p.png (full map + minimap).
 - [x] Bottom bar stays two 48px rows. Lockstep / MP and saves kept working (legacy 2800 path covered in tests). Tests: qa/v702-test.js and qa/v702-ui-test.js, hooked after v701-ui-test.js. Existing fog-alpha and 2p-world-size asserts were updated.
+
+## v7.1 (Dec 5 2026)
+
+- [x] Six new original maps, all playable 2–6 players on the v7.0.2 size scale (2p 4200, 3p 4920, 4p 5600, 5p 6320, 6p 7000; never below 2800). Training Yard stays 1600. Classic six maps are unchanged. Fair, well-spread starts, metal and geo near every spawn, water/tidal on the river, island, and lowland-lake maps.
+  - Crowgate Pass — a tight east–west mountain pass between two ranges, with a pinch in the middle and overlooks on the walls.
+  - Silverrun Vale — a winding river valley, walkable hills on both banks, and regular fords.
+  - Crown Mesa — a high central plateau (king of the hill) with a ramp toward every start.
+  - Switchback Gulch — a red-rock canyon maze under a high rim, with a mid-height terrace ring.
+  - Spine Shoals — hilly islands along a rocky north–south spine; naval war between them.
+  - Windbreak March — highlands, a mid bench where everyone starts, and lowlands, split by scarps with passes; a lake in the lowlands.
+- [x] Elevation is now real gameplay, built on the existing deterministic heightmap. High ground (hills, mesas, ridges) gives extra weapon range and sight (up to +28%). Steep slopes stop or slow vehicles; bots climb better; hovercraft skim over steep ground (cliffs still block). Valleys and ramps funnel movement; A* prefers gentler ground. Ridges block ground line of sight and direct fire; aircraft see and shoot over them. Radar still goes through. Lockstep-safe; old saves without `cfg.world` still load at 2800.
+- [x] Elevation reads on a phone: stronger hillshade, crest highlights, subtle contour bands, an alpine palette for Crowgate, and hillshaded lobby thumbnails plus the minimap (which uses the same terrain).
+- [x] The skirmish and lobby map grids list all 12 maps with a preview and a one-line description. Portrait is a 3-column scrolling grid; landscape phone is 6 columns. Bottom bar stays two 48px rows in portrait.
+- [x] How to Play has a Terrain section (high ground, slopes, ridges, passes and fords).
+- [x] Tests: qa/v71-test.js (maps 2–6p, resources, pathing, high-ground bonus, ridge LOS, climb rules, determinism, legacy 2800, Easy/Medium/Hard AI smokes on every new map including 6p, 6p perf). qa/v71-ui-test.js (lobby thumbs + copy, each map in-game + close-up, 6p mesa, landscape lobby, 48px / two-row bar). Screenshots in qa/v71-*.png.
+

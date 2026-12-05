@@ -115,7 +115,7 @@ for (let i = 0; i < 5; i++) Sim.step(P, []);
 assert(!P.over, 'practice match stays open after drone falls');
 
 // map picker lists Ironworld and not the hidden training map
-assert(Sim.Maps.MAPS.some(m => m.id === 'ironworld') && Sim.Maps.MAPS.length === 6, '6 public maps including Ironworld');
+assert(Sim.Maps.MAPS.some(m => m.id === 'ironworld') && Sim.Maps.MAPS.length >= 6, 'public maps including Ironworld');
 assert(!Sim.Maps.MAPS.some(m => m.id === 'training'), 'training map is hidden from the picker');
 
 

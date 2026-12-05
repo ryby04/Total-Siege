@@ -182,7 +182,8 @@ const Render = (() => {
     canyon: { low: [150, 98, 64], mid: [168, 116, 76], high: [184, 134, 92], cliff: [104, 58, 38], shore: [170, 130, 90], deep: [30, 50, 60], shallow: [60, 90, 90] },
     lava: { low: [150, 128, 96], mid: [168, 146, 108], high: [120, 104, 84], cliff: [70, 60, 52], shore: [60, 40, 30], deep: [30, 50, 60], shallow: [60, 90, 90] },
     arctic: { low: [204, 212, 218], mid: [224, 230, 234], high: [196, 202, 210], cliff: [104, 110, 118], shore: [170, 186, 196], deep: [20, 40, 58], shallow: [64, 100, 120] },
-    metal: { low: [72, 68, 62], mid: [96, 92, 86], high: [122, 118, 110], cliff: [58, 52, 46], shore: [92, 70, 48], deep: [36, 32, 28], shallow: [70, 58, 48] }
+    metal: { low: [72, 68, 62], mid: [96, 92, 86], high: [122, 118, 110], cliff: [58, 52, 46], shore: [92, 70, 48], deep: [36, 32, 28], shallow: [70, 58, 48] },
+    alpine: { low: [62, 88, 56], mid: [124, 126, 108], high: [188, 188, 182], cliff: [128, 124, 118], shore: [140, 150, 140], deep: [22, 46, 58], shallow: [52, 92, 96] }
   };
   let terrain = null, tctx = null, TSC = 0.5, noiseTex = null, curMap = null, lavaMask = null;
   function noise256() { if (noiseTex) return noiseTex; noiseTex = new Float32Array(256 * 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { let v = 0, a = .5, f = 1 / 32, n = 0; for (let o = 0; o < 4; o++) { const fx = x * f, fy = y * f, p = 256 * f; v += a * Sim.Maps.vnoise(fx % p, fy % p, 99 + o); n += a; a *= .5; f *= 2; } noiseTex[y * 256 + x] = v / n; } return noiseTex; }
@@ -201,7 +202,7 @@ const Render = (() => {
       let h = bil(m.height, fx, fy) + (n2 - .5) * .08 + (n1 - .5) * .03;
       const hx = bil(m.height, fx + .25, fy) - bil(m.height, fx - .25, fy), hy = bil(m.height, fx, fy + .25) - bil(m.height, fx, fy - .25);
       const cw_ = bil(ct, fx, fy), wtv = bil(wt, fx, fy), lv = bil(lt, fx, fy);
-      let light = 1 - (hx + hy) * 7 - cw_ * 0.0; // sun from top-left
+      let light = 1 - (hx + hy) * 10 - cw_ * 0.0; // sun from top-left; stronger relief so hills read on a phone
       let col;
       const t = Math.max(0, Math.min(1, (h - .2) / .6));
       const a = t < .5 ? th.low : th.mid, b = t < .5 ? th.mid : th.high, k = t < .5 ? t * 2 : (t - .5) * 2;
@@ -220,6 +221,15 @@ const Render = (() => {
         else if (px_ === 1 || py_ === 1) col = col.map(v => v * 1.16);
         if ((px_ === 3 || px_ === ps - 3) && (py_ === 3 || py_ === ps - 3)) col = col.map(v => v * .62);
         if (n3 > .82) { const streak = (x + y * 3) % 47 < 3; if (streak) col = [col[0] * .85 + 40, col[1] * .8 + 12, col[2] * .7]; }
+      }
+      const slp = Math.abs(hx) + Math.abs(hy);
+      if (slp > 0.03 && cw_ < 0.25 && wtv < 0.25) {
+        if (hx + hy < -0.02) col = col.map(v => v + Math.min(40, slp * 240));
+        else if (hx + hy > 0.02) col = col.map(v => v * Math.max(0.58, 1 - slp * 3.0));
+      }
+      if (m.theme !== 'metal' && m.theme !== 'lava' && wtv < 0.25 && cw_ < 0.25 && slp > 0.012 && slp < 0.14) {
+        const band = Math.abs((h * 11) % 1 - 0.5);
+        if (band < 0.05) col = col.map(v => v * 0.76);
       }
       const cedge = cw_ + (n3 - .5) * .5; if (cedge > 0.3) { const cc = Math.max(0, Math.min(1, (cedge - .35) / .2)), rock = th.cliff.map(v => v + (n3 - .5) * 50 + (n1 - .5) * 30); col = col.map((v, i) => v + (rock[i] - v) * cc); light += (n3 - .5) * 0.9 * cc - cc * .1; }
       const wedge = wtv + (n2 - .5) * .45 + (n1 - .5) * .12;
@@ -241,7 +251,7 @@ const Render = (() => {
         else if (lv > .3 && m.theme === 'lava') { }
       }
       if (m.theme === 'lava' && lv < 0.05) { const ash = Math.max(0, n2 - .62) * 2; col = col.map(v => v * (1 - ash * .5)); }
-      const L = Math.max(.45, Math.min(1.45, light));
+      const L = Math.max(m.theme === 'alpine' ? .52 : .36, Math.min(1.55, light));
       const o = (y * cw + x) * 4; px[o] = col[0] * L; px[o + 1] = col[1] * L; px[o + 2] = col[2] * L; px[o + 3] = 255;
     }
     tctx.putImageData(img, 0, 0); lm.putImageData(limg, 0, 0);

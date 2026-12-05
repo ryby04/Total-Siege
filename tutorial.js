@@ -90,6 +90,11 @@
       ['Veteran ranks', 'Units earn experience from damage and kills, then rise through Veteran I, II, and III. Each rank modestly raises health, damage, and reload speed, shown as a small gold badge', 'Same'],
       ['Game speed', 'Tap the speed button (1×, 2×, 4×). It is a lockstep command, so everyone stays in sync', 'Same'],
       ['Pause still works', 'Tap PAUSE to freeze a skirmish; speed only changes how fast unpaused time runs', 'Same']]],
+    ['Terrain', [
+      ['High ground', 'Units on hills, ridges, and mesas see farther and their weapons reach farther', 'Same'],
+      ['Slopes', 'Steep slopes slow or stop vehicles. Bots climb better. Hovercraft skim over steep ground', 'Same'],
+      ['Ridges', 'Hills and ridgelines block line of sight and direct fire. Aircraft see and shoot over them', 'Same'],
+      ['Passes and fords', 'Mountains and rivers funnel movement through passes, ramps, and fords — use them, or hold them', 'Same']]],
     ['Victory', [
       ['Pick a rule', 'Choose Commander or Annihilation on the skirmish or lobby screen before you start', 'Same'],
       ['Commander (default)', 'You lose when your Commander is destroyed', 'Same'],

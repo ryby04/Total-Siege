@@ -167,6 +167,70 @@
   const regionAt = (S, x, y) => { const i = tileAt(S, x, y); return i < 0 ? 0 : S.region[i]; };
   const isWater = (S, x, y) => { const i = tileAt(S, x, y); return i >= 0 && S.map.type[i] === 1; };
 
+  // Elevation (deterministic, from map.height). Higher ground: extra weapon range and sight.
+  // Steep climbs: vehicles struggle, bots climb better, hover/air/ships ignore slope.
+  // Ridges block ground line of sight and direct fire; air sees and shoots over them.
+  const CLIMB_VEH = 0.13, CLIMB_BOT = 0.22;
+  const ELEV_REF = 0.45, ELEV_SCALE = 0.7, ELEV_MAX = 0.28, ELEV_EYE = 0.08, ELEV_SLACK = 0.03;
+  function heightAt(S, x, y) { const i = tileAt(S, x, y); return i < 0 ? 0 : (S.map.height[i] || 0); }
+  function climbMax(cls, typ) {
+    if (cls === 'air' || cls === 'hover' || cls === 'amph' || cls === 'ship') return 99;
+    if (typ === 'bot' || typ === 'cmdr') return CLIMB_BOT;
+    return CLIMB_VEH;
+  }
+  function climbOk(cls, typ, dh) { return dh <= climbMax(cls, typ); }
+  function slopeMul(cls, typ, dh) {
+    if (climbMax(cls, typ) > 10) return 1;
+    if (typ === 'bot' || typ === 'cmdr') return dh > 0.06 ? Math.max(0.55, 1 - (dh - 0.06) * 2.2) : 1;
+    return dh > 0.04 ? Math.max(0.45, 1 - (dh - 0.04) * 3.2) : 1;
+  }
+  function elevBonus(S, e) {
+    if (!S || !S.map || !S.map.height || !e) return 0;
+    if (e.cls === 'air' || (D[e.type] && D[e.type].move === 'air')) return 0;
+    const b = (heightAt(S, e.x, e.y) - ELEV_REF) * ELEV_SCALE;
+    return b > 0 ? (b > ELEV_MAX ? ELEV_MAX : b) : 0;
+  }
+  function rangeOf(S, e, wp) { return ((wp && wp.range) || 0) * (1 + elevBonus(S, e)); }
+  function sightOf(S, e) {
+    const d = D[e.type];
+    const base = e.kind === 'building' && !e.done ? 120 : d.sight;
+    return base * (1 + elevBonus(S, e));
+  }
+  function ridgeBlocked(S, ax, ay, bx, by) {
+    const m = S.map, ts = m.ts, tw = m.tw, th = m.th, H = m.height;
+    if (!H) return false;
+    const dx = bx - ax, dy = by - ay, dist = hyp(dx, dy);
+    if (dist < ts) return false;
+    const ia = tileAt(S, ax, ay), ib = tileAt(S, bx, by);
+    const ha = (ia < 0 ? 0 : H[ia]) + ELEV_EYE, hb = (ib < 0 ? 0 : H[ib]) + ELEV_EYE;
+    const n = dist / ts | 0;
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      const tx = (ax + dx * t) / ts | 0, ty = (ay + dy * t) / ts | 0;
+      if (tx < 0 || ty < 0 || tx >= tw || ty >= th) continue;
+      if (H[ty * tw + tx] > ha + (hb - ha) * t + ELEV_SLACK) return true;
+    }
+    return false;
+  }
+  function canSee(S, e, t) {
+    if (!e || !t) return false;
+    const airA = e.cls === 'air' || (D[e.type] && D[e.type].move === 'air');
+    const airB = t.cls === 'air' || (D[t.type] && D[t.type].move === 'air');
+    if (airA || airB) return true;
+    return !ridgeBlocked(S, e.x, e.y, t.x, t.y);
+  }
+  function markSight(arr, S, x, y, r, air) {
+    const m = S.map, tw = m.tw, th = m.th, ts = m.ts;
+    const R = r / ts, cx = x / ts, cy = y / ts;
+    for (let ty = Math.max(0, Math.floor(cy - R)); ty <= Math.min(th - 1, Math.floor(cy + R)); ty++)
+      for (let tx = Math.max(0, Math.floor(cx - R)); tx <= Math.min(tw - 1, Math.floor(cx + R)); tx++) {
+        const dx = tx + .5 - cx, dy = ty + .5 - cy;
+        if (dx * dx + dy * dy > R * R) continue;
+        if (!air && ridgeBlocked(S, x, y, (tx + .5) * ts, (ty + .5) * ts)) continue;
+        arr[ty * tw + tx] = 1;
+      }
+  }
+
   function addEnt(S, owner, type, x, y) {
     const d = D[type];
     const e = { id: S.nextId++, type, owner, kind: d.kind, cls: d.cls, x, y, px: x, py: y, r: d.r, hp: d.hp, maxhp: d.hp, hd: 0, aim: 0,
@@ -240,14 +304,35 @@
     if (cls === 'hover' || cls === 'amph') return (t === 0 || t === 1) && !(b & 1);
     return t === 1 && !(b & 2);
   }
-  const terrainOk = (S, cls, x, y) => { const i = tileAt(S, x, y); if (i < 0) return false; if (cls === 'air') return true; const t = S.map.type[i]; return cls === 'ground' ? t === 0 : (cls === 'hover' || cls === 'amph') ? t <= 1 : t === 1; };
+  const terrainOk = (S, cls, x, y, typ, fromI) => {
+    const i = tileAt(S, x, y); if (i < 0) return false; if (cls === 'air') return true;
+    const tt = S.map.type[i];
+    const okT = cls === 'ground' ? tt === 0 : (cls === 'hover' || cls === 'amph') ? tt <= 1 : tt === 1;
+    if (!okT) return false;
+    if (fromI >= 0 && typ && S.map.height) {
+      const dh = Math.abs((S.map.height[i] || 0) - (S.map.height[fromI] || 0));
+      if (!climbOk(cls, typ, dh)) return false;
+    }
+    return true;
+  };
   function nearestPassable(S, cls, i, R) {
     const m = S.map, x0 = i % m.tw, y0 = (i / m.tw) | 0; if (passable(S, cls, i)) return i;
     for (let r = 1; r <= R; r++) { let best = -1, bd = 1e9; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= m.tw || y >= m.th) continue; const k = y * m.tw + x; if (passable(S, cls, k)) { const dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = k; } } } if (best >= 0) return best; }
     return -1;
   }
-  function los(S, cls, ax, ay, bx, by) { const d = hyp(bx - ax, by - ay), n = Math.ceil(d / 14); for (let k = 1; k < n; k++) if (!passable(S, cls, tileAt(S, ax + (bx - ax) * k / n, ay + (by - ay) * k / n))) return false; return true; }
-  function findPath(S, cls, sx, sy, tx, ty) {
+  function los(S, cls, ax, ay, bx, by, typ) {
+    const d = hyp(bx - ax, by - ay), n = Math.ceil(d / 14);
+    let prev = tileAt(S, ax, ay);
+    for (let k = 1; k < n; k++) {
+      const i = tileAt(S, ax + (bx - ax) * k / n, ay + (by - ay) * k / n);
+      if (!passable(S, cls, i)) return false;
+      if (prev >= 0 && i >= 0 && S.map.height && !climbOk(cls, typ, Math.abs((S.map.height[i] || 0) - (S.map.height[prev] || 0)))) return false;
+      prev = i;
+    }
+    return true;
+  }
+  function findPath(S, cls, sx, sy, tx, ty, typ) {
+    typ = typ || (cls === 'ground' ? 'veh' : cls);
     const m = S.map, N = m.tw * m.th, tw = m.tw, ts = m.ts;
     if (!PF || PF.n !== N) PF = { n: N, g: new Float32Array(N), f: new Float32Array(N), par: new Int32Array(N), seen: new Uint32Array(N), closed: new Uint32Array(N), gen: 0, heap: [] };
     let start = tileAt(S, sx, sy), goal0 = tileAt(S, tx, ty); if (start < 0 || goal0 < 0) return null;
@@ -272,7 +357,9 @@
         if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= tw || ny >= m.th) continue;
         const k = ny * tw + nx; if (P.closed[k] === gen || !passable(S, cls, k)) continue;
         if (dx && dy && (!passable(S, cls, cy * tw + nx) || !passable(S, cls, ny * tw + cx))) continue;
-        const g = P.g[c] + (dx && dy ? 1.4142 : 1);
+        const dh = S.map.height ? Math.abs((S.map.height[k] || 0) - (S.map.height[c] || 0)) : 0;
+        if (!climbOk(cls, typ, dh)) continue;
+        const g = P.g[c] + (dx && dy ? 1.4142 : 1) * (1 + (climbMax(cls, typ) > 10 ? 0 : dh * 6));
         if (P.seen[k] !== gen || g < P.g[k]) { P.seen[k] = gen; P.g[k] = g; P.f[k] = g + hf(k); P.par[k] = c; push(k); }
       }
     }
@@ -283,7 +370,7 @@
     if (found) pts[pts.length - 1] = fin;
     // string pulling
     const out = []; let ax = sx, ay = sy, i = 0;
-    while (i < pts.length) { let j = Math.min(pts.length - 1, i + 14); while (j > i && !los(S, cls, ax, ay, pts[j].x, pts[j].y)) j--; out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1; }
+    while (i < pts.length) { let j = Math.min(pts.length - 1, i + 14); while (j > i && !los(S, cls, ax, ay, pts[j].x, pts[j].y, typ)) j--; out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1; }
     return out;
   }
 
@@ -311,6 +398,7 @@
       if (t.owner === e.owner || t.dead || t.carried || t.cloak || (D[t.type] && D[t.type].mine)) return;
       const d = hyp(t.x - e.x, t.y - e.y) - t.r; if (d > range) return;
       if (!dom.includes(domainOf(S, t))) return;
+      if (!canSee(S, e, t)) return;
       const pl = S.players[e.owner], df = (pl && pl.ai && !pl.passive) ? normDiff(pl.diff) : 'medium';
       let sc = d;
       if (df === 'easy') sc = d;
@@ -640,12 +728,16 @@
       e.x += Math.cos(e.hd) * s; e.y += Math.sin(e.hd) * s; e.x = Math.max(0, Math.min(S.W, e.x)); e.y = Math.max(0, Math.min(S.H, e.y));
       return hyp(tx - e.x, ty - e.y);
     }
+    const fromI = tileAt(S, e.x, e.y);
+    const look = Math.min(sp, dist);
+    const lookI = tileAt(S, e.x + dx / dist * look, e.y + dy / dist * look);
+    if (fromI >= 0 && lookI >= 0 && S.map.height) sp *= slopeMul(cls, e.cls, Math.abs((S.map.height[lookI] || 0) - (S.map.height[fromI] || 0)));
     e.hd = turnTo(e.hd, want, d.turn);
     const align = Math.cos(Math.min(Math.PI / 2, angDiff(e.hd, want)));
     const s = Math.min(sp * Math.max(0.15, align), dist), nx = e.x + dx / dist * s, ny = e.y + dy / dist * s;
-    if (terrainOk(S, cls, nx, ny)) { e.x = nx; e.y = ny; }
-    else if (terrainOk(S, cls, nx, e.y)) { e.x = nx; e.stuck++; }
-    else if (terrainOk(S, cls, e.x, ny)) { e.y = ny; e.stuck++; }
+    if (terrainOk(S, cls, nx, ny, e.cls, fromI)) { e.x = nx; e.y = ny; }
+    else if (terrainOk(S, cls, nx, e.y, e.cls, fromI)) { e.x = nx; e.stuck++; }
+    else if (terrainOk(S, cls, e.x, ny, e.cls, fromI)) { e.y = ny; e.stuck++; }
     else e.stuck += 2;
     return dist - s;
   }
@@ -688,8 +780,9 @@
     for (let k = 0; k < d.weapons.length; k++) {
       const wp = d.weapons[k]; if (e.cds[k] > 0) e.cds[k]--;
       let t = null;
-      if (forced && canForced && !forced.dead && canHit(S, wp, forced) && hyp(forced.x - e.x, forced.y - e.y) - forced.r <= wp.range) t = forced;
-      else if (canAuto && e.cds[k] <= 1) t = findTarget(S, e, wp, wp.range);
+      const wr = rangeOf(S, e, wp);
+      if (forced && canForced && !forced.dead && canHit(S, wp, forced) && canSee(S, e, forced) && hyp(forced.x - e.x, forced.y - e.y) - forced.r <= wr) t = forced;
+      else if (canAuto && e.cds[k] <= 1) t = findTarget(S, e, wp, wr);
       if (!t) continue;
       const want = Math.atan2(t.y - e.y, t.x - e.x);
       if (k === 0) { e.aim = turnTo(e.aim, want, d.turn * 1.6); aimed = true; }
@@ -697,7 +790,7 @@
     }
     if (!aimed && e.kind === 'unit') e.aim = turnTo(e.aim, e.hd, d.turn);
   }
-  function maxRangeVs(S, e, t) { let r = 0; for (const wp of D[e.type].weapons) if (canHit(S, wp, t)) r = Math.max(r, wp.range); return r; }
+  function maxRangeVs(S, e, t) { let r = 0; for (const wp of D[e.type].weapons) if (canHit(S, wp, t)) r = Math.max(r, rangeOf(S, e, wp)); return r; }
 
   // builder works on b: construct a nanoframe, repair, or assist a factory's current unit. Returns false when there is nothing to do.
   function doBuild(S, e, b, reqs, guard) {
@@ -817,15 +910,14 @@
   function unpackEx(arr, str) { if (!str || !arr) return; let i = 0; for (const tok of str.split(',')) { if (!tok) continue; const n = parseInt(tok.slice(0, -1), 10), v = tok[tok.length - 1] === '1' ? 1 : 0; for (let k = 0; k < n && i < arr.length; k++) arr[i++] = v; } }
   function alliedVis(S, me, o) { return o === me || (S.players[me] && S.players[o] && S.players[me].team != null && S.players[me].team === S.players[o].team); }
   function explore(S) {
-    const m = S.map, tw = m.tw, th = m.th, ts = m.ts, N = tw * th;
-    const mark = (arr, x, y, r) => { const R = r / ts, cx = x / ts, cy = y / ts; for (let ty = Math.max(0, Math.floor(cy - R)); ty <= Math.min(th - 1, Math.floor(cy + R)); ty++) for (let tx = Math.max(0, Math.floor(cx - R)); tx <= Math.min(tw - 1, Math.floor(cx + R)); tx++) { const dx = tx + .5 - cx, dy = ty + .5 - cy; if (dx * dx + dy * dy <= R * R) arr[ty * tw + tx] = 1; } };
+    const m = S.map, N = m.tw * m.th;
     for (const p of S.players) {
       if (!p.explored || p.explored.length !== N) p.explored = new Uint8Array(N);
       if (!p.alive) continue;
       for (const e of S.ents) {
         if (e.dead || e.carried || !alliedVis(S, p.id, e.owner)) continue;
-        const dd = D[e.type], sg = e.kind === 'building' && !e.done ? 120 : dd.sight;
-        mark(p.explored, e.x, e.y, sg);
+        const air = e.cls === 'air' || (D[e.type] && D[e.type].move === 'air');
+        markSight(p.explored, S, e.x, e.y, sightOf(S, e), air);
       }
     }
   }
@@ -953,7 +1045,7 @@
           if (rem < close || (rem < 70 && e.stuck > 20) || o.near > 60) {
             if (e.cargo) unload(S, e);
             const reach = tight ? 24 : 4;
-            if (o.form && rem < reach && rem > 0 && (d.move === 'air' || terrainOk(S, d.move, o.x, o.y))) {
+            if (o.form && rem < reach && rem > 0 && (d.move === 'air' || terrainOk(S, d.move, o.x, o.y, e.cls, tileAt(S, e.x, e.y)))) {
               let free = true;
               query(S, o.x, o.y, 40, q => { if (q !== e && !q.dead && !q.carried && q.kind === 'unit' && hyp(q.x - o.x, q.y - o.y) < (q.r + e.r) * 0.9) free = false; });
               if (free) { e.x = e.px = o.x; e.y = e.py = o.y; rem = 0; }
@@ -1233,7 +1325,7 @@
     for (const e of S.ents) if (e.needPath && budget > 0) {
       budget--; e.needPath = false; const o = e.order; if (!o) continue;
       let tx = o.x, ty = o.y; if (o.id) { const t = S.byId.get(o.id); if (!t) continue; tx = t.x; ty = t.y; }
-      e.path = findPath(S, D[e.type].move, e.x, e.y, tx, ty) || null;
+      e.path = findPath(S, D[e.type].move, e.x, e.y, tx, ty, D[e.type].cls) || null;
     }
     // ---- economy: income ----
     const reqs = [];
@@ -1312,7 +1404,7 @@
         if (b.kind === 'building') {
           if (ma === 'air') return;
           const dx = a.x - b.x, dy = a.y - b.y, m = a.r + b.r - 4, dd = hyp(dx, dy);
-          if (dd < m && dd > 0.01) { const k = m / dd; const nx = b.x + dx * k, ny = b.y + dy * k; if (terrainOk(S, ma, nx, ny)) { a.x = nx; a.y = ny; aPark = false; } }
+          if (dd < m && dd > 0.01) { const k = m / dd; const nx = b.x + dx * k, ny = b.y + dy * k; if (terrainOk(S, ma, nx, ny, a.cls, tileAt(S, a.x, a.y))) { a.x = nx; a.y = ny; aPark = false; } }
           return;
         }
         const mb = D[b.type].move; if ((ma === 'air') !== (mb === 'air')) return;
@@ -1321,8 +1413,8 @@
         const dx = b.x - a.x, dy = b.y - a.y, m = (a.r + b.r) * (ma === 'air' ? 0.6 : 0.95), dd = hyp(dx, dy);
         if (dd >= m) return;
         const k = dd < 0.01 ? 0 : (m - dd) / dd * 0.25, ox = dd < 0.01 ? 0.5 : dx * k, oy = dd < 0.01 ? 0 : dy * k;
-        if (!aPark && terrainOk(S, ma, a.x - ox, a.y - oy)) { a.x -= ox; a.y -= oy; }
-        if (!bPark && terrainOk(S, mb, b.x + ox, b.y + oy)) { b.x += ox; b.y += oy; }
+        if (!aPark && terrainOk(S, ma, a.x - ox, a.y - oy, a.cls, tileAt(S, a.x, a.y))) { a.x -= ox; a.y -= oy; }
+        if (!bPark && terrainOk(S, mb, b.x + ox, b.y + oy, b.cls, tileAt(S, b.x, b.y))) { b.x += ox; b.y += oy; }
       });
       a.x = Math.max(a.r, Math.min(S.W - a.r, a.x)); a.y = Math.max(a.r, Math.min(S.H - a.r, a.y));
     }
@@ -1529,6 +1621,6 @@
     const c = selCategory(type), d = D[type];
     return !!d && (c === 'vehicles' || c === 'bots') && !d.W;
   }
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit };
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit, heightAt, elevBonus, rangeOf, sightOf, ridgeBlocked, canSee, climbOk, climbMax, CLIMB_VEH, CLIMB_BOT, ELEV_REF, ELEV_MAX, markSight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
