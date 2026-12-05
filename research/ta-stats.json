@@ -1,0 +1,412 @@
+{
+ "Commander": {
+  "m": "29,854",
+  "e": "34,125",
+  "bt": "95,897",
+  "hp": "3,000",
+  "spd": "1.2",
+  "wt": null,
+  "mm": "1",
+  "me": "25"
+ },
+ "Construction Vehicle": {
+  "m": "185",
+  "e": "2,030",
+  "bt": "4,951",
+  "hp": "870",
+  "spd": "1.4",
+  "wt": null,
+  "mm": "0.25",
+  "me": "9"
+ },
+ "Aircraft Plant": {
+  "m": "850",
+  "e": "1,370",
+  "bt": "7,240",
+  "hp": "1,850",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Hovercraft Platform": {
+  "m": "2,007",
+  "e": "5,277",
+  "bt": "18,520",
+  "hp": "3,005",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Kbot Lab": {
+  "m": "705",
+  "e": "1,130",
+  "bt": "6,760",
+  "hp": "2,690",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Shipyard": {
+  "m": "615",
+  "e": "775",
+  "bt": "6,050",
+  "hp": "2,490",
+  "spd": null,
+  "wt": null,
+  "mm": "0.5",
+  "me": null
+ },
+ "Vehicle Plant": {
+  "m": "620",
+  "e": "1,000",
+  "bt": "6,500",
+  "hp": "2,580",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Energy Storage": {
+  "m": "240",
+  "e": "2,430",
+  "bt": "12,710",
+  "hp": "1,000",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Fusion Reactor": {
+  "m": "5,130",
+  "e": "36,058",
+  "bt": "93,768",
+  "hp": "3,100",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": "1,000"
+ },
+ "Geothermal Powerplant": {
+  "m": "520",
+  "e": "9,568",
+  "bt": "13,078",
+  "hp": "880",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": "250"
+ },
+ "Metal Extractor": {
+  "m": "50",
+  "e": "521",
+  "bt": "1,800",
+  "hp": "170",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Metal Maker": {
+  "m": "0",
+  "e": "687",
+  "bt": "2,605",
+  "hp": "144",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Metal Storage": {
+  "m": "305",
+  "e": "535",
+  "bt": "2,925",
+  "hp": "1,329",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Solar Collector": {
+  "m": "145",
+  "e": "760",
+  "bt": "2,495",
+  "hp": "326",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Wind Generator": {
+  "m": "52",
+  "e": "509",
+  "bt": "1,603",
+  "hp": "176",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Big Bertha": {
+  "m": "4,184",
+  "e": "64,680",
+  "bt": "85,185",
+  "hp": "1,800",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Defender": {
+  "m": "79",
+  "e": "843",
+  "bt": "1,843",
+  "hp": "295",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Protector": {
+  "m": "1,437",
+  "e": "88,000",
+  "bt": "95,678",
+  "hp": "780",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Sentinel": {
+  "m": "584",
+  "e": "5,398",
+  "bt": "9,575",
+  "hp": "1,230",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Tidal Generator": {
+  "m": "82",
+  "e": "768",
+  "bt": "2,188",
+  "hp": "256",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Torpedo Launcher": {
+  "m": "804",
+  "e": "2,658",
+  "bt": "4,120",
+  "hp": "1,450",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": "0.1"
+ },
+ "Radar Tower": {
+  "m": "49",
+  "e": "750",
+  "bt": "1,137",
+  "hp": "51",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": "5"
+ },
+ "Retaliator": {
+  "m": "1,010",
+  "e": "52,134",
+  "bt": "178,453",
+  "hp": "2,300",
+  "spd": null,
+  "wt": null,
+  "mm": null,
+  "me": null
+ },
+ "Construction KBot": {
+  "m": "120",
+  "e": "2,410",
+  "bt": "5,597",
+  "hp": "700",
+  "spd": "0.8",
+  "wt": null,
+  "mm": "0.25",
+  "me": "8"
+ },
+ "Peewee": {
+  "m": "53",
+  "e": "697",
+  "bt": "1,452",
+  "hp": "250",
+  "spd": "1.8",
+  "wt": null,
+  "mm": null,
+  "me": "0.3"
+ },
+ "Rocko": {
+  "m": "117",
+  "e": "964",
+  "bt": "1,946",
+  "hp": "610",
+  "spd": "1.2",
+  "wt": null,
+  "mm": null,
+  "me": "0.6"
+ },
+ "Anaconda": {
+  "m": "272",
+  "e": "2,856",
+  "bt": "8,115",
+  "hp": "880",
+  "spd": "2.6",
+  "wt": null,
+  "mm": null,
+  "me": "2.6"
+ },
+ "Bulldog": {
+  "m": "467",
+  "e": "2,994",
+  "bt": "8,675",
+  "hp": "2,102",
+  "spd": "1.1",
+  "wt": null,
+  "mm": null,
+  "me": "0.8"
+ },
+ "Flash": {
+  "m": "106",
+  "e": "870",
+  "bt": "1,676",
+  "hp": "625",
+  "spd": "2",
+  "wt": null,
+  "mm": null,
+  "me": "0.5"
+ },
+ "Jeffy": {
+  "m": "37",
+  "e": "564",
+  "bt": "1,465",
+  "hp": "79",
+  "spd": "3",
+  "wt": null,
+  "mm": null,
+  "me": "0.2"
+ },
+ "Luger": {
+  "m": "264",
+  "e": "2,140",
+  "bt": "4,530",
+  "hp": "525",
+  "spd": "1",
+  "wt": null,
+  "mm": null,
+  "me": "0.4"
+ },
+ "Samson": {
+  "m": "119",
+  "e": "1,027",
+  "bt": "1,941",
+  "hp": "650",
+  "spd": "1.5",
+  "wt": null,
+  "mm": null,
+  "me": "0.5"
+ },
+ "Stumpy": {
+  "m": "165",
+  "e": "1,246",
+  "bt": "2,404",
+  "hp": "992",
+  "spd": "1.7",
+  "wt": null,
+  "mm": null,
+  "me": "0.6"
+ },
+ "Atlas": {
+  "m": "107",
+  "e": "2,479",
+  "bt": "5,500",
+  "hp": "150",
+  "spd": "7",
+  "wt": null,
+  "mm": null,
+  "me": "0.6"
+ },
+ "Construction Aircraft": {
+  "m": "105",
+  "e": "4,320",
+  "bt": "8,844",
+  "hp": "280",
+  "spd": "6.9",
+  "wt": null,
+  "mm": "0.2",
+  "me": "11"
+ },
+ "Freedom Fighter": {
+  "m": "99",
+  "e": "3,234",
+  "bt": "9,182",
+  "hp": "196",
+  "spd": "10",
+  "wt": null,
+  "mm": null,
+  "me": "0.7"
+ },
+ "Peeper": {
+  "m": "40",
+  "e": "1,475",
+  "bt": "2,585",
+  "hp": "80",
+  "spd": "12",
+  "wt": null,
+  "mm": null,
+  "me": "0.2"
+ },
+ "Thunder": {
+  "m": "130",
+  "e": "5,496",
+  "bt": "10,155",
+  "hp": "320",
+  "spd": "9",
+  "wt": null,
+  "mm": null,
+  "me": "1.1"
+ },
+ "Construction Ship": {
+  "m": "255",
+  "e": "2,130",
+  "bt": "5,121",
+  "hp": "1,105",
+  "spd": "2.1",
+  "wt": null,
+  "mm": "0.3",
+  "me": "7"
+ },
+ "Crusader": {
+  "m": "898",
+  "e": "4,537",
+  "bt": "13,391",
+  "hp": "2,870",
+  "spd": "2.9",
+  "wt": null,
+  "mm": null,
+  "me": "2"
+ },
+ "Lurker": {
+  "m": "1,151",
+  "e": "3,724",
+  "bt": "9,894",
+  "hp": "610",
+  "spd": "2.1",
+  "wt": null,
+  "mm": null,
+  "me": "0.4"
+ }
+}

@@ -1,0 +1,11 @@
+node_modules
+qa
+v1-backup
+tools
+*.png
+!icon-180.png
+!icon-512.png
+server.js
+test-mp.js
+simtest.js
+package-lock.json

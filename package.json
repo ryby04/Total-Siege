@@ -1,0 +1,19 @@
+{
+  "name": "total-siege",
+  "version": "0.2.0",
+  "description": "Total Siege - original RTS (client + multiplayer server)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node simtest.js highlands 4 9000 x && node test-mp.js"
+  },
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "ws": "^8.23.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}
