@@ -163,6 +163,12 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 .gstats b{color:#e6e8dc}
 .gvs{margin:0 0 4px}.gvs b{color:var(--acc)}
 #sel{position:relative}
+#sel .stance{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+#sel .st-row{display:flex;gap:3px;align-items:center}
+#sel .st-row b{font-size:8px;letter-spacing:.3px;opacity:.7;width:28px;flex:none}
+#sel .st-row .ob{flex:1;min-width:0;min-height:26px;font-size:8px;padding:0 2px;letter-spacing:0}
+#soloEnd,#lbEnd{width:100%;max-width:640px;justify-content:flex-start}
+#soloEnd span,#lbEnd span{opacity:.8;font-size:13px;min-width:64px}
 #sel .selhd{display:grid;grid-template-columns:28px 1fr 22px;grid-template-rows:auto auto;gap:2px 5px;align-items:center}
 #sel .selico{width:28px;height:28px;grid-column:1;grid-row:1;object-fit:cover;background:#141611;border:1px solid #000;box-shadow:0 0 0 1px #3a3e33 inset}
 #sel .selhd > div{grid-column:1 / -1;grid-row:2;min-width:0}
@@ -332,6 +338,7 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="row2" id="soloN"></div>
   <div class="row2" id="soloCol"></div>
   <div id="soloDiff"></div>
+  <div class="row2" id="soloEnd"></div>
   <button class="ob bigb go" id="soloGo">DEPLOY</button>
   <button class="ob" style="min-height:40px" data-go="sMain">Back</button>
 </div>
@@ -350,6 +357,7 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="slots" id="lbSlots"></div>
   <div class="row2" id="lbCol"></div>
   <div class="maps" id="lbMaps"></div>
+  <div class="row2" id="lbEnd"></div>
   <button class="ob bigb go" id="lbStart">START GAME</button>
   <button class="ob" style="min-height:40px" id="lbLeave">Leave</button>
 </div>

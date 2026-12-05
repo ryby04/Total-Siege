@@ -6,7 +6,7 @@ const Tut = require('../tutorial.js');
 const D = Sim.DEFS;
 
 const types = Object.keys(D).filter(k => D[k].kind === 'unit');
-assert(types.length === 21, 'audit all 21 unit types (got ' + types.length + ')');
+assert(types.length >= 21, 'audit all unit types (got ' + types.length + ')');
 
 const CAT_LABEL = { air: 'AIR', bots: 'BOTS', vehicles: 'VEHICLES', hover: 'HOVER', naval: 'NAVAL', commander: 'COMMANDER' };
 const EXPECT = {
@@ -15,7 +15,12 @@ const EXPECT = {
   grunt: 'bots', lancer: 'bots', rivet: 'bots',
   wader: 'hover', skimmer: 'hover', riptide: 'hover',
   hawk: 'air', thunder: 'air', pelican: 'air', kestrel: 'air', peregrine: 'air',
-  corsair: 'naval', eel: 'naval', tender: 'naval'
+  corsair: 'naval', eel: 'naval', tender: 'naval',
+  fuse: 'bots', ford: 'vehicles', vanguard: 'vehicles', longhorn: 'vehicles', ward: 'vehicles', foreman: 'vehicles',
+  sentinel: 'bots', stormer: 'bots', smith: 'bots',
+  raptor: 'air', hailstorm: 'air', osprey: 'air',
+  breaker: 'hover', tidewright: 'hover',
+  ironwake: 'naval', nightfin: 'naval', shipwright: 'naval'
 };
 
 const seen = {};
@@ -29,7 +34,7 @@ for (const typ of types) {
   seen[typ] = cat;
   table.push(typ + ' → ' + CAT_LABEL[cat] + ' (cls=' + D[typ].cls + ', move=' + D[typ].move + ')');
 }
-assert(!fail.length && Object.keys(seen).length === 21, 'each of the 21 unit types maps to exactly one category' + (fail.length ? ': ' + fail.join('; ') : ''));
+assert(!fail.length && Object.keys(seen).length === types.length, 'each unit type maps to exactly one category' + (fail.length ? ': ' + fail.join('; ') : ''));
 
 // no type in two categories (selCategory is a single value; also cross-check class sets are disjoint)
 const sets = {};
@@ -49,7 +54,7 @@ for (const typ of sets.air) {
   assert(D[typ].cls === 'air' && D[typ].move === 'air', 'AIR must only hold aircraft: ' + typ);
   assert(!Sim.isArmyUnit(typ), typ + ' is aircraft and must not be in the ARMY / hold-SELECT set');
 }
-for (const typ of sets.vehicles) assert(D[typ].cls === 'veh' && D[typ].move === 'ground', 'VEHICLES must only hold tracked/wheeled vehicles: ' + typ);
+for (const typ of sets.vehicles) assert(D[typ].cls === 'veh' && (D[typ].move === 'ground' || D[typ].move === 'amph'), 'VEHICLES must only hold tracked/wheeled/amphibious vehicles: ' + typ);
 for (const typ of sets.bots) assert(D[typ].cls === 'bot' && D[typ].move === 'ground', 'BOTS must only hold legged bots: ' + typ);
 for (const typ of sets.hover) assert(D[typ].cls === 'hover' && D[typ].move === 'hover', 'HOVER must only hold hovercraft: ' + typ);
 for (const typ of sets.naval) assert(D[typ].cls === 'ship' || D[typ].cls === 'sub' || D[typ].move === 'ship', 'NAVAL must only hold ships/subs: ' + typ);
@@ -61,8 +66,8 @@ for (const typ of groundish) assert(!airSet.has(typ), typ + ' must not also be A
 const army = types.filter(t => Sim.isArmyUnit(t));
 assert(army.length && army.every(t => Sim.selCategory(t) === 'vehicles' || Sim.selCategory(t) === 'bots'), 'ARMY is combat vehicles and bots only');
 assert(!army.includes('hawk') && !army.includes('thunder') && !army.includes('pelican') && !army.includes('peregrine') && !army.includes('kestrel'), 'no aircraft in ARMY');
-assert(!army.includes('mason') && !army.includes('rivet'), 'builders stay out of the ARMY shortcut');
-assert(army.includes('dart') && army.includes('grunt') && army.includes('bulwark'), 'land combat vehicles and bots stay in ARMY');
+assert(!army.includes('mason') && !army.includes('rivet') && !army.includes('foreman') && !army.includes('smith'), 'builders stay out of the ARMY shortcut');
+assert(army.includes('dart') && army.includes('grunt') && army.includes('bulwark') && army.includes('vanguard') && army.includes('sentinel') && army.includes('ford') && army.includes('fuse'), 'land combat vehicles and bots stay in ARMY');
 
 const rows = [];
 for (const sec of Tut.HELP) for (const r of sec[1]) rows.push(r);

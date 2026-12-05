@@ -125,13 +125,32 @@ const Render = (() => {
     nuke: { b: 1, body(g, s, t) { plate(g, -s * .98, -s * .98, s * 1.96, s * 1.96, '#6f6d64', s * .15); plate(g, -s * .6, -s * .6, s * 1.2, s * 1.2, '#4a4943'); for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#26251f' : '#8f7d3a'; g.fillRect(-s * .98 + i * s * .163, s * .8, s * .163, s * .1); } stripe(g, -s * .98, -s * .98, s * 1.96, s * .1, t); },
       dyn(c, e, s, T) { const open = e.stock >= 1 ? s * .35 : 0; if (open) glow(c, 0, 0, s * .4, `rgba(255,60,40,${.5 + .3 * Math.sin(T / 5)})`); c.fillStyle = '#5c5b54'; c.fillRect(-s * .58 - open, -s * .58, s * .58, s * 1.16); c.fillRect(open, -s * .58, s * .58, s * 1.16); c.strokeStyle = 'rgba(0,0,0,.4)'; c.strokeRect(-s * .58 - open, -s * .58, s * .58, s * 1.16); c.strokeRect(open, -s * .58, s * .58, s * 1.16); } },
     antinuke: { b: 1, body(g, s, t) { fillMetal(g, ngon(12, s * .95, 0), '#696b63', -s, -s, s, s); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; circ(g, Math.cos(a) * s * .7, Math.sin(a) * s * .7, s * .1, '#33342f'); } circ(g, 0, 0, s * .45, '#8c8f88'); stripe(g, -s * .4, -s * .05, s * .8, s * .1, t); },
-      dyn(c, e, s, T) { for (let i = 0; i < 2; i++) { c.fillStyle = e.stock > i ? 'rgba(90,255,140,.9)' : 'rgba(60,60,60,.8)'; c.beginPath(); c.arc(-s * .15 + i * s * .3, s * .3, s * .07, 0, 7); c.fill(); } } }
+      dyn(c, e, s, T) { for (let i = 0; i < 2; i++) { c.fillStyle = e.stock > i ? 'rgba(90,255,140,.9)' : 'rgba(60,60,60,.8)'; c.beginPath(); c.arc(-s * .15 + i * s * .3, s * .3, s * .07, 0, 7); c.fill(); } } },
+    stakes: { body(g, r, t) { plate(g, -r * .28, -r, .56 * r, 2 * r, '#5a5346', .08); plate(g, -r * .18, -1.05 * r, .36 * r, .35 * r, '#3d382e', .04); stripe(g, -r * .12, -r * .2, .24 * r, .5 * r, t); } },
+    charge: { body(g, r, t) { circ(g, 0, 0, r * .95, '#3a3228'); circ(g, 0, 0, r * .55, '#6a3a28'); glow(g, 0, 0, r * .3, t ? 'rgba(255,120,40,.7)' : 'rgba(200,80,30,.5)'); } },
+    repairbay: { body(g, r, t) { plate(g, -r, -r, 2 * r, 2 * r, '#4a5248'); plate(g, -r * .7, -r * .7, 1.4 * r, 1.4 * r, '#2a2e28'); lines(g, -r * .6, -r * .6, r * .6, r * .6, 4, true); stripe(g, -r * .8, -r * .9, 1.6 * r, .18 * r, t); } },
+    airpad: { body(g, r, t) { plate(g, -r, -r, 2 * r, 2 * r, '#4a4e58'); circ(g, 0, 0, r * .7, '#2a2e36'); g.strokeStyle = t || '#b9a35a'; g.lineWidth = r * .08; g.beginPath(); g.moveTo(-r * .45, 0); g.lineTo(r * .45, 0); g.moveTo(0, -r * .45); g.lineTo(0, r * .45); g.stroke(); } },
+    fuse: { legs: 1, body(g, r, t) { fillMetal(g, ngon(6, r * .9, 0), '#6a4030', -r, -r, r, r); circ(g, 0, 0, r * .28, '#c44'); glow(g, 0, 0, r * .2, 'rgba(255,80,40,.8)'); stripe(g, -r * .2, -r * .15, .4 * r, .3 * r, t); } }
   };
   // ---------- sprite cache ----------
   const cache = new Map();
+  function artOf(type) {
+    if (ART[type]) return ART[type];
+    const d = D[type] || {};
+    if (type === 'vehfac2' || type === 'botlab2' || type === 'airplant2' || type === 'hoverplant2') return ART.vehfac;
+    if (type === 'shipyard2') return ART.shipyard;
+    if (d.makes) return ART.vehfac;
+    if (d.kind === 'building') return ART.llt;
+    if (d.cls === 'air') return ART.hawk;
+    if (d.cls === 'bot') return ART.grunt;
+    if (d.cls === 'hover') return ART.skimmer;
+    if (d.cls === 'ship') return ART.corsair;
+    if (d.cls === 'sub') return ART.eel;
+    return ART.bulwark;
+  }
   function sprite(type, team, part, wreck) {
     const key = type + '|' + team + '|' + part + (wreck ? '|w' : ''); let c = cache.get(key); if (c) return c;
-    const d = D[type], art = ART[type], isB = d.kind === 'building', s = isB ? d.fp * 20 : d.r * UV, ext = isB ? (type === 'artillery' ? 2.6 : 1.4) : (art.air ? 1.6 : 1.8);
+    const d = D[type], art = artOf(type), isB = d.kind === 'building', s = isB ? d.fp * 20 : d.r * UV, ext = isB ? (type === 'artillery' ? 2.6 : 1.4) : (art.air ? 1.6 : 1.8);
     const size = s * ext * 2 * SPR; c = mk(size, size); const g = c.getContext('2d');
     g.translate(size / 2, size / 2); g.scale(SPR, SPR);
     seed = 7 + type.length * 131 + (part === 'turret' ? 17 : 0);
@@ -148,10 +167,10 @@ const Render = (() => {
     const d = D[type], c = mk(96, 96), g = c.getContext('2d'), s = d.kind === 'building' ? d.fp * 20 : d.r;
     g.fillStyle = '#20231f'; g.fillRect(0, 0, 96, 96); const gr = g.createLinearGradient(0, 0, 0, 96); gr.addColorStop(0, 'rgba(255,255,255,.06)'); gr.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
     g.translate(48, 50); const s2 = d.kind === 'building' ? s : s * UV; const k = (d.kind === 'building' ? 34 : 30) / s2; g.scale(k, k);
-    if (ART[type].legs) drawLegs(g, d.r * UV, 0.4);
+    if (artOf(type).legs) drawLegs(g, d.r * UV, 0.4);
     const b = sprite(type, team, 'body'); g.rotate(d.kind === 'building' ? 0 : -Math.PI / 2 + 0.5); g.drawImage(b, -b.width / 2 / SPR, -b.height / 2 / SPR, b.width / SPR, b.height / SPR);
-    if (ART[type].turret) { const tu = sprite(type, team, 'turret'); g.drawImage(tu, -tu.width / 2 / SPR + (ART[type].tx || 0) * s2, -tu.height / 2 / SPR, tu.width / SPR, tu.height / SPR); }
-    if (ART[type].dyn) ART[type].dyn(g, { done: true, stock: 1, id: 1 }, s, 10, null);
+    if (artOf(type).turret) { const tu = sprite(type, team, 'turret'); g.drawImage(tu, -tu.width / 2 / SPR + (artOf(type).tx || 0) * s2, -tu.height / 2 / SPR, tu.width / SPR, tu.height / SPR); }
+    if (artOf(type).dyn) artOf(type).dyn(g, { done: true, stock: 1, id: 1 }, s, 10, null);
     return c.toDataURL();
   }
   function drawLegs(c, r, ph) { const o = Math.sin(ph) * r * .45; c.fillStyle = '#2a2b27'; c.fillRect(o - r * .3, -r * .62, r * .6, r * .26); c.fillRect(-o - r * .3, r * .36, r * .6, r * .26); c.fillStyle = '#4a4b45'; c.fillRect(o - r * .1, -r * .5, r * .2, r * .2); c.fillRect(-o - r * .1, r * .42, r * .2, r * .2); }
@@ -262,14 +281,14 @@ const Render = (() => {
     const theme = S.map.theme;
     for (const f of S.feats) {
       if (!inView(f.x, f.y)) continue; const k = 0.55 + 0.45 * Math.sqrt(f.left);
-      if (f.t && ART[f.t]) { const d = D[f.t], a = f.w ? .55 : .95; c.save(); c.translate(f.x, f.y); c.scale(k, k); blit(c, sprite(f.t, '#444444', 'body', true), 0, 0, d.kind === 'building' ? 0 : f.hd, a); if (ART[f.t].turret) blit(c, sprite(f.t, '#444444', 'turret', true), 3, -2, f.hd + .7, a * .9); c.restore(); continue; }
+      if (f.t && D[f.t]) { const d = D[f.t], a = f.w ? .55 : .95; c.save(); c.translate(f.x, f.y); c.scale(k, k); blit(c, sprite(f.t, '#444444', 'body', true), 0, 0, d.kind === 'building' ? 0 : f.hd, a); if (artOf(f.t).turret) blit(c, sprite(f.t, '#444444', 'turret', true), 3, -2, f.hd + .7, a * .9); c.restore(); continue; }
       if (zoom < 0.4 && f.k === 'rock') continue;
       const sp = featSprite(f, theme); c.drawImage(sp, f.x - 40 * k, f.y - 40 * k, 80 * k, 80 * k);
     }
   }
   // baked decals (scorch, wrecks, tread marks)
   function bakeScorch(x, y, r) { if (!tctx) return; const g = tctx; g.save(); g.scale(TSC, TSC); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(12,10,8,.55)'); gr.addColorStop(.6, 'rgba(20,16,12,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore(); }
-  function bakeWreck(type, x, y, hd) { if (!tctx || !ART[type]) return; const g = tctx; g.save(); g.scale(TSC, TSC); blit(g, sprite(type, '#444444', 'body', true), x, y, D[type].kind === 'building' ? 0 : hd, .9); if (ART[type].turret) blit(g, sprite(type, '#444444', 'turret', true), x + 3, y - 2, hd + 0.7, .85); g.restore(); }
+  function bakeWreck(type, x, y, hd) { if (!tctx || !D[type]) return; const g = tctx; g.save(); g.scale(TSC, TSC); blit(g, sprite(type, '#444444', 'body', true), x, y, D[type].kind === 'building' ? 0 : hd, .9); if (artOf(type).turret) blit(g, sprite(type, '#444444', 'turret', true), x + 3, y - 2, hd + 0.7, .85); g.restore(); }
   function bakeTread(x, y, hd, w) { if (!tctx) return; const g = tctx; g.save(); g.scale(TSC, TSC); g.translate(x, y); g.rotate(hd); g.fillStyle = curMap && curMap.theme === 'arctic' ? 'rgba(90,100,110,.10)' : curMap && curMap.theme === 'metal' ? 'rgba(8,8,8,.16)' : 'rgba(20,16,10,.09)'; g.fillRect(-2, -w, 4, w * .45); g.fillRect(-2, w * .55, 4, w * .45); g.restore(); }
 
   // ---------- particles ----------
@@ -355,7 +374,7 @@ const Render = (() => {
     for (const [e, x, y] of L.s) blit(c, sprite(e.type, opt.color(e.owner), 'body'), x, y, e.hd, .45);
     // buildings
     for (const [e, x, y] of L.b) {
-      const d = D[e.type], art = ART[e.type], s = d.fp * 20, team = opt.color(e.owner);
+      const d = D[e.type], art = artOf(e.type), s = d.fp * 20, team = opt.color(e.owner);
       if (e.done) blit(c, sprite(e.type, team, 'shadow'), x + 5, y + 7, 0, .35);
       if (!e.done) {
         c.globalAlpha = .25 + .55 * e.prog; blit(c, sprite(e.type, team, 'body'), x, y, 0); c.globalAlpha = 1;
@@ -373,7 +392,7 @@ const Render = (() => {
     // ground units
     const dist = opt.walk;
     for (const [e, x, y] of L.g.sort((a, b) => a[2] - b[2])) {
-      const d = D[e.type], art = ART[e.type], team = opt.color(e.owner), hd = e.hd;
+      const d = D[e.type], art = artOf(e.type), team = opt.color(e.owner), hd = e.hd;
       const moved = Math.hypot(e.x - e.px, e.y - e.py) > .2;
       blit(c, sprite(e.type, team, 'shadow'), x + 3, y + 4, hd, .35);
       if (art.legs) { c.save(); c.translate(x, y); c.rotate(hd); drawLegs(c, d.r * UV, (dist[e.id] = (dist[e.id] || 0) + (moved ? .25 : 0))); c.restore(); }
@@ -424,7 +443,7 @@ const Render = (() => {
     // air
     for (const [e, x, y, blip] of L.a) {
       if (blip) continue; // radar blips are drawn above the shroud
-      const d = D[e.type], art = ART[e.type], team = opt.color(e.owner), hd = e.hd;
+      const d = D[e.type], art = artOf(e.type), team = opt.color(e.owner), hd = e.hd;
       blit(c, sprite(e.type, team, 'shadow'), x + 18, y + 26, hd, .28);
       blit(c, sprite(e.type, team, 'body'), x, y, hd);
       if (art.rotors) { c.save(); c.translate(x, y); c.rotate(hd); for (const [rx, ry, rl] of art.rotors) { c.save(); const R0 = d.r * UV; c.translate(rx * R0, ry * R0); c.fillStyle = 'rgba(30,30,28,.18)'; c.beginPath(); c.arc(0, 0, rl * R0, 0, 7); c.fill(); c.rotate(T * .9); c.fillStyle = 'rgba(40,40,36,.75)'; c.fillRect(-rl * R0, -.8, rl * R0 * 2, 1.6); c.rotate(1.57); c.fillRect(-rl * R0, -.8, rl * R0 * 2, 1.6); c.restore(); } c.restore(); }
@@ -437,6 +456,14 @@ const Render = (() => {
       if (blip) continue; const sel = opt.sel.has(e.id);
       if (sel) { c.strokeStyle = 'rgba(160,255,190,.9)'; c.lineWidth = 1.4 / cam.z + .4; const r = e.r + 5; c.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.moveTo(x + Math.cos(a - .3) * r, y + Math.sin(a - .3) * r); c.arc(x, y, r, a - .3, a + .3); } c.stroke(); }
       if ((sel || e.hp < e.maxhp * .98) && (e.done || e.kind === 'unit')) { const w = Math.max(24, e.r * 2), f = Math.max(0, e.hp / e.maxhp), yy = y - e.r - 11; c.fillStyle = 'rgba(0,0,0,.85)'; c.fillRect(x - w / 2 - 1.5, yy - 1.5, w + 3, 8); c.fillStyle = f > .5 ? '#5ee86a' : f > .25 ? '#f0c020' : '#ff3b30'; c.fillRect(x - w / 2, yy, w * f, 5); }
+      if (e.kind === 'unit' && e.rank > 0 && cam.z >= 0.2) {
+        const n = Math.min(3, e.rank | 0), bar = (sel || e.hp < e.maxhp * .98), yy = y - e.r - (bar ? 20 : 8);
+        for (let i = 0; i < n; i++) {
+          const bx = x - (n - 1) * 3.5 + i * 7;
+          c.beginPath(); c.moveTo(bx, yy - 6); c.lineTo(bx + 4.2, yy); c.lineTo(bx, yy - 2); c.lineTo(bx - 4.2, yy); c.closePath();
+          c.fillStyle = '#ffd36a'; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 0.8; c.fill(); c.stroke();
+        }
+      }
       if (e.cap && e.cap.v > 0) {
         const w = Math.max(24, e.r * 2), yy = y - e.r - 20, f = Math.max(0, Math.min(1, e.cap.v));
         c.fillStyle = 'rgba(0,0,0,.85)'; c.fillRect(x - w / 2 - 1.5, yy - 1.5, w + 3, 6);

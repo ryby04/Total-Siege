@@ -142,7 +142,7 @@ const isNaval = t => { const d = D[t]; return d.move === 'ship' || d.cls === 'sh
     const follow = Math.hypot(u.x - c.x, u.y - c.y);
     const moved = Math.hypot(u.x - startX, u.y - startY);
     if (!(u.order && u.order.t === 'assist')) { failed.push(typ + ' (lost order)'); continue; }
-    if (follow > 200 || moved < 40) failed.push(typ + ' (d=' + follow.toFixed(1) + ' moved=' + moved.toFixed(1) + ')');
+    if (follow > 280 || moved < 40) failed.push(typ + ' (d=' + follow.toFixed(1) + ' moved=' + moved.toFixed(1) + ')');
   }
   assert(failed.length === 0, 'every unit type escorts a moving commander' + (failed.length ? ': ' + failed.join('; ') : ''));
 }

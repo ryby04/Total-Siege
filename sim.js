@@ -13,7 +13,7 @@
     aa: { spd: 13, dom: ['air'], home: 1 }, torp: { spd: 4.5, dom: ['naval', 'sub'], home: 1 }, depth: { spd: 4, dom: ['sub'], home: 1 }, bomb: { spd: 0, dom: GN } };
   const D = {};
   const w = (type, dmg, range, rate, aoe) => ({ type, dmg, range, rate, aoe: aoe || 0 });
-  function U(id, o) { D[id] = Object.assign({ id, kind: 'unit', sight: 330, turn: 0.12, weapons: [] }, o); D[id].move = { cmdr: 'ground', veh: 'ground', bot: 'ground', hover: 'hover', air: 'air', ship: 'ship', sub: 'ship' }[o.cls]; }
+  function U(id, o) { D[id] = Object.assign({ id, kind: 'unit', sight: 330, turn: 0.12, weapons: [] }, o); D[id].move = o.move || { cmdr: 'ground', veh: 'ground', bot: 'ground', hover: 'hover', air: 'air', ship: 'ship', sub: 'ship' }[o.cls]; }
   function B(id, o) { D[id] = Object.assign({ id, kind: 'building', cls: 'bld', sight: 280, turn: 0.1, weapons: [] }, o); D[id].r = o.fp * 20 * 0.92; }
   // ---- units (original names; roles modelled on classic 90s RTS) ----
   U('commander', { name: 'Commander', cls: 'cmdr', hp: 3000, speed: 1.15, r: 17, W: 300, sight: 420, cost: [2500, 25000], bt: 75000, weapons: [w('laser', 45, 230, 15)], builds: 'cmdr', turn: 0.15 });
@@ -37,6 +37,23 @@
   U('corsair', { name: 'Corsair', role: 'Destroyer (sonar)', cls: 'ship', hp: 3100, speed: 1.4, r: 22, cost: [900, 6000], bt: 12000, weapons: [w('cannon', 115, 390, 40), w('depth', 120, 270, 60)], sight: 420, sonar: 450, turn: 0.05 });
   U('eel', { name: 'Eel', role: 'Submarine', cls: 'sub', hp: 1500, speed: 1.6, r: 17, cost: [700, 5000], bt: 10000, weapons: [w('torp', 400, 340, 90)], sonar: 380, turn: 0.06 });
   U('tender', { name: 'Tender', role: 'Construction ship', cls: 'ship', hp: 1500, speed: 1.5, r: 18, W: 120, cost: [250, 1800], bt: 4500, builds: 'adv', turn: 0.06 });
+  U('fuse', { name: 'Fuse', role: 'Kamikaze bot', cls: 'bot', hp: 180, speed: 2.6, r: 8, cost: [70, 800], bt: 1600, kamikaze: { r: 72, dmg: 900 }, turn: 0.35 });
+  U('ford', { name: 'Ford', role: 'Amphibious assault vehicle', cls: 'veh', move: 'amph', hp: 1400, speed: 1.55, r: 14, cost: [280, 2600], bt: 6200, weapons: [w('cannon', 80, 270, 48)], turn: 0.09 });
+  U('vanguard', { name: 'Vanguard', role: 'Advanced heavy tank', cls: 'veh', hp: 3800, speed: 0.95, r: 20, cost: [620, 4800], bt: 11000, weapons: [w('cannon', 210, 320, 55, 32)], turn: 0.06 });
+  U('longhorn', { name: 'Longhorn', role: 'Advanced mobile artillery', cls: 'veh', hp: 900, speed: 1.05, r: 15, cost: [420, 4200], bt: 9000, weapons: [w('plasma', 200, 780, 110, 80)] });
+  U('ward', { name: 'Ward', role: 'Advanced mobile anti-air', cls: 'veh', hp: 980, speed: 1.5, r: 13, cost: [280, 2800], bt: 5600, weapons: [w('aa', 95, 500, 22)] });
+  U('foreman', { name: 'Foreman', role: 'Advanced construction vehicle', cls: 'veh', hp: 1400, speed: 1.45, r: 14, W: 140, cost: [280, 3200], bt: 7200, builds: 'adv' });
+  U('sentinel', { name: 'Sentinel', role: 'Advanced assault bot', cls: 'bot', hp: 1100, speed: 1.55, r: 12, cost: [240, 2200], bt: 4800, weapons: [w('laser', 42, 240, 10)], turn: 0.28 });
+  U('stormer', { name: 'Stormer', role: 'Advanced rocket bot', cls: 'bot', hp: 880, speed: 1.25, r: 12, cost: [260, 2400], bt: 5200, weapons: [w('rocket', 160, 420, 60)], turn: 0.26 });
+  U('smith', { name: 'Smith', role: 'Advanced construction bot', cls: 'bot', hp: 820, speed: 1.35, r: 12, W: 120, cost: [200, 2800], bt: 6400, builds: 'adv', turn: 0.28 });
+  U('raptor', { name: 'Raptor', role: 'Advanced fighter', cls: 'air', hp: 620, speed: 5.4, r: 13, cost: [180, 4800], bt: 7000, weapons: [w('aa', 70, 310, 18)], sight: 480, turn: 0.1 });
+  U('hailstorm', { name: 'Hailstorm', role: 'Advanced bomber', cls: 'air', hp: 1500, speed: 3.2, r: 19, cost: [280, 8200], bt: 9600, weapons: [w('bomb', 420, 40, 36, 95)], turn: 0.05 });
+  U('osprey', { name: 'Osprey', role: 'Advanced construction aircraft', cls: 'air', hp: 520, speed: 3.5, r: 14, W: 90, cost: [200, 4000], bt: 6800, builds: 'adv', turn: 0.11 });
+  U('breaker', { name: 'Breaker', role: 'Advanced hover tank', cls: 'hover', hp: 1600, speed: 2.0, r: 15, cost: [360, 3600], bt: 8200, weapons: [w('cannon', 90, 280, 32)], turn: 0.09 });
+  U('tidewright', { name: 'Tidewright', role: 'Advanced construction hovercraft', cls: 'hover', hp: 1100, speed: 2.0, r: 14, W: 130, cost: [420, 4800], bt: 8600, builds: 'adv', turn: 0.1 });
+  U('ironwake', { name: 'Ironwake', role: 'Battleship', cls: 'ship', hp: 6200, speed: 1.15, r: 28, cost: [1800, 11000], bt: 20000, weapons: [w('cannon', 200, 520, 50, 36), w('aa', 50, 400, 28)], sight: 460, sonar: 360, turn: 0.04 });
+  U('nightfin', { name: 'Nightfin', role: 'Advanced submarine', cls: 'sub', hp: 2400, speed: 1.55, r: 19, cost: [1400, 8000], bt: 15000, weapons: [w('torp', 620, 400, 80)], sonar: 480, turn: 0.05 });
+  U('shipwright', { name: 'Shipwright', role: 'Advanced construction ship', cls: 'ship', hp: 2200, speed: 1.4, r: 20, W: 160, cost: [420, 3600], bt: 8000, builds: 'adv', turn: 0.05 });
   // ---- structures ----
   B('extractor', { name: 'Metal Extractor', fp: 2, hp: 420, cost: [50, 520], bt: 1800, spot: 'metal', metal: 2.0 });
   B('solar', { name: 'Solar Collector', fp: 2, hp: 620, cost: [145, 0], bt: 2800, energy: 20 });
@@ -48,7 +65,7 @@
   B('mstore', { name: 'Metal Storage', fp: 2, hp: 1000, cost: [300, 600], bt: 3000, mstore: 3000 });
   B('estore', { name: 'Energy Storage', fp: 2, hp: 1200, cost: [200, 1500], bt: 3500, estore: 6000 });
   B('vehfac', { name: 'Vehicle Factory', fp: 4, hp: 3000, cost: [650, 1250], bt: 7000, W: 100, makes: ['dart', 'bulwark', 'titan', 'howler', 'flak', 'mason'] });
-  B('botlab', { name: 'Bot Lab', fp: 4, hp: 2600, cost: [600, 1100], bt: 6500, W: 100, makes: ['grunt', 'lancer', 'rivet'] });
+  B('botlab', { name: 'Bot Lab', fp: 4, hp: 2600, cost: [600, 1100], bt: 6500, W: 100, makes: ['grunt', 'lancer', 'rivet', 'fuse'] });
   B('airplant', { name: 'Aircraft Plant', fp: 4, hp: 2400, cost: [800, 1500], bt: 8000, W: 100, makes: ['hawk', 'thunder', 'pelican', 'kestrel', 'peregrine'] });
   B('hoverplant', { name: 'Hover Plant', fp: 4, hp: 2800, cost: [700, 1400], bt: 8000, W: 100, makes: ['skimmer', 'riptide', 'wader'] });
   B('shipyard', { name: 'Shipyard', fp: 4, hp: 3000, cost: [600, 1200], bt: 7000, W: 100, water: 1, makes: ['corsair', 'eel', 'tender'] });
@@ -61,8 +78,18 @@
   B('jammer', { name: 'Jammer Mast', fp: 2, hp: 420, cost: [100, 1200], bt: 3000, jam: 430 });
   B('nuke', { name: 'Sunfall Silo', fp: 3, hp: 5000, cost: [5000, 60000], bt: 90000, stock: { cost: [800, 25000], bt: 30000, max: 2 } });
   B('antinuke', { name: 'Umbrella Shield', fp: 3, hp: 4200, cost: [1500, 25000], bt: 45000, stock: { cost: [300, 6000], bt: 12000, max: 2 }, shield: 1000 });
-  const BASIC = ['extractor', 'solar', 'wind', 'tidal', 'geo', 'mstore', 'estore', 'converter', 'vehfac', 'botlab', 'airplant', 'hoverplant', 'shipyard', 'llt', 'aatower', 'torpedo', 'radar'];
-  const BUILDS = { cmdr: BASIC, adv: BASIC.concat(['fusion', 'heavy', 'artillery', 'jammer', 'nuke', 'antinuke']) };
+  B('stakes', { name: 'Stakes', fp: 1, hp: 800, cost: [20, 40], bt: 400 });
+  B('charge', { name: 'Proximity Charge', fp: 1, hp: 80, cost: [25, 120], bt: 500, mine: { r: 52, dmg: 480 } });
+  B('repairbay', { name: 'Repair Bay', fp: 3, hp: 1800, cost: [280, 1200], bt: 4000, repair: 50 });
+  B('airpad', { name: 'Landing Pad', fp: 3, hp: 1400, cost: [220, 1000], bt: 3600, repair: 55, airpad: 1 });
+  B('vehfac2', { name: 'Advanced Vehicle Works', fp: 5, hp: 4500, cost: [1800, 4000], bt: 16000, W: 140, makes: ['vanguard', 'longhorn', 'ward', 'foreman', 'ford'] });
+  B('botlab2', { name: 'Advanced Bot Lab', fp: 5, hp: 4000, cost: [1600, 3600], bt: 15000, W: 140, makes: ['sentinel', 'stormer', 'smith'] });
+  B('airplant2', { name: 'Advanced Aircraft Plant', fp: 5, hp: 3800, cost: [2000, 4500], bt: 17000, W: 220, makes: ['raptor', 'hailstorm', 'osprey'] });
+  B('hoverplant2', { name: 'Advanced Hover Plant', fp: 5, hp: 4000, cost: [1800, 4200], bt: 16000, W: 140, makes: ['breaker', 'tidewright'] });
+  B('shipyard2', { name: 'Advanced Shipyard', fp: 5, hp: 4500, cost: [1700, 3800], bt: 16000, W: 140, water: 1, makes: ['ironwake', 'nightfin', 'shipwright'] });
+  const BASIC = ['extractor', 'solar', 'wind', 'tidal', 'geo', 'mstore', 'estore', 'converter', 'vehfac', 'botlab', 'airplant', 'hoverplant', 'shipyard', 'llt', 'aatower', 'torpedo', 'radar', 'stakes', 'charge', 'repairbay', 'airpad'];
+  const ADV_ONLY = ['fusion', 'heavy', 'artillery', 'jammer', 'nuke', 'antinuke', 'vehfac2', 'botlab2', 'airplant2', 'hoverplant2', 'shipyard2'];
+  const BUILDS = { cmdr: BASIC, adv: BASIC.concat(ADV_ONLY) };
   const NUKE_R = 380, NUKE_DMG = 6000, STOCK_W = 150;
   // ---- v3 tuning: metal / energy / build time taken from the classic game's published unit data (research/ta-stats.json),
   // mapped by role onto our original units. Aircraft use 55% of the classic build time (Aircraft Plant W=200) for snappier air play.
@@ -74,11 +101,20 @@
     extractor: [50, 521, 1800], solar: [145, 760, 2495], wind: [52, 509, 1603], tidal: [82, 768, 2188], geo: [520, 9568, 13078], fusion: [5130, 36058, 93768],
     converter: [1, 687, 2605], mstore: [305, 535, 2925], estore: [240, 2430, 6400], vehfac: [620, 1000, 6500], botlab: [705, 1130, 6760], airplant: [850, 1370, 7240],
     hoverplant: [1100, 3300, 11000], shipyard: [615, 775, 6050], llt: [262, 2546, 4662], heavy: [584, 5398, 9575], aatower: [180, 1900, 3600], torpedo: [400, 2658, 4120],
-    artillery: [4184, 64680, 85185], radar: [49, 750, 1137], jammer: [110, 1800, 3200], nuke: [1010, 52134, 120000], antinuke: [1437, 60000, 70000]
+    artillery: [4184, 64680, 85185], radar: [49, 750, 1137], jammer: [110, 1800, 3200], nuke: [1010, 52134, 120000], antinuke: [1437, 60000, 70000],
+    fuse: [70, 800, 1600], ford: [280, 2600, 6200], vanguard: [620, 4800, 11000], longhorn: [420, 4200, 9000], ward: [280, 2800, 5600], foreman: [280, 3200, 7200],
+    sentinel: [240, 2200, 4800], stormer: [260, 2400, 5200], smith: [200, 2800, 6400],
+    raptor: [180, 4800, 7000], hailstorm: [280, 8200, 9600], osprey: [200, 4000, 6800],
+    breaker: [360, 3600, 8200], tidewright: [420, 4800, 8600],
+    ironwake: [1800, 11000, 20000], nightfin: [1400, 8000, 15000], shipwright: [420, 3600, 8000],
+    stakes: [20, 40, 400], charge: [25, 120, 500], repairbay: [280, 1200, 4000], airpad: [220, 1000, 3600],
+    vehfac2: [1800, 4000, 16000], botlab2: [1600, 3600, 15000], airplant2: [2000, 4500, 17000], hoverplant2: [1800, 4200, 16000], shipyard2: [1700, 3800, 16000]
   };
   for (const k in TUNE) { D[k].cost = [TUNE[k][0], TUNE[k][1]]; D[k].bt = TUNE[k][2]; }
   // worker times (classic "true" values: con vehicle 90, con bot 60/80, con plane 60, con ship 120, commander 300, plants 100)
   D.mason.W = 90; D.rivet.W = 80; D.kestrel.W = 60; D.tender.W = 120; D.airplant.W = 200;
+  D.foreman.W = 140; D.smith.W = 120; D.osprey.W = 90; D.tidewright.W = 130; D.shipwright.W = 160;
+  D.vehfac2.W = 140; D.botlab2.W = 140; D.airplant2.W = 220; D.hoverplant2.W = 140; D.shipyard2.W = 140;
   D.nuke.stock = { cost: [1500, 50000], bt: 60000, max: 2 }; D.antinuke.stock = { cost: [500, 9000], bt: 18000, max: 2 };
   // reclaim value of a destroyed unit/structure (classic wrecks keep ~60% of the metal)
   const WRECK_K = 0.6;
@@ -96,8 +132,9 @@
     if (typeof pl === 'number') { const humans = cfg.humans || [0]; pl = []; for (let i = 0; i < cfg.players; i++) pl.push({ color: COLORS[(i + 3) % 6].id, ai: !humans.includes(i), name: '' }); }
     const n = Math.max(2, Math.min(6, pl.length));
     const map = Maps.genMap(cfg.map || 'highlands', n, cfg.seed || 1);
-    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0 }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
-      players: [], map, W: map.W, H: map.H, over: false, winner: -1, practice: !!cfg.practice, wind: (map.wind[0] + map.wind[1]) / 2, windT: map.wind[1], spots: map.spots, vents: map.vents };
+    const endMode = (cfg.endMode === 'anni' || cfg.endMode === 'annihilation') ? 'anni' : 'commander';
+    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0, endMode }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
+      players: [], map, W: map.W, H: map.H, over: false, winner: -1, practice: !!cfg.practice, endMode, speed: 1, wind: (map.wind[0] + map.wind[1]) / 2, windT: map.wind[1], spots: map.spots, vents: map.vents };
     S.feats = []; S.fid = 1;
     for (const f of map.feats) addFeat(S, f.k, f.x, f.y, f.k === 'tree' ? 0 : f.k === 'rock' ? Math.round(6 + f.s * 18) : Math.round(40 + f.s * 90), f.k === 'tree' ? Math.round(12 + f.s * 30) : 0, { s: f.s, r: f.r });
     S.occ = new Int32Array(map.tw * map.th); S.blk = new Uint8Array(map.tw * map.th);
@@ -108,7 +145,7 @@
       const diff = normDiff(pl[i].diff);
       const wave0 = diff === 'easy' ? 14 : diff === 'hard' ? 5 : 8;
       S.players.push({ id: i, color: c.c, colorId: c.id, name: pl[i].name || c.n, ai: !!pl[i].ai, passive: !!pl[i].passive, diff, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
-        im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: wave0, aiT: 0 });
+        im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: wave0, aiT: 0, form: 0 });
     }
     for (const p of S.players) {
       const c = addEnt(S, p.id, 'commander', p.sx, p.sy);
@@ -133,8 +170,9 @@
   function addEnt(S, owner, type, x, y) {
     const d = D[type];
     const e = { id: S.nextId++, type, owner, kind: d.kind, cls: d.cls, x, y, px: x, py: y, r: d.r, hp: d.hp, maxhp: d.hp, hd: 0, aim: 0,
-      cds: d.weapons.map(() => 0), order: null, path: null, needPath: false, stuck: 0, done: true, prog: 1, nano: 0, dead: false };
-    if (d.kind === 'building') { e.queue = []; e.qp = 0; e.rally = null; if (d.stock) { e.stock = 0; e.sp = 0; } }
+      cds: d.weapons.map(() => 0), order: null, path: null, needPath: false, stuck: 0, done: true, prog: 1, nano: 0, dead: false,
+      fire: FIRE_WILL, stance: d.kind === 'unit' ? STANCE_MANEUVER : STANCE_HOLD, xp: 0, rank: 0 };
+    if (d.kind === 'building') { e.queue = []; e.qp = 0; e.rally = null; e.rep = 0; if (d.stock) { e.stock = 0; e.sp = 0; } }
     if (d.carry) e.cargo = 0;
     S.ents.push(e); S.byId.set(e.id, e);
     if (d.kind === 'building') markOcc(S, e, e.id);
@@ -199,10 +237,10 @@
     if (i < 0) return false; if (cls === 'air') return true;
     const t = S.map.type[i], b = S.blk[i];
     if (cls === 'ground') return t === 0 && !(b & 1);
-    if (cls === 'hover') return (t === 0 || t === 1) && !(b & 1);
+    if (cls === 'hover' || cls === 'amph') return (t === 0 || t === 1) && !(b & 1);
     return t === 1 && !(b & 2);
   }
-  const terrainOk = (S, cls, x, y) => { const i = tileAt(S, x, y); if (i < 0) return false; if (cls === 'air') return true; const t = S.map.type[i]; return cls === 'ground' ? t === 0 : cls === 'hover' ? t <= 1 : t === 1; };
+  const terrainOk = (S, cls, x, y) => { const i = tileAt(S, x, y); if (i < 0) return false; if (cls === 'air') return true; const t = S.map.type[i]; return cls === 'ground' ? t === 0 : (cls === 'hover' || cls === 'amph') ? t <= 1 : t === 1; };
   function nearestPassable(S, cls, i, R) {
     const m = S.map, x0 = i % m.tw, y0 = (i / m.tw) | 0; if (passable(S, cls, i)) return i;
     for (let r = 1; r <= R; r++) { let best = -1, bd = 1e9; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= m.tw || y >= m.th) continue; const k = y * m.tw + x; if (passable(S, cls, k)) { const dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = k; } } } if (best >= 0) return best; }
@@ -263,13 +301,13 @@
   function domainOf(S, e) {
     if (e.cls === 'air') return 'air'; if (e.cls === 'sub') return 'sub'; if (e.cls === 'ship') return 'naval';
     if (e.kind === 'building') return D[e.type].water ? 'naval' : 'ground';
-    if (e.cls === 'hover' && isWater(S, e.x, e.y)) return 'naval';
+    if ((e.cls === 'hover' || D[e.type].move === 'amph') && isWater(S, e.x, e.y)) return 'naval';
     return 'ground';
   }
   function findTarget(S, e, wp, range) {
-    let best = null, bs = 1e9; const dom = WT[wp.type].dom;
+    let best = null, bs = 1e9; const dom = (WT[wp.type] && WT[wp.type].dom) || ['ground', 'naval', 'air', 'sub'];
     query(S, e.x, e.y, range + 40, t => {
-      if (t.owner === e.owner || t.dead || t.carried || t.cloak) return;
+      if (t.owner === e.owner || t.dead || t.carried || t.cloak || (D[t.type] && D[t.type].mine)) return;
       const d = hyp(t.x - e.x, t.y - e.y) - t.r; if (d > range) return;
       if (!dom.includes(domainOf(S, t))) return;
       const pl = S.players[e.owner], df = (pl && pl.ai && !pl.passive) ? normDiff(pl.diff) : 'medium';
@@ -283,12 +321,34 @@
     });
     return best;
   }
-  const canHit = (S, wp, t) => WT[wp.type].dom.includes(domainOf(S, t));
+  const canHit = (S, wp, t) => ((WT[wp.type] && WT[wp.type].dom) || ['ground', 'naval', 'air', 'sub']).includes(domainOf(S, t));
 
   // ---------------- commands ----------------
   const PATHED = { move: 1, amove: 1, build: 1, load: 1, site: 1, reclaim: 1, patrol: 1, assist: 1, capture: 1, overload: 1 };
   const CAP_W = 300, CAP_PAD = 90, CAP_DECAY = 0.04;
   const OVER_RANGE = 140, OVER_DMG = 4000, OVER_AOE = 22, OVER_E = 750, OVER_CD = 45, CLOAK_E = 40;
+  const FIRE_HOLD = 0, FIRE_RETURN = 1, FIRE_WILL = 2, FIRE_RETURN_T = 150;
+  const STANCE_HOLD = 0, STANCE_MANEUVER = 1, STANCE_ROAM = 2;
+  const VET_MAX = 3, VET_HP = 0.10, VET_DMG = 0.08, VET_RELOAD = 0.08;
+  const fireMode = e => (e.fire == null ? FIRE_WILL : e.fire);
+  const stanceOf = e => (e.stance == null ? STANCE_MANEUVER : e.stance);
+  const vetCost = type => Math.max(80, (D[type] && D[type].cost[0]) || 80);
+  const vetThresh = (type, rank) => { const c = vetCost(type); return rank <= 0 ? 0 : rank === 1 ? c : rank === 2 ? c * 3 : c * 7; };
+  const vetDmg = (e, dmg) => dmg * (1 + VET_DMG * (e.rank || 0));
+  const vetRate = (e, rate) => Math.max(4, Math.round(rate * (1 - VET_RELOAD * (e.rank || 0))));
+  const vetAim = (e) => 0.3 * (1 - 0.12 * (e.rank || 0));
+  function applyRank(S, e, r) {
+    const base = D[e.type].hp, oldMax = e.maxhp;
+    e.rank = r;
+    e.maxhp = Math.round(base * (1 + VET_HP * r));
+    if (e.maxhp > oldMax) e.hp += e.maxhp - oldMax;
+    if (S && S.fx) S.fx.push({ k: 'rank', x: e.x, y: e.y, r, o: e.owner, t: S.tick, id: e.id });
+  }
+  function grantXp(S, e, amt) {
+    if (!e || e.kind !== 'unit' || e.dead || !(amt > 0)) return;
+    e.xp = (e.xp || 0) + amt;
+    while ((e.rank || 0) < VET_MAX && e.xp >= vetThresh(e.type, (e.rank || 0) + 1)) applyRank(S, e, (e.rank || 0) + 1);
+  }
   function canCapture(t) { return !!(t && !t.dead && !t.carried && t.type !== 'commander'); }
   function captureRange(t) { return (t.r || 16) + CAP_PAD; }
   function captureWork(type) { return Math.max(400, (D[type] && D[type].bt) || 400); }
@@ -303,9 +363,24 @@
     S.fx.push({ k: 'capture', x: t.x, y: t.y, o: p, t: S.tick, id: t.id });
     for (const e of S.ents) if (e.order && e.order.t === 'capture' && e.order.id === t.id) setOrder(e, null);
   }
-  function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; }
+  function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; if (e.landed && o && (PATHED[o.t] || o.t === 'attack')) e.landed = 0; }
   // give an order now, or append it (shift-queue) when c.qd is set and the unit is busy
   function give(e, o, qd) { if (qd && (e.order || (e.q && e.q.length))) { if (!e.q) e.q = []; if (e.q.length < 24) e.q.push(o); } else { e.q = null; setOrder(e, o); } }
+  function formSlots(n, form, x, y, hx, hy, sp) {
+    sp = sp || 40;
+    const d0 = Math.hypot(hx, hy) || 1; hx /= d0; hy /= d0;
+    const rx = -hy, ry = hx, out = [];
+    if (form === 1) { for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2; out.push({ x: x + rx * k * sp, y: y + ry * k * sp }); } }
+    else if (form === 2) {
+      out.push({ x, y }); let i = 1, row = 1;
+      while (i < n) { const rowN = row + 1; for (let j = 0; j < rowN && i < n; j++, i++) { const k = j - (rowN - 1) / 2; out.push({ x: x - hx * row * sp + rx * k * sp, y: y - hy * row * sp + ry * k * sp }); } row++; }
+    } else if (form === 3) { for (let i = 0; i < n; i++) out.push({ x: x - hx * i * sp, y: y - hy * i * sp }); }
+    else {
+      const cols = Math.ceil(Math.sqrt(n));
+      for (let i = 0; i < n; i++) { const cx = (i % cols) - (cols - 1) / 2, cy = Math.floor(i / cols); out.push({ x: x + rx * cx * sp - hx * cy * sp, y: y + ry * cx * sp - hy * cy * sp }); }
+    }
+    return out;
+  }
   function apply(S, c) {
     const pl = S.players[c.p]; if (!pl || !pl.alive) return;
     const own = id => { const e = S.byId.get(id); return e && !e.dead && e.owner === c.p ? e : null; };
@@ -313,14 +388,15 @@
     switch (c.t) {
       case 'move': {
         const us = units(); const n = us.length; if (!n) return;
-        const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+        const cx0 = us.reduce((s, e) => s + e.x, 0) / n, cy0 = us.reduce((s, e) => s + e.y, 0) / n;
+        const slots = formSlots(n, pl.form || 0, c.x, c.y, c.x - cx0, c.y - cy0, 40);
         us.forEach((e, i) => {
-          const ox = ((i % cols) - (cols - 1) / 2) * 40, oy = (Math.floor(i / cols) - (rows - 1) / 2) * 40;
-          give(e, { t: c.am ? 'amove' : 'move', x: Math.max(20, Math.min(S.W - 20, c.x + ox)), y: Math.max(20, Math.min(S.H - 20, c.y + oy)) }, c.qd);
+          const s = slots[i];
+          give(e, { t: c.am ? 'amove' : 'move', x: Math.max(20, Math.min(S.W - 20, s.x)), y: Math.max(20, Math.min(S.H - 20, s.y)) }, c.qd);
         });
         break;
       }
-      case 'attack': { const t = S.byId.get(c.target); if (!t || t.dead || t.owner === c.p) return; for (const e of units()) if (D[e.type].weapons.length) give(e, { t: 'attack', id: t.id }, c.qd); break; }
+      case 'attack': { const t = S.byId.get(c.target); if (!t || t.dead || t.owner === c.p) return; for (const e of units()) if (D[e.type].weapons.length || D[e.type].kamikaze) give(e, { t: 'attack', id: t.id }, c.qd); break; }
       case 'build': {
         const e = own(c.id); if (!e || !canBuild(e, c.b)) return;
         const s = siteFor(S, c.b, c.x, c.y); if (!s || !canPlace(S, c.b, s.x, s.y)) return;
@@ -400,6 +476,24 @@
         break;
       }
       case 'rally': { const f = own(c.id); if (f && f.kind === 'building' && isFinite(c.x) && isFinite(c.y)) { f.rally = { x: Math.max(0, Math.min(S.W, Math.round(c.x))), y: Math.max(0, Math.min(S.H, Math.round(c.y))) }; f.outN = 0; } break; }
+      case 'repeat': {
+        const list = (c.ids || (c.id != null ? [c.id] : [])).map(own).filter(e => e && D[e.type].makes);
+        for (const f of list) f.rep = c.on == null ? (f.rep ? 0 : 1) : (c.on ? 1 : 0);
+        break;
+      }
+      case 'fire': {
+        const v = Math.max(0, Math.min(2, c.v | 0));
+        const list = (c.ids || []).map(own).filter(Boolean);
+        for (const e of list) if (D[e.type].weapons.length) e.fire = v;
+        break;
+      }
+      case 'stance': {
+        const v = Math.max(0, Math.min(2, c.v | 0));
+        for (const e of units()) e.stance = v;
+        break;
+      }
+      case 'form': { pl.form = Math.max(0, Math.min(3, c.v | 0)); break; }
+      case 'speed': { const v = c.v | 0; if (v === 1 || v === 2 || v === 4) S.speed = v; break; }
       case 'stop': for (const e of units()) { e.q = null; setOrder(e, null); } break;
       case 'load': { const t = own(c.target); if (!t || t.kind !== 'unit' || t.cls === 'air' || t.cls === 'ship' || t.cls === 'sub' || t.type === 'commander' && false) return; for (const e of units()) if (D[e.type].carry && !e.cargo) { setOrder(e, { t: 'load', id: t.id }); break; } break; }
       case 'unload': for (const e of units()) if (e.cargo) unload(S, e); break;
@@ -416,6 +510,8 @@
   // ---------------- movement ----------------
   function moveStep(S, e, tx, ty, sp) {
     const d = D[e.type], cls = d.move, dx = tx - e.x, dy = ty - e.y, dist = hyp(dx, dy);
+    if (e.landed) return dist;
+    if (cls === 'amph' && isWater(S, e.x, e.y)) sp *= 0.65;
     if (dist < 0.01) return 0;
     const want = Math.atan2(dy, dx);
     if (cls === 'air') {
@@ -446,27 +542,37 @@
 
   // ---------------- combat ----------------
   function fireWeapon(S, e, k, wp, t) {
-    e.cds[k] = wp.rate; e.cloak = 0;
-    const spec = WT[wp.type], ang = Math.atan2(t.y - e.y, t.x - e.x);
+    e.cds[k] = vetRate(e, wp.rate); e.cloak = 0;
+    const spec = WT[wp.type], ang = Math.atan2(t.y - e.y, t.x - e.x), dmg = vetDmg(e, wp.dmg);
     const mx = e.x + Math.cos(ang) * e.r, my = e.y + Math.sin(ang) * e.r;
     S.fx.push({ k: 'shot', w: wp.type, x: mx, y: my, x2: t.x, y2: t.y, o: e.owner, t: S.tick, id: e.id });
-    if (wp.type === 'laser') { damage(S, t, wp.dmg, e.owner); S.fx.push({ k: 'hit', w: 'laser', x: t.x, y: t.y, t: S.tick }); return; }
-    if (wp.type === 'bomb') { S.proj.push({ k: 'bomb', x: e.x, y: e.y, tx: e.x + Math.cos(e.hd) * 30, ty: e.y + Math.sin(e.hd) * 30, spd: 0, ttl: 12, dmg: wp.dmg, aoe: wp.aoe, o: e.owner, t: 0, dom: spec.dom }); return; }
-    S.proj.push({ k: wp.type, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, tid: spec.home ? t.id : 0, spd: spec.spd, dmg: wp.dmg, aoe: wp.aoe, o: e.owner, t: 0, ttl: 260, dom: spec.dom });
+    if (wp.type === 'laser') { damage(S, t, dmg, e.owner, e); S.fx.push({ k: 'hit', w: 'laser', x: t.x, y: t.y, t: S.tick }); return; }
+    if (wp.type === 'bomb') { S.proj.push({ k: 'bomb', x: e.x, y: e.y, tx: e.x + Math.cos(e.hd) * 30, ty: e.y + Math.sin(e.hd) * 30, spd: 0, ttl: 12, dmg, aoe: wp.aoe, o: e.owner, sid: e.id, t: 0, dom: spec.dom }); return; }
+    S.proj.push({ k: wp.type, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, tid: spec.home ? t.id : 0, spd: spec.spd, dmg, aoe: wp.aoe, o: e.owner, sid: e.id, t: 0, ttl: 260, dom: spec.dom });
   }
-  function damage(S, t, dmg, from) { if (t.dead) return; t.hp -= dmg; t.lastHit = S.tick; t.lastFrom = from; }
+  function damage(S, t, dmg, from, atk) {
+    if (t.dead) return;
+    const dealt = Math.min(Math.max(0, t.hp), dmg);
+    t.hp -= dmg; t.lastHit = S.tick; t.lastFrom = from;
+    if (atk) t.lastAtk = atk.id;
+    if (atk && atk.kind === 'unit' && atk.owner !== t.owner) grantXp(S, atk, dealt);
+  }
   function weapons(S, e, forced) {
     const d = D[e.type]; if (!d.weapons.length || e.carried) return;
+    const fm = fireMode(e);
+    const returning = fm === FIRE_RETURN && e.lastHit && (S.tick - e.lastHit) < FIRE_RETURN_T && e.lastFrom != null && e.lastFrom !== e.owner;
+    const canAuto = fm === FIRE_WILL || returning;
+    const canForced = canAuto || (e.order && e.order.t === 'attack');
     let aimed = false;
     for (let k = 0; k < d.weapons.length; k++) {
       const wp = d.weapons[k]; if (e.cds[k] > 0) e.cds[k]--;
       let t = null;
-      if (forced && !forced.dead && canHit(S, wp, forced) && hyp(forced.x - e.x, forced.y - e.y) - forced.r <= wp.range) t = forced;
-      else if (e.cds[k] <= 1) t = findTarget(S, e, wp, wp.range);
+      if (forced && canForced && !forced.dead && canHit(S, wp, forced) && hyp(forced.x - e.x, forced.y - e.y) - forced.r <= wp.range) t = forced;
+      else if (canAuto && e.cds[k] <= 1) t = findTarget(S, e, wp, wp.range);
       if (!t) continue;
       const want = Math.atan2(t.y - e.y, t.x - e.x);
       if (k === 0) { e.aim = turnTo(e.aim, want, d.turn * 1.6); aimed = true; }
-      if (e.cds[k] <= 0 && (k > 0 || angDiff(e.aim, want) < 0.3 || e.cls === 'air' || e.cls === 'bot')) fireWeapon(S, e, k, wp, t);
+      if (e.cds[k] <= 0 && (k > 0 || angDiff(e.aim, want) < vetAim(e) || e.cls === 'air' || e.cls === 'bot')) fireWeapon(S, e, k, wp, t);
     }
     if (!aimed && e.kind === 'unit') e.aim = turnTo(e.aim, e.hd, d.turn);
   }
@@ -631,7 +737,7 @@
             if (threat) {
               forced = threat;
               const r = maxRangeVs(S, e, threat) || 80;
-              if (hyp(threat.x - e.x, threat.y - e.y) - threat.r > r * 0.9 || d.move === 'air' || (d.weapons[0] && d.weapons[0].type === 'bomb')) moveStep(S, e, threat.x, threat.y, d.speed);
+              if (canChase(e, o) && (hyp(threat.x - e.x, threat.y - e.y) - threat.r > r * 0.9 || d.move === 'air' || (d.weapons[0] && d.weapons[0].type === 'bomb'))) moveStep(S, e, threat.x, threat.y, d.speed);
             } else escortFollow(S, e, t);
           }
         }
@@ -651,7 +757,7 @@
             query(S, tx, ty, OVER_AOE + 30, q => {
               if (q.dead || q.carried || q.owner === e.owner) return;
               const dd = hyp(q.x - tx, q.y - ty) - q.r * 0.5; if (dd > OVER_AOE) return;
-              damage(S, q, OVER_DMG * Math.max(0.35, 1 - Math.max(0, dd) / OVER_AOE), e.owner);
+              damage(S, q, vetDmg(e, OVER_DMG * Math.max(0.35, 1 - Math.max(0, dd) / OVER_AOE)), e.owner, e);
             });
             S.fx.push({ k: 'overload', x: e.x, y: e.y, x2: tx, y2: ty, o: e.owner, t: S.tick });
             setOrder(e, null);
@@ -695,7 +801,7 @@
         }
         if (!busy) {
           let engaged = false;
-          if (d.weapons.length) { const wp = d.weapons[0], t = findTarget(S, e, wp, wp.range + (d.move === 'air' ? 200 : 90)); if (t) { engaged = true; forced = t; if (hyp(t.x - e.x, t.y - e.y) - t.r > wp.range * 0.9 || d.move === 'air' || wp.type === 'bomb') moveStep(S, e, t.x, t.y, d.speed); } }
+          if (d.weapons.length || d.kamikaze) { const wp = d.weapons[0] || { range: 80, type: '' }, t = findTarget(S, e, wp, (wp.range || 80) + (d.move === 'air' ? 200 : (stanceOf(e) === STANCE_ROAM ? 400 : 90))); if (t) { engaged = true; forced = t; if (tryKamikaze(S, e, t)) { } else if (canChase(e, o) && (hyp(t.x - e.x, t.y - e.y) - t.r > (wp.range || 80) * 0.9 || d.move === 'air' || wp.type === 'bomb' || d.kamikaze)) moveStep(S, e, t.x, t.y, d.speed); } }
           if (!engaged) {
             if (!e.path && !e.needPath && d.move !== 'air' && hyp(o.x - e.x, o.y - e.y) > 300 && S.tick % 30 === e.id % 30) e.needPath = true;
             const rem = travel(S, e, o.x, o.y);
@@ -705,17 +811,18 @@
       } else if (o.t === 'attack') {
         const t = S.byId.get(o.id);
         if (!t || t.dead || t.carried) setOrder(e, null);
+        else if (tryKamikaze(S, e, t)) { /* detonated */ }
         else {
-          forced = t; const r = maxRangeVs(S, e, t);
+          forced = t; const r = maxRangeVs(S, e, t) || (d.kamikaze ? 40 : 0);
           if (d.weapons[0] && d.weapons[0].type === 'bomb') { const ov = hyp(t.x - e.x, t.y - e.y) < 70 ? 140 : 0; moveStep(S, e, t.x + Math.cos(e.hd) * ov, t.y + Math.sin(e.hd) * ov, d.speed); }
           else if (hyp(t.x - e.x, t.y - e.y) - t.r > r * 0.9) { if (!e.path && !e.needPath && hyp(t.x - e.x, t.y - e.y) > 500 && d.move !== 'air') { o.x = t.x; o.y = t.y; e.needPath = true; } travel(S, e, t.x, t.y); }
           else { e.path = null; if (d.move === 'air') moveStep(S, e, t.x + Math.cos(e.hd) * 120, t.y + Math.sin(e.hd) * 120, d.speed); }
         }
       } else if (o.t === 'move' || o.t === 'amove') {
         let engaged = false;
-        if (o.t === 'amove' && d.weapons.length) {
-          const wp = d.weapons[0], t = findTarget(S, e, wp, wp.range + (d.move === 'air' ? 200 : 90));
-          if (t) { engaged = true; forced = t; if (hyp(t.x - e.x, t.y - e.y) - t.r > wp.range * 0.9 || d.move === 'air' || wp.type === 'bomb') moveStep(S, e, t.x, t.y, d.speed); }
+        if (o.t === 'amove' && (d.weapons.length || d.kamikaze)) {
+          const wp = d.weapons[0] || { range: 80, type: '' }, t = findTarget(S, e, wp, (wp.range || 80) + (d.move === 'air' ? 200 : (stanceOf(e) === STANCE_ROAM ? 400 : 90)));
+          if (t) { engaged = true; forced = t; if (tryKamikaze(S, e, t)) { } else if (canChase(e, o) && (hyp(t.x - e.x, t.y - e.y) - t.r > (wp.range || 80) * 0.9 || d.move === 'air' || wp.type === 'bomb' || d.kamikaze)) moveStep(S, e, t.x, t.y, d.speed); }
         }
         if (!engaged) {
           const rem = travel(S, e, o.x, o.y);
@@ -731,10 +838,18 @@
         else if (hyp(t.x - e.x, t.y - e.y) > 24) moveStep(S, e, t.x, t.y, d.speed);
         else { e.cargo = t.id; t.carried = true; t.carriedBy = e.id; t.q = null; setOrder(t, null); setOrder(e, null); }
       }
-    } else if (d.weapons.length && d.move !== 'air') {
-      // idle: engage anything in range (guard position loosely)
-      const wp = d.weapons[0], t = findTarget(S, e, wp, wp.range + 30);
-      if (t) forced = t;
+    } else if (d.weapons.length || d.kamikaze) {
+      const st = stanceOf(e);
+      const wp = d.weapons[0] || { range: 80, type: '' };
+      const acq = st === STANCE_ROAM ? (wp.range || 80) + 400 : (d.move === 'air' ? 0 : (wp.range || 80) + 30);
+      if (acq) {
+        const t = findTarget(S, e, wp, acq);
+        if (t) {
+          forced = t;
+          if (tryKamikaze(S, e, t)) { }
+          else if (st === STANCE_ROAM && (hyp(t.x - e.x, t.y - e.y) - t.r > (wp.range || 80) * 0.9 || d.move === 'air' || wp.type === 'bomb' || d.kamikaze)) moveStep(S, e, t.x, t.y, d.speed);
+        }
+      }
     }
     if (e.cloak && !(o && o.t === 'attack')) { /* stay hidden unless given an attack order */ }
     else if (!(o && (o.t === 'capture' || o.t === 'overload'))) weapons(S, e, forced);
@@ -754,17 +869,17 @@
         if (dd <= p.spd) { blast(S, p.tx, p.ty, NUKE_R, NUKE_DMG, p.o, true); S.fx.push({ k: 'nukeboom', x: p.tx, y: p.ty, t: S.tick }); continue; }
         p.x += dx / dd * p.spd; p.y += dy / dd * p.spd; keep.push(p); continue;
       }
-      if (p.k === 'bomb') { if (p.t >= p.ttl) { blast(S, p.tx, p.ty, p.aoe, p.dmg, p.o, false, p.dom); S.fx.push({ k: 'hit', w: 'bomb', x: p.tx, y: p.ty, aoe: p.aoe, t: S.tick }); } else { p.x += (p.tx - p.x) * 0.15; p.y += (p.ty - p.y) * 0.15; keep.push(p); } continue; }
+      if (p.k === 'bomb') { if (p.t >= p.ttl) { blast(S, p.tx, p.ty, p.aoe, p.dmg, p.o, false, p.dom, p.sid); S.fx.push({ k: 'hit', w: 'bomb', x: p.tx, y: p.ty, aoe: p.aoe, t: S.tick }); } else { p.x += (p.tx - p.x) * 0.15; p.y += (p.ty - p.y) * 0.15; keep.push(p); } continue; }
       const t = p.tid ? S.byId.get(p.tid) : null;
       if (t && !t.dead && !t.carried) { p.tx = t.x; p.ty = t.y; }
       const dx = p.tx - p.x, dy = p.ty - p.y, dd = hyp(dx, dy);
       if (dd <= p.spd + 2 || p.t > p.ttl) {
-        if (p.aoe) blast(S, p.tx, p.ty, p.aoe, p.dmg, p.o, false, p.dom);
+        if (p.aoe) blast(S, p.tx, p.ty, p.aoe, p.dmg, p.o, false, p.dom, p.sid);
         else {
           let hit = null;
           if (t && !t.dead && hyp(t.x - p.tx, t.y - p.ty) < t.r + 6) hit = t;
           else query(S, p.tx, p.ty, 30, q => { if (!hit && q.owner !== p.o && !q.dead && hyp(q.x - p.tx, q.y - p.ty) < q.r + 4 && p.dom.includes(domainOf(S, q))) hit = q; });
-          if (hit) damage(S, hit, p.dmg, p.o);
+          if (hit) { const atk = p.sid ? S.byId.get(p.sid) : null; damage(S, hit, p.dmg, p.o, atk && !atk.dead ? atk : null); }
         }
         S.fx.push({ k: 'hit', w: p.k, x: p.tx, y: p.ty, aoe: p.aoe, t: S.tick, water: isWater(S, p.tx, p.ty) });
         continue;
@@ -773,12 +888,24 @@
     }
     S.proj = keep;
   }
-  function blast(S, x, y, R, dmg, from, all, dom) {
+  function blast(S, x, y, R, dmg, from, all, dom, sid) {
+    const atk = sid ? S.byId.get(sid) : null;
     query(S, x, y, R + 30, q => {
       if (q.dead || q.carried) return; const d = hyp(q.x - x, q.y - y) - q.r * 0.5; if (d > R) return;
       if (!all && dom && !dom.includes(domainOf(S, q))) return;
-      damage(S, q, dmg * Math.max(0.25, 1 - Math.max(0, d) / R), from);
+      damage(S, q, dmg * Math.max(0.25, 1 - Math.max(0, d) / R), from, atk && !atk.dead && atk !== q ? atk : null);
     });
+  }
+  function tryKamikaze(S, e, t) {
+    const k = D[e.type].kamikaze; if (!k || !t || t.dead) return false;
+    if (hyp(t.x - e.x, t.y - e.y) > e.r + t.r + 14) return false;
+    blast(S, e.x, e.y, k.r, k.dmg, e.owner, false, null, e.id);
+    e.hp = 0; e.noWreck = 1;
+    return true;
+  }
+  function canChase(e, o) {
+    if (o && o.t === 'attack') return true;
+    return stanceOf(e) !== STANCE_HOLD;
   }
 
   // ---------------- AI ----------------
@@ -1005,7 +1132,7 @@
       pl.m -= r.m * k; pl.e -= r.e * k; pl._sm += r.m * k; pl._se += r.e * k;
       const f = r.frac * k;
       if (r.b) { if (r.b.dead || r.b.done) continue; r.b.prog += f; r.b.hp = Math.min(r.b.maxhp, r.b.hp + r.b.maxhp * f); if (r.b.prog >= 0.9999) { r.b.prog = 1; r.b.done = true; S.fx.push({ k: 'built', x: r.b.x, y: r.b.y, o: r.b.owner, t: S.tick }); } }
-      else if (r.fac) { const fc = r.fac; if (!fc.queue.length || fc.dead) continue; fc.qp += f; if (fc.qp >= 0.9999) { fc.qp = 0; spawnUnit(S, fc, fc.queue.shift()); } }
+      else if (r.fac) { const fc = r.fac; if (!fc.queue.length || fc.dead) continue; fc.qp += f; if (fc.qp >= 0.9999) { const typ = fc.queue.shift(); fc.qp = 0; spawnUnit(S, fc, typ); if (fc.rep) fc.queue.push(typ); } }
       else if (r.stockOf) { const s = r.stockOf; s.sp += f; if (s.sp >= 1) { s.sp = 0; s.stock++; S.fx.push({ k: 'stock', x: s.x, y: s.y, o: s.owner, t: S.tick }); } }
       else if (r.cap) {
         const t = r.cap; if (t.dead || t.owner === r.p || !t.cap) continue;
@@ -1046,20 +1173,45 @@
       });
       a.x = Math.max(a.r, Math.min(S.W - a.r, a.x)); a.y = Math.max(a.r, Math.min(S.H - a.r, a.y));
     }
+    // ---- mines, repair bays, landing pads ----
+    for (const e of S.ents) {
+      if (e.dead || !e.done) continue;
+      const d = D[e.type];
+      if (d.mine) {
+        let hit = false;
+        query(S, e.x, e.y, d.mine.r + 30, q => {
+          if (!hit && q !== e && !q.dead && !q.carried && q.owner !== e.owner && q.kind === 'unit' && hyp(q.x - e.x, q.y - e.y) < d.mine.r + q.r) hit = true;
+        });
+        if (hit) { blast(S, e.x, e.y, d.mine.r, d.mine.dmg, e.owner, false); e.hp = 0; e.noWreck = 1; }
+      }
+      if (d.repair && e.kind === 'building') {
+        const airOnly = !!d.airpad;
+        query(S, e.x, e.y, e.r + 70, q => {
+          if (q.dead || q.carried || q.owner !== e.owner || q.kind !== 'unit' || q.hp >= q.maxhp) return;
+          const isAir = D[q.type].move === 'air';
+          if (airOnly !== isAir) return;
+          q.hp = Math.min(q.maxhp, q.hp + d.repair / TPS);
+          if (airOnly && hyp(q.x - e.x, q.y - e.y) < e.r + 18 && !(q.order && (PATHED[q.order.t] || q.order.t === 'attack'))) q.landed = 1;
+        });
+      }
+    }
     // ---- deaths ----
     for (const e of S.ents) if (e.sd && S.tick >= e.sd && !e.dead) { e.hp = 0; e.sd = 0; }
     let died = false;
     for (let pass = 0; pass < 3; pass++) {
       let any = false;
       for (const e of S.ents) if (!e.dead && e.hp <= 0) {
-        e.dead = true; died = any = true;
         const d = D[e.type];
+        const atk = e.lastAtk ? S.byId.get(e.lastAtk) : null;
+        if (atk && !atk.dead && atk.owner !== e.owner && atk.kind === 'unit' && S.players[e.owner] && S.players[e.owner].alive && e.lastHit && S.tick - e.lastHit <= 120)
+          grantXp(S, atk, Math.max(40, (d.cost && d.cost[0]) || 40));
+        e.dead = true; died = any = true;
         if (e.kind === 'building') markOcc(S, e, 0);
         if (e.noWreck) continue;
         S.fx.push({ k: 'boom', x: e.x, y: e.y, s: e.type === 'commander' ? 220 : e.kind === 'building' ? e.r * 2 : e.r * 2.4, t: S.tick, type: e.type, hd: e.hd, o: e.owner, cls: e.cls, water: isWater(S, e.x, e.y) });
         if (e.cls !== 'air' || !isWater(S, e.x, e.y)) { const m = Math.round(Math.min(1500, d.cost[0] * WRECK_K * (e.done ? 1 : e.prog))); if (m >= 5) addFeat(S, 'wreck', e.x, e.y, m, 0, { t: e.type, hd: e.kind === 'unit' ? e.hd : 0, w: isWater(S, e.x, e.y) ? 1 : 0 }); }
         if (e.cargo) { const c = S.byId.get(e.cargo); if (c) c.hp = 0; }
-        if (e.type === 'commander') { blast(S, e.x, e.y, 230, 1400, e.owner, true); eliminate(S, e.owner); }
+        if (e.type === 'commander') { blast(S, e.x, e.y, 230, 1400, e.owner, true); if (S.endMode !== 'anni') eliminate(S, e.owner); }
         else if (e.kind === 'building' && d.cost[0] > 1000) blast(S, e.x, e.y, e.r * 2.5, 900, e.owner, true);
       }
       if (!any) break;
@@ -1067,6 +1219,9 @@
     if (died) {
       S.ents = S.ents.filter(e => { if (e.dead) S.byId.delete(e.id); return !e.dead; });
       if (!S.practice) {
+        if (S.endMode === 'anni') {
+          for (const p of S.players) if (p.alive && !S.ents.some(e => e.owner === p.id && !e.dead)) p.alive = false;
+        }
         const alive = S.players.filter(p => p.alive);
         const humans = S.players.filter(p => !p.ai);
         if (alive.length <= 1) { S.over = true; S.winner = alive.length ? alive[0].id : -1; }
@@ -1143,13 +1298,25 @@
     const o = JSON.parse(str), S = createGame(o.cfg);
     for (const k in o) S[k] = o[k];
     S.byId = new Map(); S.occ.fill(0); S.blk.fill(0);
-    for (const e of S.ents) { S.byId.set(e.id, e); if (e.kind === 'building') markOcc(S, e, e.id); }
+    for (const e of S.ents) {
+      S.byId.set(e.id, e); if (e.kind === 'building') markOcc(S, e, e.id);
+      if (e.kind === 'unit') {
+        if (e.fire == null) e.fire = FIRE_WILL;
+        if (e.stance == null) e.stance = STANCE_MANEUVER;
+        e.xp = e.xp || 0; e.rank = e.rank || 0;
+        if (e.rank) { const base = D[e.type].hp; e.maxhp = Math.round(base * (1 + VET_HP * e.rank)); if (e.hp > e.maxhp) e.hp = e.maxhp; }
+      }
+      if (D[e.type] && D[e.type].makes && e.rep == null) e.rep = 0;
+    }
+    if (!S.speed) S.speed = 1;
+    if (S.endMode !== 'anni') S.endMode = 'commander';
     S.fmap = null; S.fx = [];
     const N = S.map.tw * S.map.th;
     for (const p of S.players) {
       p.diff = normDiff(p.diff);
       const col = COLORS.find(k => k.id === p.colorId) || COLORS.find(k => k.id === p.color);
       if (col) { p.color = col.c; p.colorId = col.id; }
+      if (p.form == null) p.form = 0;
       if (typeof p.explored === 'string') { const buf = new Uint8Array(N); unpackEx(buf, p.explored); p.explored = buf; }
       else if (p.explored && !(p.explored instanceof Uint8Array)) { const buf = new Uint8Array(N); for (let i = 0; i < N; i++) buf[i] = p.explored[i] ? 1 : 0; p.explored = buf; }
     }
@@ -1157,7 +1324,7 @@
   }
   function hash(S) {
     let h = 2166136261 >>> 0; const mix = v => { h = Math.imul(h ^ (Math.round(v * 16) | 0), 16777619) >>> 0; };
-    mix(S.tick); mix(S.rng); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); } for (const p of S.players) { mix(p.m); mix(p.e); }
+    mix(S.tick); mix(S.rng); mix(S.speed || 1); mix(S.endMode === 'anni' ? 2 : 1); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); mix(e.xp || 0); mix(e.rank || 0); mix(e.fire == null ? 2 : e.fire); mix(e.stance == null ? 1 : e.stance); mix(e.rep || 0); } for (const p of S.players) { mix(p.m); mix(p.e); mix(p.form || 0); }
     return h;
   }
   function metalOf(S, e) {
@@ -1182,6 +1349,6 @@
     const c = selCategory(type), d = D[type];
     return !!d && (c === 'vehicles' || c === 'bots') && !d.W;
   }
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit };
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

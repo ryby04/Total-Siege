@@ -38,6 +38,7 @@ console.log('ok timings: Dart ' + (dartTicks / Sim.TPS).toFixed(1) + 's, Titan '
   const S = game();
   const c = cmdrOf(S, 0);
   const u = add(S, 'dart', 1, c.x + 40, c.y);
+  u.fire = Sim.FIRE_HOLD;
   const hp = u.hp = Math.round(u.maxhp * 0.7);
   Sim.apply(S, { t: 'capture', p: 0, ids: [c.id], target: u.id });
   assert(c.order && c.order.t === 'capture' && c.order.id === u.id, 'commander accepts a capture order');

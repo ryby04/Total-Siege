@@ -290,7 +290,7 @@
     }
     const es = selEnts(); const s = $('sel');
     if (!es.length) { s.innerHTML = '<span style="opacity:.5">Nothing selected</span>'; s.dataset.k = ''; }
-    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const tgt = same && e.order && (e.order.t === 'assist' || e.order.t === 'capture') ? S.byId.get(e.order.id) : null; const escortLab = (e.cloak ? ' · cloaked' : '') + (tgt && !tgt.dead ? (e.order.t === 'capture' ? ' · capturing ' : e.order.t === 'overload' ? ' · overload ' : ' · escorting ') + (D[tgt.type].name || tgt.type) : ''); const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|${tgt ? tgt.id : 0}|${e.cloak ? 1 : 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${escortLab}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
+    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const tgt = same && e.order && (e.order.t === 'assist' || e.order.t === 'capture') ? S.byId.get(e.order.id) : null; const escortLab = (e.cloak ? ' · cloaked' : '') + (tgt && !tgt.dead ? (e.order.t === 'capture' ? ' · capturing ' : e.order.t === 'overload' ? ' · overload ' : ' · escorting ') + (D[tgt.type].name || tgt.type) : ''); const fireN = ['HOLD FIRE', 'RETURN', 'AT WILL'], moveN = ['HOLD', 'MANEUVER', 'ROAM'], formN = ['BOX', 'LINE', 'WEDGE', 'COLUMN']; const fire = e.fire == null ? 2 : e.fire, stance = e.stance == null ? 1 : e.stance, form = (S.players[ME] && S.players[ME].form) || 0; const mixedF = es.some(x => (x.fire == null ? 2 : x.fire) !== fire), mixedS = es.some(x => (x.stance == null ? 1 : x.stance) !== stance); const armed = es.some(x => D[x.type].weapons.length || D[x.type].kamikaze), mobile = es.some(x => x.kind === 'unit'), facts = es.filter(x => x.kind === 'building' && x.done && D[x.type].makes); const rankLab = (same && e.rank > 0) ? ' · Veteran ' + ['I', 'II', 'III'][e.rank - 1] : ''; const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|${tgt ? tgt.id : 0}|${e.cloak ? 1 : 0}|${fire}|${stance}|${form}|${e.rank || 0}|${e.rep || 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; let st = ''; if (armed) st += `<div class="st-row"><b>FIRE</b><button class="ob" data-a="fire">${mixedF ? 'MIXED' : fireN[fire]}</button></div>`; if (mobile) { st += `<div class="st-row"><b>MOVE</b><button class="ob" data-a="stance">${mixedS ? 'MIXED' : moveN[stance]}</button></div>`; st += `<div class="st-row"><b>FORM</b><button class="ob" data-a="form">${formN[form] || 'BOX'}</button></div>`; } if (facts.length) st += `<div class="st-row"><b>Q</b><button class="ob${facts.every(f => f.rep) ? ' on' : ''}" data-a="repeat">${facts.every(f => f.rep) ? 'REPEAT ON' : 'REPEAT'}</button></div>`; s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${rankLab}${escortLab}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>${st ? `<div class="stance">${st}</div>` : ''}`; } }
   }
   let pressT = null, pressed = null;
   $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac' && b.dataset.t) { const typ = b.dataset.t; for (const f of (o.facts || [o.who]).filter(f => D[f.type].makes.includes(typ))) send({ t: 'dequeue', id: f.id, u: typ, all: 1 }); A.ui('click'); toast('Cleared ' + ((D[typ] || {}).name || typ) + ' from the queue'); } pressed = null; }, 450); });
@@ -459,12 +459,14 @@
     pause: ico('<rect x="3" y="2.5" width="3" height="9" fill="currentColor"/><rect x="8" y="2.5" width="3" height="9" fill="currentColor"/>'),
     resume: ico('<path d="M4 2.5l8 4.5-8 4.5z" fill="currentColor"/>'),
     confirm: ico('<path d="M2.5 7.2 5.7 10.5 11.5 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
-    cancel: ico('<path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>')
+    cancel: ico('<path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
+    repeat: ico('<path d="M3 7a4 4 0 0 1 7-2M11 7a4 4 0 0 1-7 2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9.5 3.2l1.2 2.2-2.4.2M4.5 10.8 3.3 8.6l2.4-.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>'),
+    speed: ico('<path d="M2 3.5l5 3.5-5 3.5zM8 3.5l5 3.5-5 3.5z" fill="currentColor"/>')
   };
   const bbtn = (a, lab, cls, title) => `<button class="ob${cls || ''}" data-a="${a}"${a === 'select' ? ' id="selBtn"' : ''} title="${title || lab}">${BI[a === 'pause' && paused ? 'resume' : a] || ''}<span>${lab}</span></button>`;
   function updateBot() {
     const es = selEnts(), units = es.filter(e => e.kind === 'unit');
-    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, selPickOn, touchUI(), es.some(e => D[e.type].makes), units.some(u => u.type === 'commander'), units.some(u => u.cloak)].join();
+    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, selPickOn, touchUI(), es.some(e => D[e.type].makes), units.some(u => u.type === 'commander'), units.some(u => u.cloak), es.some(e => e.rep), S && S.speed].join();
     if (sig === botSig) return; botSig = sig; let h = '';
     if (place) h = bbtn('confirm', 'BUILD', ' go', 'Place building') + bbtn('cancel', 'CANCEL', ' red', 'Cancel placement') + `<span style="align-self:center;font-size:11px;opacity:.7">${D[place.type].name} · drag to pan</span>`;
     else if (cmdMode === 'nuke') h = bbtn('cancel', 'CANCEL', ' red on', 'Cancel launch') + `<span style="align-self:center;font-size:11px">Tap the target</span>`;
@@ -481,12 +483,17 @@
       if (units.length) h += bbtn('queue', qMode ? 'Q-ON' : 'QUEUE', qMode ? ' on' : '', 'Queue orders (Shift)');
       if (units.some(u => u.cargo)) h += bbtn('unload', 'UNLOAD');
       if (es.some(e => e.type === 'nuke' && e.stock >= 1)) h += bbtn('nuke', 'LAUNCH', ' red');
-      if (es.some(e => e.kind === 'building' && e.done && D[e.type].makes)) h += bbtn('rally', 'RALLY', cmdMode === 'rally' ? ' on' : '');
+      if (es.some(e => e.kind === 'building' && e.done && D[e.type].makes)) {
+        h += bbtn('rally', 'RALLY', cmdMode === 'rally' ? ' on' : '');
+        const on = es.some(e => e.kind === 'building' && D[e.type].makes && e.rep);
+        h += bbtn('repeat', on ? 'REPEAT<br>ON' : 'REPEAT', on ? ' on' : '', 'Repeat the factory queue');
+      }
       if (es.length) h += bbtn('sd', es.some(e => e.sd) ? 'CANCEL' : 'SELF-<br>DESTRUCT', ' red' + (es.some(e => e.sd) ? ' on' : ''), 'Self-destruct');
       if (es.length) h += bbtn('clear', 'CLEAR', '', 'Deselect');
       h += bbtn('select', 'SELECT', (selPickOn || selMode) ? ' on' : '', 'Select group') + bbtn('cmdr', 'CMDR', '', 'Commander / base') + bbtn('army', 'ARMY', '', 'Select army');
       if (!touchUI()) h += bbtn('pan', 'PAN', panMode ? ' on' : '');
       if (mode === 'solo') h += bbtn('pause', paused ? 'RESUME' : 'PAUSE', paused ? ' on' : '');
+      if (S) h += bbtn('speed', (S.speed || 1) + '×', '', 'Game speed (1×, 2×, 4×)');
     }
     const bot = $('bot'); bot.innerHTML = h; bot.classList.toggle('cap', !place && cmdMode !== 'nuke' && units.some(u => u.type === 'commander'));
     fitBotLabels();
@@ -582,6 +589,14 @@
     if (a === 'selbox') { selMode = !selMode; closeSelPick(); toast(selMode ? 'Box select ON: drag a box · two fingers pan/zoom' : 'Box select off: drag pans the map'); }
     if (a === 'selcat' || a === 'seltype') { /* handled on #selPick */ }
     if (a === 'rally') { cmdMode = cmdMode === 'rally' ? null : 'rally'; if (cmdMode) toast(lastPtr === 'mouse' ? 'Click where new units gather (or right-click the map)' : 'Tap where new units gather'); }
+    if (a === 'repeat') {
+      const facts = selEnts().filter(e => e.kind === 'building' && e.done && D[e.type].makes);
+      if (facts.length) send({ t: 'repeat', ids: facts.map(f => f.id), on: facts.every(f => f.rep) ? 0 : 1 });
+    }
+    if (a === 'speed') {
+      const cur = (S && S.speed) || 1, next = cur >= 4 ? 1 : cur >= 2 ? 4 : 2;
+      send({ t: 'speed', v: next }); toast('Speed ' + next + '×');
+    }
     if (a === 'side') { $('side').classList.toggle('hide'); syncSideTab(); syncHud(); if (S) clampCam(); }
     if (a === 'pause') paused = !paused;
     botSig = '';
@@ -782,8 +797,8 @@
     if (mouse.in && !ptrs.size && !panRef && document.hasFocus()) { const o = play(); if (mouse.x <= o.l + E) ex = -1; else if (mouse.x >= o.r - E) ex = 1; if (mouse.y <= o.t + E) ey = -1; else if (mouse.y >= o.b - E) ey = 1; }
     if (keys.arrowleft) ex = -1; if (keys.arrowright) ex = 1; if (keys.arrowup) ey = -1; if (keys.arrowdown) ey = 1;
     if ((ex || ey) && !panRef && ptrs.size < 2) { cam.x += ex * pan; cam.y += ey * pan; clampCam(); }
-    const stepMs = 1000 / Sim.TPS; let alpha = 0;
-    if (mode === 'solo') { if (!paused) acc += dt; let n = 0; while (acc >= stepMs && !S.over && n < 4) { acc -= stepMs; Sim.step(S, pending.splice(0)); n++; } if (n === 4) acc = 0; alpha = Math.min(1, acc / stepMs); }
+    const sp = Math.max(1, (S && S.speed) || 1), stepMs = (1000 / Sim.TPS) / sp; let alpha = 0;
+    if (mode === 'solo') { if (!paused) acc += dt; let n = 0; while (acc >= stepMs && !S.over && n < 4 * sp) { acc -= stepMs; Sim.step(S, pending.splice(0)); n++; } if (n >= 4 * sp) acc = 0; alpha = Math.min(1, acc / stepMs); }
     else alpha = Net.pump();
     if (S.tick - fogTick >= 5 || S.tick < fogTick) { computeFog(); fogTick = S.tick; }
     Render.processFx(S, ME, visAt, A, cam);
@@ -794,7 +809,7 @@
     const origin = play();
     Render.draw(ctx, S, cam, vw, vh, alpha, { me: ME, color: myColor, visible, sel: new Set(sel), walk, fog: spectator() ? null : fogC, after: afterDraw, ox: origin.cx, oy: origin.cy });
     updateTop(); updateSide(); updateBot(); updateMapBadges(); syncHud(); if (S.tick % 3 === 0) drawMini(); Tut.tick();
-    if (S.over && !overShown) { overShown = true; const won = S.winner === ME; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? 'Every enemy Commander has fallen.' : 'Your Commander has been destroyed.'; show('over'); }
+    if (S.over && !overShown) { overShown = true; const won = S.winner === ME, anni = S.endMode === 'anni'; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? (anni ? 'The enemy force has been wiped out.' : 'Every enemy Commander has fallen.') : (anni ? 'Your last unit has fallen.' : 'Your Commander has been destroyed.'); show('over'); }
   }
   $('again').addEventListener('click', () => { Tut.hide(); hideSdAsk(); S = null; if (mode === 'net') Net.leave(); show('sMain'); });
 
@@ -813,7 +828,7 @@
     el.innerHTML = Sim.Maps.MAPS.map(m => `<button class="mapc${m.id === cur ? ' on' : ''}" data-m="${m.id}" ${disabled ? 'disabled' : ''}><canvas></canvas><b>${m.name}</b><small>${m.desc}</small></button>`).join('');
     el.querySelectorAll('.mapc').forEach(b => { const src = mapThumb(b.dataset.m), c = b.querySelector('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); b.addEventListener('click', () => { if (!disabled) onPick(b.dataset.m); }); });
   }
-  let solo = { map: 'highlands', n: 4, color: 'blue', diffs: ['medium', 'medium', 'medium', 'medium', 'medium'] };
+  let solo = { map: 'highlands', n: 4, color: 'blue', diffs: ['medium', 'medium', 'medium', 'medium', 'medium'], endMode: 'commander' };
   function renderSolo() {
     mapPicker($('soloMaps'), solo.map, m => { solo.map = m; renderSolo(); });
     $('soloN').innerHTML = '<span>Players</span>' + [2, 3, 4, 5, 6].map(n => `<button class="ob${n === solo.n ? ' on' : ''}" style="min-height:40px" data-n="${n}">${n}</button>`).join('');
@@ -828,11 +843,16 @@
     }
     $('soloDiff').innerHTML = dh || '';
     $('soloDiff').querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { solo.diffs[+b.dataset.ai] = b.dataset.diff; renderSolo(); });
+    const endEl = $('soloEnd');
+    if (endEl) {
+      endEl.innerHTML = '<span>Victory</span>' + [['commander', 'Commander'], ['anni', 'Annihilation']].map(([v, lab]) => `<button class="ob${solo.endMode === v ? ' on' : ''}" style="min-height:40px" data-end="${v}">${lab}</button>`).join('');
+      endEl.querySelectorAll('[data-end]').forEach(b => b.onclick = () => { solo.endMode = b.dataset.end; renderSolo(); });
+    }
   }
   $('soloGo').addEventListener('click', () => {
     A.init(); const cols = [solo.color].concat(Sim.COLORS.map(c => c.id).filter(c => c !== solo.color));
     const players = []; for (let i = 0; i < solo.n; i++) players.push({ color: cols[i], ai: i > 0, name: i ? 'AI ' + i : 'You', diff: i > 0 ? Sim.normDiff(solo.diffs[i - 1]) : 'medium' });
-    beginGame(Sim.createGame({ map: solo.map, seed: (Date.now() & 0xffff) || 1, players }), 0, 'solo');
+    beginGame(Sim.createGame({ map: solo.map, seed: (Date.now() & 0xffff) || 1, players, endMode: solo.endMode }), 0, 'solo');
   });
   document.querySelector('[data-go="sSolo"]').addEventListener('click', renderSolo);
   const syncSideTab = () => { const hide = $('side').classList.contains('hide'), el = $('sideTab'); if (!el) return; el.textContent = hide ? '▸' : '◂'; el.setAttribute('aria-label', hide ? 'Open build menu' : 'Hide build menu'); el.title = hide ? 'Open build menu' : 'Hide build menu'; };
@@ -953,6 +973,12 @@
       $('lbCol').innerHTML = '<span>Your color</span>' + Sim.COLORS.map(c => `<button class="sw${me && c.id === me.color ? ' on' : ''}" style="background:${c.c};${taken.includes(c.id) ? 'opacity:.2' : ''}" data-c="${c.id}"></button>`).join('');
       $('lbCol').querySelectorAll('[data-c]').forEach(b => b.onclick = () => send({ t: 'color', color: b.dataset.c }));
       mapPicker($('lbMaps'), L.map, m => send({ t: 'map', map: m }), !host);
+      const endEl = $('lbEnd');
+      if (endEl) {
+        const em = L.endMode === 'anni' ? 'anni' : 'commander';
+        endEl.innerHTML = '<span>Victory</span>' + [['commander', 'Commander'], ['anni', 'Annihilation']].map(([v, lab]) => `<button class="ob${em === v ? ' on' : ''}" style="min-height:40px" data-end="${v}" ${host ? '' : 'disabled'}>${lab}</button>`).join('');
+        endEl.querySelectorAll('[data-end]').forEach(b => b.onclick = () => { if (host) send({ t: 'endmode', v: b.dataset.end }); });
+      }
       $('lbStart').style.display = host ? '' : 'none'; $('lbStart').textContent = 'START GAME';
     }
     function renderResumeLobby(L, me, host) {
@@ -964,7 +990,7 @@
       const free = L.slots.filter(s => s.kind === 'reserved').map(s => s.color);
       $('lbCol').innerHTML = free.length && me ? '<span>Wrong seat? Tap your colour</span>' + free.map(id => { const c = Sim.COLORS.find(k => k.id === id); return `<button class="sw" style="background:${c.c}" data-c="${id}"></button>`; }).join('') : '';
       $('lbCol').querySelectorAll('[data-c]').forEach(b => b.onclick = () => send({ t: 'color', color: b.dataset.c }));
-      $('lbMaps').innerHTML = '';
+      $('lbMaps').innerHTML = ''; if ($('lbEnd')) $('lbEnd').innerHTML = '';
       $('lbStart').style.display = host ? '' : 'none'; $('lbStart').textContent = 'RESUME GAME';
     }
     $('lbStart').onclick = () => send({ t: 'start' });
@@ -1121,10 +1147,30 @@
   $('gBack').addEventListener('click', closeGuide);
   $('mGuide').addEventListener('click', () => { A.init(); openGuide({ from: 'menu' }); });
   $('sel').addEventListener('click', ev => {
-    const b = ev.target.closest('[data-a=guide]'); if (!b || !S) return;
-    const es = selEnts(); if (!es.length) return;
-    const typ = es[0].type; if (!es.every(e => e.type === typ)) return;
-    A.init(); A.ui('click'); openGuide({ from: 'sel', type: typ });
+    const b = ev.target.closest('[data-a]'); if (!b || !S) return;
+    const a = b.dataset.a, es = selEnts(); if (!es.length) return;
+    A.init(); A.ui('click');
+    if (a === 'guide') {
+      const typ = es[0].type; if (!es.every(e => e.type === typ)) return;
+      openGuide({ from: 'sel', type: typ }); return;
+    }
+    if (a === 'fire') {
+      const cur = es[0].fire == null ? 2 : es[0].fire, v = (cur + 1) % 3;
+      send({ t: 'fire', ids: es.filter(e => D[e.type].weapons.length || D[e.type].kamikaze).map(e => e.id), v });
+    }
+    if (a === 'stance') {
+      const cur = es[0].stance == null ? 1 : es[0].stance, v = (cur + 1) % 3;
+      send({ t: 'stance', ids: es.filter(e => e.kind === 'unit').map(e => e.id), v });
+    }
+    if (a === 'form') {
+      const cur = (S.players[ME] && S.players[ME].form) || 0;
+      send({ t: 'form', v: (cur + 1) % 4 });
+    }
+    if (a === 'repeat') {
+      const facts = es.filter(e => e.kind === 'building' && e.done && D[e.type].makes);
+      if (facts.length) send({ t: 'repeat', ids: facts.map(f => f.id), on: facts.every(f => f.rep) ? 0 : 1 });
+    }
+    sideSig = ''; botSig = '';
   });
 
   function renderHelp() {

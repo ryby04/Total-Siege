@@ -55,7 +55,14 @@
     if (d.cls === 'cmdr') a.push({ id: 'capture', label: 'Capture' }, { id: 'overload', label: 'Overload' }, { id: 'cloak', label: 'Cloak' });
     if (d.W && d.builds) a.push({ id: 'build', label: 'Build' });
     if (d.W) a.push({ id: 'reclaim', label: 'Reclaim' }, { id: 'repair', label: 'Repair & assist' });
-    if (d.makes) a.push({ id: 'factory', label: 'Factory' }, { id: 'rally', label: 'Rally' });
+    if (d.makes) a.push({ id: 'factory', label: 'Factory' }, { id: 'rally', label: 'Rally' }, { id: 'repeat', label: 'Repeat queue' });
+    if (d.mine) a.push({ id: 'mine', label: 'Proximity mine' });
+    if (d.repair && d.airpad) a.push({ id: 'airpad', label: 'Landing pad' });
+    else if (d.repair) a.push({ id: 'repairbay', label: 'Repair bay' });
+    if (d.id === 'stakes') a.push({ id: 'wall', label: 'Blocks ground movement' });
+    if (d.kamikaze) a.push({ id: 'kamikaze', label: 'Explodes on contact' });
+    if (d.move === 'amph') a.push({ id: 'amphib', label: 'Amphibious' });
+    if (d.kind === 'unit') a.push({ id: 'veteran', label: 'Veterancy' });
     if (d.radar) a.push({ id: 'radar', label: 'Radar' });
     if (d.sonar) a.push({ id: 'sonar', label: 'Sonar' });
     if (d.jam) a.push({ id: 'jammer', label: 'Jams radar' });
@@ -117,7 +124,13 @@
       return lines.join(' ');
     }
     if (d.role) lines.push(d.role.replace(/\.$/, '') + '.');
-    if (d.makes) lines.push('Trains ' + d.makes.map(id => D[id].name).join(', ') + '. New units leave on the open side and can be sent to a rally point.');
+    if (d.makes) lines.push('Trains ' + d.makes.map(id => D[id].name).join(', ') + '. New units leave on the open side and can be sent to a rally point. Turn on REPEAT to add each finished unit back to the end of the queue.');
+    if (d.id === 'stakes') lines.push('A cheap post that blocks ground and hover movement. Line them up to fence a pass or a base.');
+    if (d.mine) lines.push('A hidden proximity charge: it is not auto-targeted, and it detonates when an enemy unit walks into range (blast radius ' + d.mine.r + ', damage ' + d.mine.dmg + ').');
+    if (d.repair && d.airpad) lines.push('Friendly aircraft that linger on the pad land and repair at ' + d.repair + ' health per second. A move or attack order sends them airborne again.');
+    else if (d.repair) lines.push('Friendly land units in range repair at ' + d.repair + ' health per second.');
+    if (d.kamikaze) lines.push('Has no conventional gun. On an attack or fight order it rushes in and explodes (blast radius ' + d.kamikaze.r + ', damage ' + d.kamikaze.dmg + ').');
+    if (d.move === 'amph') lines.push('Amphibious: it can drive on land and swim across water (slower in the water).');
     if (d.metal) lines.push('Harvests ' + d.metal + ' metal per second on a deposit' + (d.spot === 'metal' ? '; on Ironworld it can also be placed off a deposit for 1 metal per second.' : '.'));
     if (d.energy) lines.push('Produces ' + d.energy + ' energy per second.');
     if (d.windgen) lines.push('Produces energy equal to the map’s current wind (which changes over time and differs by map).');
@@ -131,6 +144,7 @@
     if (d.radar && d.kind === 'building') lines.push('Provides radar coverage in a radius of ' + d.radar + '.');
     if (d.carry) lines.push('Picks up one unit that is not an aircraft or a ship, flies it, and unloads it.');
     if (d.kind === 'unit') lines.push('Can escort any friendly unit or building: tap ASSIST, then the ally (or ASSIST then CMDR to guard your Commander). Escorts follow in formation; armed units defend the target, unarmed units stay close.');
+    if (d.kind === 'unit') lines.push('Units earn Veteran ranks in battle from damage dealt and kills. Three ranks (Veteran I–III) each add ' + Math.round(Sim.VET_HP * 100) + '% health, ' + Math.round(Sim.VET_DMG * 100) + '% damage, and faster reloads, shown as a small gold badge.');
     if (d.cls === 'sub') lines.push('Stays hidden from ordinary sight and radar; only sonar can reveal it.');
     if (d.W && d.builds && d.kind === 'unit') {
       lines.push(d.builds === 'adv'
