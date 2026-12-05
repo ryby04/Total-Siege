@@ -213,6 +213,10 @@ body.in-game #mapBadges{display:flex}
 #bot .ob{flex:1 1 calc(15.5% - 4px);min-width:calc(14% - 4px);min-height:48px;font-size:9.5px;padding:3px 2px 2px;letter-spacing:0;white-space:normal;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;text-align:center}
 #bot .ob .bi{width:13px;height:13px;flex:none;display:block}
 #bot .ob span{display:block;max-width:100%;line-height:1.05}
+#bot.cap{left:0;z-index:4}
+#bot.cap .ob{flex:1 1 calc(10.5% - 4px);min-width:calc(10% - 4px)}
+#bot.cap .ob span{overflow-wrap:anywhere;word-break:break-word}
+body:has(#bot.cap) #build{padding-bottom:var(--hud-bot, var(--bot))}
 }
 
 /* Short landscape: hug the home indicator; don't double-count sab in a fixed height */

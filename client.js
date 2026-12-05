@@ -63,6 +63,7 @@
     fogG.putImageData(img, 0, 0);
   }
   function visible(e) {
+    if (e.cloak && !(Fog.allied(S, ME, e.owner) || spectator())) return false;
     if (Fog.allied(S, ME, e.owner) || spectator()) return true;
     if (!vis) { computeFog(); fogTick = S.tick; }
     const i = Sim.tileAt(S, e.x, e.y); if (i < 0) return false;
@@ -75,7 +76,7 @@
   const visAt = (x, y) => { if (spectator() || !vis) return true; const i = Sim.tileAt(S, x, y); return i >= 0 && vis[i]; };
 
   // ---------- commands ----------
-  const QD_CMDS = { move: 1, attack: 1, build: 1, assist: 1, reclaim: 1, patrol: 1 };
+  const QD_CMDS = { move: 1, attack: 1, build: 1, assist: 1, reclaim: 1, patrol: 1, capture: 1, overload: 1 };
   function send(c) { c.p = ME; if (QD_CMDS[c.t] && (qMode || keys.shift)) c.qd = 1; Tut.note(c); if (mode === 'net') Net.cmd(c); else pending.push(c); }
   const mine = () => S.ents.filter(e => e.owner === ME && !e.carried);
   const selEnts = () => sel.map(id => S.byId.get(id)).filter(e => e && !e.dead && e.owner === ME);
@@ -113,6 +114,31 @@
         if (!qMode) cmdMode = null; botSig = ''; return;
       }
       toast('Tap a friendly unit or building'); botSig = ''; return;
+    }
+    if (cmdMode === 'capture') {
+      const cm = selEnts().filter(e => e.type === 'commander');
+      if (hit && hit.owner !== ME && hit.type === 'commander') { toast('Enemy commanders cannot be captured'); botSig = ''; return; }
+      if (hit && hit.owner !== ME && cm.length && Sim.canCapture(hit)) {
+        send({ t: 'capture', ids: cm.map(u => u.id), target: hit.id });
+        toast('Capturing ' + ((D[hit.type] && D[hit.type].name) || hit.type));
+        A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick });
+        if (!qMode) cmdMode = null; botSig = ''; return;
+      }
+      toast('Tap an enemy unit or building'); botSig = ''; return;
+    }
+    if (cmdMode === 'overload') {
+      const cm = selEnts().filter(e => e.type === 'commander');
+      if (!cm.length) { cmdMode = null; botSig = ''; return; }
+      if (hit && hit.owner !== ME && !hit.dead && !hit.carried) {
+        send({ t: 'overload', ids: cm.map(u => u.id), target: hit.id });
+        toast('Overload');
+        A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick, atk: 1 });
+        if (!qMode) cmdMode = null; botSig = ''; return;
+      }
+      send({ t: 'overload', ids: cm.map(u => u.id), x: w.x, y: w.y });
+      toast('Overload');
+      A.ui('ack'); markers.push({ x: w.x, y: w.y, t: S.tick, atk: 1 });
+      if (!qMode) cmdMode = null; botSig = ''; return;
     }
     if (hit && hit.owner === ME) {
       if (hit.kind === 'building' && (!hit.done || hit.hp < hit.maxhp || D[hit.type].makes) && units.some(u => D[u.type].W) && !(units.length === 1 && units[0] === hit) && !(lastTap.id === hit.id && performance.now() - lastTap.t < 450)) { lastTap = { t: performance.now(), id: hit.id }; if (hit.done && D[hit.type].makes && hit.hp >= hit.maxhp) toast('Assisting factory · double-tap it to select'); send({ t: 'assist', ids: units.map(u => u.id), target: hit.id }); A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick }); return; }
@@ -264,7 +290,7 @@
     }
     const es = selEnts(); const s = $('sel');
     if (!es.length) { s.innerHTML = '<span style="opacity:.5">Nothing selected</span>'; s.dataset.k = ''; }
-    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const tgt = same && e.order && e.order.t === 'assist' ? S.byId.get(e.order.id) : null; const escortLab = tgt && !tgt.dead ? ' · escorting ' + (D[tgt.type].name || tgt.type) : ''; const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|${tgt ? tgt.id : 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${escortLab}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
+    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const tgt = same && e.order && (e.order.t === 'assist' || e.order.t === 'capture') ? S.byId.get(e.order.id) : null; const escortLab = (e.cloak ? ' · cloaked' : '') + (tgt && !tgt.dead ? (e.order.t === 'capture' ? ' · capturing ' : e.order.t === 'overload' ? ' · overload ' : ' · escorting ') + (D[tgt.type].name || tgt.type) : ''); const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|${tgt ? tgt.id : 0}|${e.cloak ? 1 : 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${escortLab}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
   }
   let pressT = null, pressed = null;
   $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac' && b.dataset.t) { const typ = b.dataset.t; for (const f of (o.facts || [o.who]).filter(f => D[f.type].makes.includes(typ))) send({ t: 'dequeue', id: f.id, u: typ, all: 1 }); A.ui('click'); toast('Cleared ' + ((D[typ] || {}).name || typ) + ' from the queue'); } pressed = null; }, 450); });
@@ -416,6 +442,9 @@
     fight: ico('<circle cx="7" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7 1.5v3M7 9.5v3M1.5 7h3M9.5 7h3" stroke="currentColor" stroke-width="1.4"/>'),
     patrol: ico('<path d="M2 7h10M9 4l3 3-3 3M5 4L2 7l3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
     assist: ico('<circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7 4v6M4 7h6" stroke="currentColor" stroke-width="1.4"/>'),
+    capture: ico('<circle cx="7" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.2 4.2A5 5 0 0 1 7 2.3 5 5 0 0 1 10.8 4.2M3.2 9.8A5 5 0 0 0 7 11.7 5 5 0 0 0 10.8 9.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
+    overload: ico('<path d="M8.5 1.5 3.5 8h3.2L5.5 12.5 11 6.2H7.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
+    cloak: ico('<circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 1.6"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/>'),
     reclaim: ico('<path d="M3 6a4 4 0 0 1 7-2l1-2v5H6l1.4-1.4A2.6 2.6 0 1 0 9.6 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
     queue: ico('<path d="M3 3h8M3 7h8M3 11h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'),
     unload: ico('<path d="M3 2h8v5H3zM7 7v5M4.5 9.5L7 12l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
@@ -435,7 +464,7 @@
   const bbtn = (a, lab, cls, title) => `<button class="ob${cls || ''}" data-a="${a}"${a === 'select' ? ' id="selBtn"' : ''} title="${title || lab}">${BI[a === 'pause' && paused ? 'resume' : a] || ''}<span>${lab}</span></button>`;
   function updateBot() {
     const es = selEnts(), units = es.filter(e => e.kind === 'unit');
-    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, selPickOn, touchUI(), es.some(e => D[e.type].makes)].join();
+    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, selPickOn, touchUI(), es.some(e => D[e.type].makes), units.some(u => u.type === 'commander'), units.some(u => u.cloak)].join();
     if (sig === botSig) return; botSig = sig; let h = '';
     if (place) h = bbtn('confirm', 'BUILD', ' go', 'Place building') + bbtn('cancel', 'CANCEL', ' red', 'Cancel placement') + `<span style="align-self:center;font-size:11px;opacity:.7">${D[place.type].name} · drag to pan</span>`;
     else if (cmdMode === 'nuke') h = bbtn('cancel', 'CANCEL', ' red on', 'Cancel launch') + `<span style="align-self:center;font-size:11px">Tap the target</span>`;
@@ -443,6 +472,12 @@
       if (units.length) h += bbtn('stop', 'STOP') + bbtn('fight', 'FIGHT', cmdMode === 'fight' ? ' on' : '', 'Attack-move') + bbtn('patrol', 'PATROL', cmdMode === 'patrol' ? ' on' : '');
       if (units.length) h += bbtn('assist', 'ASSIST', cmdMode === 'assist' ? ' on' : '', 'Assist or escort');
       if (units.some(u => D[u.type].W)) h += bbtn('reclaim', 'RECLAIM', cmdMode === 'reclaim' ? ' on' : '');
+      if (units.some(u => u.type === 'commander')) {
+        h += bbtn('capture', 'CAPTURE', cmdMode === 'capture' ? ' on' : '', 'Capture an enemy');
+        h += bbtn('overload', 'OVERLOAD', cmdMode === 'overload' ? ' on' : '', 'Short-range high-energy blast');
+        const clk = units.some(u => u.type === 'commander' && u.cloak);
+        h += bbtn('cloak', 'CLOAK', clk ? ' on' : '', clk ? 'Cloak is on · draining energy' : 'Cloak the Commander');
+      }
       if (units.length) h += bbtn('queue', qMode ? 'Q-ON' : 'QUEUE', qMode ? ' on' : '', 'Queue orders (Shift)');
       if (units.some(u => u.cargo)) h += bbtn('unload', 'UNLOAD');
       if (es.some(e => e.type === 'nuke' && e.stock >= 1)) h += bbtn('nuke', 'LAUNCH', ' red');
@@ -453,7 +488,7 @@
       if (!touchUI()) h += bbtn('pan', 'PAN', panMode ? ' on' : '');
       if (mode === 'solo') h += bbtn('pause', paused ? 'RESUME' : 'PAUSE', paused ? ' on' : '');
     }
-    $('bot').innerHTML = h;
+    const bot = $('bot'); bot.innerHTML = h; bot.classList.toggle('cap', !place && cmdMode !== 'nuke' && units.some(u => u.type === 'commander'));
     fitBotLabels();
   }
   function fitBotLabels() {
@@ -508,6 +543,12 @@
     if (a === 'patrol') { cmdMode = cmdMode === 'patrol' ? null : 'patrol'; if (cmdMode) toast('Tap where to patrol'); }
     if (a === 'reclaim') { cmdMode = cmdMode === 'reclaim' ? null : 'reclaim'; if (cmdMode) toast('Tap a wreck, tree, or your own building · tap ground for an area'); }
     if (a === 'assist') { cmdMode = cmdMode === 'assist' ? null : 'assist'; if (cmdMode) toast('Tap a friendly to escort, or tap CMDR to escort your Commander'); }
+    if (a === 'capture') { cmdMode = cmdMode === 'capture' ? null : 'capture'; if (cmdMode) toast('Tap an enemy unit or building to capture'); }
+    if (a === 'overload') { cmdMode = cmdMode === 'overload' ? null : 'overload'; if (cmdMode) toast('Tap an enemy or a spot for a short-range overload blast'); }
+    if (a === 'cloak') {
+      const cm = selEnts().filter(e => e.type === 'commander');
+      if (cm.length) send({ t: 'cloak', ids: cm.map(u => u.id) });
+    }
     if (a === 'clear') { selectIds([]); closeSelPick(); place = null; cmdMode = null; }
     if (a === 'sd') requestSd();
     if (a === 'queue') { qMode = !qMode; toast(qMode ? 'Queue ON: orders line up one after another' : 'Queue off'); }

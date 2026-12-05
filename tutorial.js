@@ -67,6 +67,9 @@
       ['Patrol', 'Tap PATROL, then tap a spot', 'Press P, then click a spot'],
       ['Stop', 'Tap STOP', 'Press S'],
       ['Assist or escort', 'Tap ASSIST, then a friendly unit or building. Any unit can escort any friendly — infantry, tanks, artillery, ships, scouts, fighters, bombers, gunships, transports, and builders. Escorts follow in formation (aircraft circle overhead) and defend the target, then return; unarmed units just stay close, and builders also help construct or a factory. Tap ASSIST then CMDR to escort your Commander. Tapping an unfinished building with a builder selected does this automatically', 'Same, or right-click a friendly'],
+      ['Capture an enemy', 'Select your Commander, tap CAPTURE, then tap an enemy unit or building. The Commander walks in close and channels a beam until it switches sides, keeping its current health. Bigger or more expensive targets take longer and drain energy. Progress pauses out of range and slowly fades if you order the Commander away. Enemy commanders cannot be captured', 'Same'],
+      ['Overload blast', 'Select your Commander, tap OVERLOAD, then tap an enemy or a spot. The Commander closes to short range and fires a high-energy blast that hits very hard, at a large energy cost', 'Same'],
+      ['Cloak the Commander', 'Select your Commander and tap CLOAK. It stays hidden from enemies while energy lasts, and decloaks if energy runs out or if it fires, builds, captures, or reclaims', 'Same'],
       ['Deselect', 'Tap CLEAR', 'Tap CLEAR or click empty ground'],
       ['Pause (skirmish)', 'Tap PAUSE', 'Tap PAUSE']]],
     ['Factories & Rally', [

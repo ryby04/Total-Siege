@@ -269,7 +269,7 @@
   function findTarget(S, e, wp, range) {
     let best = null, bs = 1e9; const dom = WT[wp.type].dom;
     query(S, e.x, e.y, range + 40, t => {
-      if (t.owner === e.owner || t.dead || t.carried) return;
+      if (t.owner === e.owner || t.dead || t.carried || t.cloak) return;
       const d = hyp(t.x - e.x, t.y - e.y) - t.r; if (d > range) return;
       if (!dom.includes(domainOf(S, t))) return;
       const pl = S.players[e.owner], df = (pl && pl.ai && !pl.passive) ? normDiff(pl.diff) : 'medium';
@@ -286,7 +286,23 @@
   const canHit = (S, wp, t) => WT[wp.type].dom.includes(domainOf(S, t));
 
   // ---------------- commands ----------------
-  const PATHED = { move: 1, amove: 1, build: 1, load: 1, site: 1, reclaim: 1, patrol: 1, assist: 1 };
+  const PATHED = { move: 1, amove: 1, build: 1, load: 1, site: 1, reclaim: 1, patrol: 1, assist: 1, capture: 1, overload: 1 };
+  const CAP_W = 300, CAP_PAD = 90, CAP_DECAY = 0.04;
+  const OVER_RANGE = 140, OVER_DMG = 4000, OVER_AOE = 22, OVER_E = 750, OVER_CD = 45, CLOAK_E = 40;
+  function canCapture(t) { return !!(t && !t.dead && !t.carried && t.type !== 'commander'); }
+  function captureRange(t) { return (t.r || 16) + CAP_PAD; }
+  function captureWork(type) { return Math.max(400, (D[type] && D[type].bt) || 400); }
+  function finishCapture(S, t, p) {
+    t.owner = p; t.cap = null; t.q = null; t.path = null; t.needPath = false; t.stuck = 0; t.sd = 0;
+    if (t.order) t.order = null;
+    if (t.queue) { t.queue = []; t.qp = 0; }
+    if (t.cargo) {
+      const c = S.byId.get(t.cargo);
+      if (c && !c.dead) { c.owner = p; c.q = null; c.order = null; c.path = null; }
+    }
+    S.fx.push({ k: 'capture', x: t.x, y: t.y, o: p, t: S.tick, id: t.id });
+    for (const e of S.ents) if (e.order && e.order.t === 'capture' && e.order.id === t.id) setOrder(e, null);
+  }
   function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; }
   // give an order now, or append it (shift-queue) when c.qd is set and the unit is busy
   function give(e, o, qd) { if (qd && (e.order || (e.q && e.q.length))) { if (!e.q) e.q = []; if (e.q.length < 24) e.q.push(o); } else { e.q = null; setOrder(e, o); } }
@@ -319,6 +335,22 @@
           if (e === b) continue;
           give(e, { t: 'assist', id: b.id, until: c.dur ? S.tick + c.dur : 0 }, c.qd);
         }
+        break;
+      }
+      case 'capture': {
+        const t = S.byId.get(c.target);
+        if (!t || t.owner === c.p || !canCapture(t)) return;
+        for (const e of units()) if (e.type === 'commander') give(e, { t: 'capture', id: t.id }, c.qd);
+        break;
+      }
+      case 'overload': {
+        const t = c.target ? S.byId.get(c.target) : null;
+        if (t && (t.dead || t.owner === c.p || t.carried)) return;
+        for (const e of units()) if (e.type === 'commander') give(e, t ? { t: 'overload', id: t.id } : { t: 'overload', x: c.x, y: c.y }, c.qd);
+        break;
+      }
+      case 'cloak': {
+        for (const e of units()) if (e.type === 'commander') e.cloak = c.on == null ? (e.cloak ? 0 : 1) : (c.on ? 1 : 0);
         break;
       }
       case 'reclaim': {
@@ -414,7 +446,7 @@
 
   // ---------------- combat ----------------
   function fireWeapon(S, e, k, wp, t) {
-    e.cds[k] = wp.rate;
+    e.cds[k] = wp.rate; e.cloak = 0;
     const spec = WT[wp.type], ang = Math.atan2(t.y - e.y, t.x - e.x);
     const mx = e.x + Math.cos(ang) * e.r, my = e.y + Math.sin(ang) * e.r;
     S.fx.push({ k: 'shot', w: wp.type, x: mx, y: my, x2: t.x, y2: t.y, o: e.owner, t: S.tick, id: e.id });
@@ -571,7 +603,11 @@
     }
   }
   function updateUnit(S, e, reqs) {
-    const d = D[e.type]; const o = e.order; e.nano = 0; e.rcx = 0;
+    const d = D[e.type]; const o = e.order; e.nano = 0; e.rcx = 0; e.capBeam = 0;
+    if (e.cloak) {
+      if (o && (o.t === 'build' || o.t === 'capture' || o.t === 'reclaim' || o.t === 'site' || o.t === 'overload')) e.cloak = 0;
+      else reqs.push({ p: e.owner, m: 0, e: CLOAK_E / TPS, cloak: e, frac: 1 / TPS });
+    }
     if (e.carried) { const tr = S.byId.get(e.carriedBy); if (tr) { e.x = tr.x; e.y = tr.y; } return; }
     let forced = null;
     if (o) {
@@ -598,6 +634,45 @@
               if (hyp(threat.x - e.x, threat.y - e.y) - threat.r > r * 0.9 || d.move === 'air' || (d.weapons[0] && d.weapons[0].type === 'bomb')) moveStep(S, e, threat.x, threat.y, d.speed);
             } else escortFollow(S, e, t);
           }
+        }
+      } else if (o.t === 'overload') {
+        const t = o.id ? S.byId.get(o.id) : null;
+        const tx = t ? t.x : o.x, ty = t ? t.y : o.y;
+        if (tx == null || (t && (t.dead || t.carried || t.owner === e.owner))) setOrder(e, null);
+        else if (hyp(tx - e.x, ty - e.y) > OVER_RANGE) travel(S, e, tx, ty);
+        else {
+          e.path = null;
+          e.hd = turnTo(e.hd, Math.atan2(ty - e.y, tx - e.x), d.turn);
+          const pl = S.players[e.owner];
+          if ((e.ocd || 0) > S.tick) { /* cooling down */ }
+          else if (pl.e < OVER_E) { /* wait for energy */ }
+          else {
+            pl.e -= OVER_E; pl._se = (pl._se || 0) + OVER_E; e.ocd = S.tick + OVER_CD; e.cloak = 0;
+            query(S, tx, ty, OVER_AOE + 30, q => {
+              if (q.dead || q.carried || q.owner === e.owner) return;
+              const dd = hyp(q.x - tx, q.y - ty) - q.r * 0.5; if (dd > OVER_AOE) return;
+              damage(S, q, OVER_DMG * Math.max(0.35, 1 - Math.max(0, dd) / OVER_AOE), e.owner);
+            });
+            S.fx.push({ k: 'overload', x: e.x, y: e.y, x2: tx, y2: ty, o: e.owner, t: S.tick });
+            setOrder(e, null);
+          }
+        }
+      } else if (o.t === 'capture') {
+        const t = S.byId.get(o.id);
+        if (!t || t.owner === e.owner || !canCapture(t) || e.type !== 'commander') setOrder(e, null);
+        else if (hyp(t.x - e.x, t.y - e.y) > captureRange(t)) {
+          if (t.cap && t.cap.p === e.owner) t.cap.hot = S.tick;
+          travel(S, e, t.x, t.y);
+        }
+        else {
+          e.path = null;
+          e.hd = turnTo(e.hd, Math.atan2(t.y - e.y, t.x - e.x), d.turn);
+          e.capBeam = t.id;
+          if (!t.cap || t.cap.p !== e.owner) t.cap = { p: e.owner, id: e.id, v: t.cap && t.cap.p === e.owner ? t.cap.v : 0 };
+          t.cap.id = e.id; t.cap.hot = S.tick;
+          const work = captureWork(t.type), rate = (CAP_W / TPS) / work;
+          const eCost = 8 / TPS + (D[t.type].cost[1] || 0) * 0.2 * rate;
+          reqs.push({ p: e.owner, m: 0, e: eCost, cap: t, frac: rate });
         }
       } else if (o.t === 'reclaim') {
         if ((o.until && S.tick > o.until) || !doReclaim(S, e, o)) setOrder(e, null);
@@ -661,7 +736,8 @@
       const wp = d.weapons[0], t = findTarget(S, e, wp, wp.range + 30);
       if (t) forced = t;
     }
-    weapons(S, e, forced);
+    if (e.cloak && !(o && o.t === 'attack')) { /* stay hidden unless given an attack order */ }
+    else if (!(o && (o.t === 'capture' || o.t === 'overload'))) weapons(S, e, forced);
   }
 
   function updateProj(S) {
@@ -803,6 +879,24 @@
         else { const list = PICK[f.type].filter(([k]) => k !== 'flak' || C.enemyAir > 0); let tot = 0; for (const [, wgt] of list) tot += wgt; let r = rnd(S) * tot; for (const [k, wgt] of list) { r -= wgt; if (r <= 0) { u = k; break; } } }
         if (u) out.push({ t: 'queue', p: pl.id, id: f.id, u });
       }
+      // commander capture: modest, difficulty-scaled, only when the commander is idle
+      const cm = mine.find(e => e.type === 'commander' && !e.dead);
+      if (cm && !cm.order && pl.e > 180) {
+        const busy = out.some(c => c.id === cm.id || (c.ids && c.ids.includes(cm.id)));
+        const every = df === 'easy' ? 900 : df === 'hard' ? 240 : 480;
+        if (!busy && (S.tick + pl.id * 17) % every < period) {
+          const reach = df === 'easy' ? 360 : df === 'hard' ? 700 : 500;
+          const maxBt = df === 'easy' ? 2500 : df === 'hard' ? 8000 : 4000;
+          let best = null, bs = 1e9;
+          for (const en of S.ents) {
+            if (en.owner === pl.id || !canCapture(en)) continue;
+            const bt = D[en.type].bt || 400; if (bt > maxBt) continue;
+            const dd = hyp(en.x - cm.x, en.y - cm.y); if (dd > reach) continue;
+            const sc = dd + bt * 0.05; if (sc < bs) { bs = sc; best = en; }
+          }
+          if (best) out.push({ t: 'capture', p: pl.id, ids: [cm.id], target: best.id });
+        }
+      }
       // nukes
       for (const s of mine) if (s.type === 'nuke' && s.stock >= 1) {
         let tg = null, bd = 1e9; for (const e of S.ents) if (e.owner !== pl.id && e.kind === 'building' && e.done) { const d = hyp(e.x - s.x, e.y - s.y); if (d < bd) { bd = d; tg = e; } }
@@ -913,6 +1007,18 @@
       if (r.b) { if (r.b.dead || r.b.done) continue; r.b.prog += f; r.b.hp = Math.min(r.b.maxhp, r.b.hp + r.b.maxhp * f); if (r.b.prog >= 0.9999) { r.b.prog = 1; r.b.done = true; S.fx.push({ k: 'built', x: r.b.x, y: r.b.y, o: r.b.owner, t: S.tick }); } }
       else if (r.fac) { const fc = r.fac; if (!fc.queue.length || fc.dead) continue; fc.qp += f; if (fc.qp >= 0.9999) { fc.qp = 0; spawnUnit(S, fc, fc.queue.shift()); } }
       else if (r.stockOf) { const s = r.stockOf; s.sp += f; if (s.sp >= 1) { s.sp = 0; s.stock++; S.fx.push({ k: 'stock', x: s.x, y: s.y, o: s.owner, t: S.tick }); } }
+      else if (r.cap) {
+        const t = r.cap; if (t.dead || t.owner === r.p || !t.cap) continue;
+        t.cap.v = Math.min(1, (t.cap.v || 0) + r.frac * k); t.cap.hot = S.tick;
+        if (t.cap.v >= 1) finishCapture(S, t, r.p);
+      }
+      else if (r.cloak) { if (k < 1) r.cloak.cloak = 0; }
+    }
+    for (const e of S.ents) {
+      if (!e.cap || e.dead) continue;
+      if (e.cap.hot === S.tick) continue;
+      e.cap.v -= CAP_DECAY / TPS;
+      if (e.cap.v <= 0) e.cap = null;
     }
     for (const pl of S.players) {
       pl.m = Math.max(0, Math.min(pl.capM, pl.m)); pl.e = Math.max(0, Math.min(pl.capE, pl.e));
@@ -1076,6 +1182,6 @@
     const c = selCategory(type), d = D[type];
     return !!d && (c === 'vehicles' || c === 'bots') && !d.W;
   }
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit };
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

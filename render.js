@@ -322,6 +322,7 @@ const Render = (() => {
         audio && audio.boom(f.type === 'commander' ? 3 : f.s > 60 ? 2 : 1, f.x, f.y);
       } else if (f.k === 'nukeboom') { flash = 1; explosion(f.x, f.y, 600); bakeScorch(f.x, f.y, 460); for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, d = Math.random() * 300; emit('dark', f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, { vx: Math.cos(a) * .8, vy: Math.sin(a) * .8 - .3, max: 240, size: 60, grow: .5, a: .9, delay: i }); emit('fire', f.x + Math.cos(a) * d * .5, f.y + Math.sin(a) * d * .5, { max: 40, size: 70, grow: 1 }); } audio && audio.boom(4, f.x, f.y); }
       else if (f.k === 'intercept') { explosion(f.x, f.y, 120); P.push({ kind: 'beam', x: f.x2, y: f.y2, x2: f.x, y2: f.y, life: 0, max: 12, size: 3, col: 'rgba(120,255,160,.9)' }); audio && audio.boom(2, f.x, f.y); }
+      else if (f.k === 'overload') { P.push({ kind: 'beam', x: f.x, y: f.y, x2: f.x2, y2: f.y2, life: 0, max: 8, size: 5, col: 'rgba(255,230,140,1)' }); explosion(f.x2, f.y2, 36); emit('spark', f.x2, f.y2, { max: 10, size: 16, grow: -1 }); audio && audio.boom(2, f.x2, f.y2); }
       else if (f.k === 'built' && f.o === me) audio && audio.ui('built');
       else if (f.k === 'unit' && f.o === me) audio && audio.ui('unit');
       else if (f.k === 'launch') audio && audio.alert('launch');
@@ -403,6 +404,13 @@ const Render = (() => {
       c.globalCompositeOperation = 'source-over';
       if (Math.random() < .5) emit('nano', t.x + (Math.random() - .5) * t.r, t.y + (Math.random() - .5) * t.r, { max: 12, size: 4, grow: -.2 });
     }
+    // capture beam (gold, distinct from the green nanolathe)
+    for (const e of S.ents) if (e.capBeam && opt.visible(e) === true) {
+      const t = S.byId.get(e.capBeam); if (!t) continue; const [x, y] = pos(e); if (!inView(x, y)) continue;
+      c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) { const tx = t.x + (Math.random() - .5) * t.r, ty = t.y + (Math.random() - .5) * t.r; const gr = c.createLinearGradient(x, y, tx, ty); gr.addColorStop(0, 'rgba(255,210,90,.85)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); c.strokeStyle = gr; c.lineWidth = 2.8; c.beginPath(); c.moveTo(x + Math.cos(e.hd) * e.r, y + Math.sin(e.hd) * e.r); c.lineTo(tx, ty); c.stroke(); }
+      c.globalCompositeOperation = 'source-over';
+    }
     // projectiles
     for (const p of S.proj) {
       if (!inView(p.x, p.y)) continue;
@@ -429,6 +437,17 @@ const Render = (() => {
       if (blip) continue; const sel = opt.sel.has(e.id);
       if (sel) { c.strokeStyle = 'rgba(160,255,190,.9)'; c.lineWidth = 1.4 / cam.z + .4; const r = e.r + 5; c.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.moveTo(x + Math.cos(a - .3) * r, y + Math.sin(a - .3) * r); c.arc(x, y, r, a - .3, a + .3); } c.stroke(); }
       if ((sel || e.hp < e.maxhp * .98) && (e.done || e.kind === 'unit')) { const w = Math.max(24, e.r * 2), f = Math.max(0, e.hp / e.maxhp), yy = y - e.r - 11; c.fillStyle = 'rgba(0,0,0,.85)'; c.fillRect(x - w / 2 - 1.5, yy - 1.5, w + 3, 8); c.fillStyle = f > .5 ? '#5ee86a' : f > .25 ? '#f0c020' : '#ff3b30'; c.fillRect(x - w / 2, yy, w * f, 5); }
+      if (e.cap && e.cap.v > 0) {
+        const w = Math.max(24, e.r * 2), yy = y - e.r - 20, f = Math.max(0, Math.min(1, e.cap.v));
+        c.fillStyle = 'rgba(0,0,0,.85)'; c.fillRect(x - w / 2 - 1.5, yy - 1.5, w + 3, 6);
+        c.fillStyle = '#ffc44a'; c.fillRect(x - w / 2, yy, w * f, 3);
+        if (cam.z >= 0.28) {
+          c.font = '700 ' + (9 / Math.max(0.45, cam.z)) + 'px -apple-system,BlinkMacSystemFont,sans-serif';
+          c.textAlign = 'center'; c.textBaseline = 'bottom';
+          c.fillStyle = 'rgba(0,0,0,.7)'; c.fillText('CAPTURING', x + 1, yy - 1);
+          c.fillStyle = '#ffe7a8'; c.fillText('CAPTURING', x, yy - 2);
+        }
+      }
     }
     if (opt.fog) { c.imageSmoothingEnabled = true; c.drawImage(opt.fog, 0, 0, S.W, S.H); }
     for (const [e, x, y, blip] of L.a) if (blip) { c.fillStyle = opt.color(e.owner); c.globalAlpha = .7 + .3 * Math.sin(T / 6); c.fillRect(x - 4, y - 4, 8, 8); c.globalAlpha = 1; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeRect(x - 4, y - 4, 8, 8); }

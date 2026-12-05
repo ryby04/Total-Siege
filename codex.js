@@ -52,6 +52,7 @@
   }
   function abilities(d) {
     const a = [];
+    if (d.cls === 'cmdr') a.push({ id: 'capture', label: 'Capture' }, { id: 'overload', label: 'Overload' }, { id: 'cloak', label: 'Cloak' });
     if (d.W && d.builds) a.push({ id: 'build', label: 'Build' });
     if (d.W) a.push({ id: 'reclaim', label: 'Reclaim' }, { id: 'repair', label: 'Repair & assist' });
     if (d.makes) a.push({ id: 'factory', label: 'Factory' }, { id: 'rally', label: 'Rally' });
@@ -110,6 +111,8 @@
     const lines = [];
     if (d.cls === 'cmdr') {
       lines.push('Your starting commander. It builds the basic structures, fights with a short-range laser, and adds a steady 1 metal and 25 energy per second.');
+      lines.push('It can capture an enemy unit or building: tap CAPTURE, then the target. The Commander channels a short-range beam; bigger or more expensive targets take longer and use energy. Captured units keep their current health and switch to your side (a factory’s build queue is cleared). Enemy commanders cannot be captured.');
+      lines.push('OVERLOAD is a short-range, high-energy blast for tough targets. CLOAK hides the Commander from enemies while it has energy; firing, building, capturing, reclaiming, or running dry ends the cloak.');
       lines.push('If it is destroyed, you usually lose the match.');
       return lines.join(' ');
     }
