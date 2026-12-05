@@ -27,7 +27,7 @@ function client(name) {
   for (const c of cs.slice(1)) await c.connect(room);
   await sleep(300);
   const slots = cs[0].lobby.slots; const aiSlot = slots.findIndex(s => s.kind === 'closed'); cs[0].send({ t: 'slot', i: aiSlot }); cs[0].send({ t: 'slot', i: aiSlot });
-  cs[1].send({ t: 'color', color: 'purple' }); cs[0].send({ t: 'map', map: 'archipelago' });
+  cs[1].send({ t: 'color', color: 'purple' }); cs[0].send({ t: 'map', map: 'spineshoals' });
   await sleep(300);
   console.log('lobby:', cs[0].lobby.slots.map(s => s.kind + ':' + (s.name || '') + ':' + s.color).join(' | '), 'map', cs[0].lobby.map);
   cs[0].send({ t: 'start' });

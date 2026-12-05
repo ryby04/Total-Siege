@@ -34,7 +34,7 @@ const NEW = ['crowgate', 'silverrun', 'crownmesa', 'switchback', 'spineshoals', 
     });
     return { n: cards.length, cards, vw: innerWidth, vh: innerHeight };
   });
-  if (lobby.n < 12) fail('skirmish lobby should list at least 12 maps, got ' + lobby.n, srv);
+  if (lobby.n < 10) fail('skirmish lobby should list at least 10 maps, got ' + lobby.n, srv);
   for (const id of NEW) {
     const c = lobby.cards.find(x => x.id === id);
     if (!c) fail('missing lobby card ' + id, srv);
@@ -135,7 +135,7 @@ const NEW = ['crowgate', 'silverrun', 'crownmesa', 'switchback', 'spineshoals', 
   await pL.evaluate(() => { const b = document.querySelector('[data-go="sSolo"]'); if (b) b.click(); });
   await pL.waitForTimeout(600);
   const lobbyL = await pL.evaluate(() => ({ n: document.querySelectorAll('#soloMaps .mapc').length }));
-  if (lobbyL.n < 12) fail('landscape lobby should list at least 12 maps, got ' + lobbyL.n, srv);
+  if (lobbyL.n < 10) fail('landscape lobby should list at least 10 maps, got ' + lobbyL.n, srv);
   await shot(pL, 'lobby-landscape');
   await pL.evaluate(() => { __ts.setSolo({ color: 'red', n: 2, map: 'crowgate' }); document.getElementById('soloGo').click(); });
   await pL.waitForTimeout(2200);

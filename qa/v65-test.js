@@ -45,6 +45,8 @@ function dist(a, b) {
     assert(sat(by[id].c) >= sat(old[id]) - 0.02, id + ' at least as saturated (' + sat(by[id].c).toFixed(2) + ' vs ' + sat(old[id]).toFixed(2) + ')');
     const n = parseInt(by[id].c.slice(1), 16), o = parseInt(old[id].slice(1), 16);
     const maxN = Math.max(n >> 16, (n >> 8) & 255, n & 255), maxO = Math.max(o >> 16, (o >> 8) & 255, o & 255);
+    // v7.1.2: brown was darkened so it reads as brown, not orange, on iPhone. The other five stay at least as bright as v6.5.
+    if (id === 'brown') continue;
     assert(maxN >= maxO, id + ' is at least as bright');
   }
   const red = by.red.c;

@@ -182,7 +182,7 @@ const Render = (() => {
     canyon: { low: [150, 98, 64], mid: [168, 116, 76], high: [184, 134, 92], cliff: [104, 58, 38], shore: [170, 130, 90], deep: [30, 50, 60], shallow: [60, 90, 90] },
     lava: { low: [150, 128, 96], mid: [168, 146, 108], high: [120, 104, 84], cliff: [70, 60, 52], shore: [60, 40, 30], deep: [30, 50, 60], shallow: [60, 90, 90] },
     arctic: { low: [204, 212, 218], mid: [224, 230, 234], high: [196, 202, 210], cliff: [104, 110, 118], shore: [170, 186, 196], deep: [20, 40, 58], shallow: [64, 100, 120] },
-    metal: { low: [72, 68, 62], mid: [96, 92, 86], high: [122, 118, 110], cliff: [58, 52, 46], shore: [92, 70, 48], deep: [36, 32, 28], shallow: [70, 58, 48] },
+    metal: { low: [56, 64, 74], mid: [118, 126, 136], high: [176, 182, 190], cliff: [48, 52, 60], shore: [92, 86, 80], deep: [36, 32, 28], shallow: [70, 58, 48] },
     alpine: { low: [62, 88, 56], mid: [124, 126, 108], high: [188, 188, 182], cliff: [128, 124, 118], shore: [140, 150, 140], deep: [22, 46, 58], shallow: [52, 92, 96] }
   };
   let terrain = null, tctx = null, TSC = 0.5, noiseTex = null, curMap = null, lavaMask = null;
@@ -251,7 +251,7 @@ const Render = (() => {
         else if (lv > .3 && m.theme === 'lava') { }
       }
       if (m.theme === 'lava' && lv < 0.05) { const ash = Math.max(0, n2 - .62) * 2; col = col.map(v => v * (1 - ash * .5)); }
-      const L = Math.max(m.theme === 'alpine' ? .52 : .36, Math.min(1.55, light));
+      const L = Math.max(m.theme === 'alpine' || m.theme === 'metal' ? .52 : .36, Math.min(1.55, light));
       const o = (y * cw + x) * 4; px[o] = col[0] * L; px[o + 1] = col[1] * L; px[o + 2] = col[2] * L; px[o + 3] = 255;
     }
     tctx.putImageData(img, 0, 0); lm.putImageData(limg, 0, 0);

@@ -22,8 +22,8 @@ const add = (S, t, o, x, y) => {
 };
 
 // ---- Ironworld ----
-const M = Sim.Maps.genMap('ironworld', 6, 1);
-assert(M.id === 'ironworld' && M.name === 'Ironworld' && M.theme === 'metal' && M.metalGround, 'Ironworld meta');
+const M = Sim.Maps.genMap('riveted', 6, 1);
+assert(M.id === 'riveted' && M.name === 'Riveted Heights' && M.theme === 'metal' && M.metalGround, 'Riveted Heights meta');
 assert(M.starts.length === 6, '6 fair starts');
 assert(M.tidal === 0, 'no tidal / no water needed');
 const water = M.type.reduce((n, t) => n + (t === 1 ? 1 : 0), 0);
@@ -34,13 +34,13 @@ const wrecks = M.feats.filter(f => f.k === 'wreck').length, trees = M.feats.filt
 assert(wrecks >= 80, 'lots of wrecks: ' + wrecks);
 assert(trees === 0, 'no trees on metal world: ' + trees);
 for (const n of [2, 3, 4, 5, 6]) {
-  const m = Sim.Maps.genMap('ironworld', n, 1);
+  const m = Sim.Maps.genMap('riveted', n, 1);
   assert(m.starts.length === n, n + ' starts');
   const dmin = Math.min(...m.starts.flatMap((a, i) => m.starts.map((b, j) => i === j ? 1e9 : Math.hypot(a.x - b.x, a.y - b.y))));
   assert(dmin > 600, n + ' starts spaced (' + Math.round(dmin) + ')');
 }
 
-const S = Sim.createGame({ map: 'ironworld', seed: 1, players: [{ color: 'blue' }, { color: 'red' }] });
+const S = Sim.createGame({ map: 'riveted', seed: 1, players: [{ color: 'blue' }, { color: 'red' }] });
 S.players.forEach(p => p.ai = false);
 const cm = S.ents.find(e => e.owner === 0 && e.type === 'commander');
 // off-spot land near commander
@@ -52,7 +52,7 @@ for (let r = 80; r < 400 && !off; r += 40) for (let a = 0; a < 16; a++) {
   if (!onSpot && Sim.canPlace(S, 'extractor', s.x, s.y)) { off = s; break; }
 }
 assert(off, 'siteFor finds off-spot extractor site');
-assert(Sim.canPlace(S, 'extractor', off.x, off.y), 'can place extractor anywhere on Ironworld');
+assert(Sim.canPlace(S, 'extractor', off.x, off.y), 'can place extractor anywhere on Riveted Heights');
 const rich = S.spots.filter(s => Sim.canPlace(S, 'extractor', s.x, s.y))[0];
 assert(rich, 'can still place on a rich deposit');
 
@@ -72,7 +72,7 @@ assert(Sim.canPlace(H, 'extractor', hSpot.x, hSpot.y), 'highlands deposit still 
 assert(!Sim.canPlace(H, 'extractor', hSpot.x + 40, hSpot.y), 'highlands still rejects off-spot extractor');
 
 // AI builds extractors even when every rich deposit is taken
-const A = Sim.createGame({ map: 'ironworld', seed: 2, players: [{ color: 'blue', ai: false }, { color: 'red', ai: true }] });
+const A = Sim.createGame({ map: 'riveted', seed: 2, players: [{ color: 'blue', ai: false }, { color: 'red', ai: true }] });
 A.players[0].ai = false; A.players[1].ai = true;
 for (const s of A.spots) if (Sim.canPlace(A, 'extractor', s.x, s.y)) add(A, 'extractor', 0, s.x, s.y);
 for (let i = 0; i < 2400; i++) Sim.step(A, []);
@@ -115,7 +115,7 @@ for (let i = 0; i < 5; i++) Sim.step(P, []);
 assert(!P.over, 'practice match stays open after drone falls');
 
 // map picker lists Ironworld and not the hidden training map
-assert(Sim.Maps.MAPS.some(m => m.id === 'ironworld') && Sim.Maps.MAPS.length >= 6, 'public maps including Ironworld');
+assert(Sim.Maps.MAPS.some(m => m.id === 'riveted') && Sim.Maps.MAPS.length >= 6, 'public maps including Riveted Heights');
 assert(!Sim.Maps.MAPS.some(m => m.id === 'training'), 'training map is hidden from the picker');
 
 

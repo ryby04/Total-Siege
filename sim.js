@@ -6,7 +6,7 @@
   const TPS = 30;
   const COLORS = [
     { id: 'red', n: 'Red', c: '#ff2d22' }, { id: 'yellow', n: 'Yellow', c: '#ffc400' }, { id: 'purple', n: 'Purple', c: '#c24dff' },
-    { id: 'blue', n: 'Blue', c: '#2b7bff' }, { id: 'green', n: 'Green', c: '#12c24e' }, { id: 'brown', n: 'Brown', c: '#e07a22' }
+    { id: 'blue', n: 'Blue', c: '#2b7bff' }, { id: 'green', n: 'Green', c: '#12c24e' }, { id: 'brown', n: 'Brown', c: '#5a3a1e' }
   ];
   const GN = ['ground', 'naval'];
   const WT = { laser: { spd: 0, dom: GN }, cannon: { spd: 11, dom: GN }, rocket: { spd: 7, dom: GN, home: 1 }, plasma: { spd: 7, dom: GN },

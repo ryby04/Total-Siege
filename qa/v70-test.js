@@ -183,7 +183,7 @@ assert(['vanguard', 'sentinel', 'raptor', 'breaker', 'ironwake', 'foreman', 'smi
 
 // amphibious Ford
 {
-  const S = rich(Sim.createGame({ map: 'archipelago', seed: 1, players: [{ color: 'blue' }, { color: 'red' }] }));
+  const S = rich(Sim.createGame({ map: 'spineshoals', seed: 1, players: [{ color: 'blue' }, { color: 'red' }] }));
   S.players.forEach(p => { p.ai = false; });
   let water = null, land = null;
   for (let y = 80; y < S.H - 80 && (!water || !land); y += 60)
@@ -191,7 +191,7 @@ assert(['vanguard', 'sentinel', 'raptor', 'breaker', 'ironwake', 'foreman', 'smi
       if (Sim.isWater(S, x, y) && !water) water = { x, y };
       if (!Sim.isWater(S, x, y) && !land) land = { x, y };
     }
-  assert(water && land, 'archipelago has land and water');
+  assert(water && land, 'spineshoals has land and water');
   const u = add(S, 'ford', 0, land.x, land.y);
   Sim.apply(S, { t: 'move', p: 0, ids: [u.id], x: water.x, y: water.y });
   for (let i = 0; i < 800; i++) Sim.step(S, []);

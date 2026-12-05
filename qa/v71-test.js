@@ -11,7 +11,7 @@ const NEW = [
   { id: 'spineshoals', name: 'Spine Shoals', water: true, naval: true },
   { id: 'windbreak', name: 'Windbreak March', water: true }
 ];
-const OLD = ['highlands', 'archipelago', 'canyon', 'magma', 'arctic', 'ironworld'];
+const OLD = ['highlands', 'magma', 'arctic'];
 
 function addUnit(S, owner, type, x, y) {
   const d = Sim.DEFS[type];
@@ -26,7 +26,7 @@ function addUnit(S, owner, type, x, y) {
 
 // ---------- roster & How to Play ----------
 {
-  assert(Maps.MAPS.length >= 12, 'at least 12 public maps (6 classic + 6 v7.1)');
+  assert(Maps.MAPS.length >= 10, 'at least 10 public maps (kept classics + v7.1 + Damascus Trail + Riveted Heights)');
   for (const id of OLD) assert(Maps.MAPS.some(m => m.id === id), 'kept classic map ' + id);
   const names = new Set();
   for (const row of NEW) {

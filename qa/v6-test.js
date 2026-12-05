@@ -69,7 +69,7 @@ const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------- 2) save / load round-trip ----------
 {
-  const S = Sim.createGame({ map: 'ironworld', seed: 4242, players: 4 });
+  const S = Sim.createGame({ map: 'riveted', seed: 4242, players: 4 });
   for (let i = 0; i < 2400; i++) Sim.step(S, []);
   const str = Sim.serialize(S);
   const L = Sim.deserialize(str);

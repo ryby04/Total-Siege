@@ -131,10 +131,10 @@
     else if (d.repair) lines.push('Friendly land units in range repair at ' + d.repair + ' health per second.');
     if (d.kamikaze) lines.push('Has no conventional gun. On an attack or fight order it rushes in and explodes (blast radius ' + d.kamikaze.r + ', damage ' + d.kamikaze.dmg + ').');
     if (d.move === 'amph') lines.push('Amphibious: it can drive on land and swim across water (slower in the water).');
-    if (d.metal) lines.push('Harvests ' + d.metal + ' metal per second on a deposit' + (d.spot === 'metal' ? '; on Ironworld it can also be placed off a deposit for 1 metal per second.' : '.'));
+    if (d.metal) lines.push('Harvests ' + d.metal + ' metal per second on a deposit' + (d.spot === 'metal' ? '; on all-steel maps (Riveted Heights) it can also be placed off a deposit for 1 metal per second.' : '.'));
     if (d.energy) lines.push('Produces ' + d.energy + ' energy per second.');
     if (d.windgen) lines.push('Produces energy equal to the map’s current wind (which changes over time and differs by map).');
-    if (d.tidalgen) lines.push('Produces energy equal to the map’s tide. Maps with no water, such as Ironworld, have no tidal income.');
+    if (d.tidalgen) lines.push('Produces energy equal to the map’s tide. Maps with no water, such as Riveted Heights, have no tidal income.');
     if (d.convert) lines.push('While energy is above 10% of storage, spends 60 energy per second to make 1 metal.');
     if (d.mstore) lines.push('Raises your metal storage by ' + d.mstore + '.');
     if (d.estore) lines.push('Raises your energy storage by ' + d.estore + '.');

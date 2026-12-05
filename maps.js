@@ -14,18 +14,16 @@
   }
   const MAPS = [
     { id: 'highlands', name: 'Greenmoor Highlands', theme: 'temperate', desc: 'Rolling hills, lakes and forests', wind: [6, 20], tidal: 14 },
-    { id: 'archipelago', name: 'Shattered Isles', theme: 'tropical', desc: 'Islands and open sea - naval war', wind: [8, 24], tidal: 20 },
-    { id: 'canyon', name: 'Red Gorge', theme: 'canyon', desc: 'Cliff walls with narrow chokepoints', wind: [2, 12], tidal: 0 },
     { id: 'magma', name: 'Cinder Wastes', theme: 'lava', desc: 'Desert cut by lava rivers', wind: [0, 10], tidal: 0 },
     { id: 'arctic', name: 'Frostbite Shelf', theme: 'arctic', desc: 'Snowfields around a frozen sea', wind: [12, 28], tidal: 16 },
-    { id: 'ironworld', name: 'Ironworld', theme: 'metal', desc: 'Solid metal plating — extractors work anywhere', wind: [4, 14], tidal: 0 },
     { id: 'crowgate', name: 'Crowgate Pass', theme: 'alpine', layout: 'pass', desc: 'A tight mountain pass between two ranges', wind: [8, 22], tidal: 0 },
     { id: 'silverrun', name: 'Silverrun Vale', theme: 'temperate', layout: 'vale', desc: 'A river valley with fords and hills on both banks', wind: [6, 18], tidal: 16 },
     { id: 'crownmesa', name: 'Crown Mesa', theme: 'canyon', layout: 'mesa', desc: 'A high central mesa — hold the crown', wind: [4, 16], tidal: 0 },
     { id: 'switchback', name: 'Switchback Gulch', theme: 'canyon', layout: 'gulch', desc: 'Switching canyons under a red rim', wind: [2, 12], tidal: 0 },
     { id: 'spineshoals', name: 'Spine Shoals', theme: 'tropical', layout: 'shoals', desc: 'Hilly islands along a rocky spine — naval war', wind: [8, 24], tidal: 20 },
     { id: 'windbreak', name: 'Windbreak March', theme: 'temperate', layout: 'march', desc: 'Highlands, a mid bench, and lowlands split by scarps', wind: [7, 20], tidal: 12 },
-    { id: 'damascus', name: 'Damascus Trail', theme: 'temperate', layout: 'logo', desc: 'A D-shaped mesa with a cross pass under a lettered mountain arc', wind: [6, 18], tidal: 0 }
+    { id: 'damascus', name: 'Damascus Trail', theme: 'temperate', layout: 'logo', desc: 'A D-shaped mesa with a cross pass under a lettered mountain arc', wind: [6, 18], tidal: 0 },
+    { id: 'riveted', name: 'Riveted Heights', theme: 'metal', layout: 'steel', desc: 'All-steel industrial hills — plating, ridges and ramps, metal everywhere', wind: [4, 14], tidal: 0 }
   ];
   const HIDDEN = [
     { id: 'training', name: 'Training Yard', theme: 'temperate', desc: 'A small practice field', wind: [6, 16], tidal: 0, size: 1600, startR: 520 }
@@ -118,8 +116,11 @@
     return starts;
   }
 
+  function resolve(id) {
+    return MAPS.find(m => m.id === id) || HIDDEN.find(m => m.id === id) || MAPS[0];
+  }
   function genMap(id, n, seed, opt) {
-    const def = MAPS.find(m => m.id === id) || HIDDEN.find(m => m.id === id) || MAPS[0];
+    const def = resolve(id);
     n = Math.max(2, Math.min(6, n | 0));
     let W, H;
     if (def.size) W = H = def.size;
@@ -361,6 +362,41 @@
       ramp(toW(216, 355), toW(216, 318), px(70), 0.82, 0.32);
       ramp(toW(175, 258), toW(200, 258), px(70), 0.82, 0.32);
       ramp(toW(265, 258), toW(236, 258), px(70), 0.82, 0.32);
+    } else if (def.layout === 'steel') {
+      // Three undulating east–west steel ridges with valleys between, plus a few isolated plateaus.
+      // All walkable land (no water); crests are high ground, not cliffs.
+      const ridges = [0.27, 0.50, 0.73];
+      for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+        const i = idx(tx, ty), x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
+        const nx = x / W, ny = y / H;
+        const roll = (fbm(x / 640, y / 640, s0 + 3, 4) - 0.5);
+        const wander = sind(nx * 220 + fbm(x / 900, y / 900, s0 + 8, 2) * 140) * 0.045;
+        let ridgeH = 0;
+        for (let r = 0; r < ridges.length; r++) {
+          const d = Math.abs(ny - (ridges[r] + wander * (r === 1 ? -1 : 1)));
+          const u = Math.max(0, 1 - d / 0.09);
+          ridgeH = Math.max(ridgeH, u * u * (0.80 + roll * 0.05));
+        }
+        const hills = fbm(x / 360, y / 360, s0 + 12, 3);
+        const hill = hills > 0.64 ? smstep(0.64, 0.92, hills) * 0.50 : 0;
+        let h = 0.34 + roll * 0.07;
+        h = Math.max(h, ridgeH, 0.34 + hill);
+        if (h > 0.92) h = 0.92;
+        height[i] = h;
+        type[i] = 0;
+      }
+      // Staggered ramp-passes through each ridge so vehicles can cross the valleys.
+      const passN = Math.max(3, n);
+      for (let r = 0; r < ridges.length; r++) {
+        for (let k = 0; k < passN; k++) {
+          const u = (k + 0.35 * r + 0.5) / passN;
+          const x = W * (0.10 + (u % 1) * 0.80);
+          const y = H * ridges[r];
+          ramp({ x, y: y - px(200) }, { x, y: y + px(200) }, px(100), 0.42, 0.42);
+          // a gentler climb from the pass up onto the nearby crest
+          ramp({ x, y }, { x: x + px(140), y: y - px(80) }, px(80), 0.42, 0.78);
+        }
+      }
     }
 
     if (!def.layout && def.theme !== 'tropical' && def.theme !== 'canyon') for (let k = 0; k < n; k++) corridor(starts[k], starts[(k + 1) % n], px(70), def.theme === 'temperate' ? 'any' : 'blocked');
@@ -375,6 +411,7 @@
       if (def.layout === 'march') padH = 0.52;
       if (def.layout === 'shoals') padH = Math.max(0.50, padH);
       if (def.layout === 'logo') padH = 0.38;
+      if (def.layout === 'steel') padH = 0.46;
       setDisk(st.x, st.y, def.layout === 'logo' ? px(220) : px(300), 0, 'any', padH);
     }
     // vale: gentle ramps from each start down toward the nearest ford line (already land)
@@ -463,6 +500,6 @@
     const tidal = sea > 0 ? def.tidal : 0;
     return { id: def.id, name: def.name, theme: def.theme, layout: def.layout || '', wind: def.wind, tidal, W, H, ts: TS, tw, th, height, type, starts, spots, vents, feats, metalGround: def.theme === 'metal' ? 1 : 0, groundMetal: def.theme === 'metal' ? 1 : 0 };
   }
-  const api = { MAPS, genMap, worldSize, BASE, TS, hash2, fbm, vnoise };
+  const api = { MAPS, HIDDEN, resolve, genMap, worldSize, BASE, TS, hash2, fbm, vnoise };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Maps = api;
 })(typeof self !== 'undefined' ? self : this);

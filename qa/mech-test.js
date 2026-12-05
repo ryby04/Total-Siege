@@ -1,5 +1,5 @@
 const Sim=require('../sim.js'),D=Sim.DEFS;
-const S=Sim.createGame({map:'archipelago',seed:3,players:[{color:'blue'},{color:'red',ai:false}]});
+const S=Sim.createGame({map:'spineshoals',seed:3,players:[{color:'blue'},{color:'red',ai:false}]});
 S.players.forEach(p=>p.ai=false);
 const add=(t,o,x,y)=>{const e={id:S.nextId++,type:t,owner:o,kind:D[t].kind,cls:D[t].cls,x,y,px:x,py:y,r:D[t].r,hp:D[t].hp,maxhp:D[t].hp,hd:0,aim:0,cds:D[t].weapons.map(()=>0),order:null,path:null,done:true,prog:1,nano:0,dead:false};if(D[t].kind==='building'){e.queue=[];e.qp=0;if(D[t].stock){e.stock=0;e.sp=0}}if(D[t].carry)e.cargo=0;S.ents.push(e);S.byId.set(e.id,e);return e};
 const run=n=>{for(let i=0;i<n;i++)Sim.step(S,[])};
@@ -11,7 +11,7 @@ console.log('nuke1 intercepted:',S.fx.length>=0, 'antinuke stock now',an.stock, 
 Sim.step(S,[{t:'nuke',p:0,id:silo.id,x:P1.sx,y:P1.sy}]); run(700);
 console.log('nuke2 (no interceptor left) -> enemy commander alive:', S.players[1].alive, 'over',S.over);
 // sub only hit by torpedo
-const S2=Sim.createGame({map:'archipelago',seed:3,players:[{color:'blue'},{color:'red'}]}); S2.players.forEach(p=>p.ai=false);
+const S2=Sim.createGame({map:'spineshoals',seed:3,players:[{color:'blue'},{color:'red'}]}); S2.players.forEach(p=>p.ai=false);
 const add2=(t,o,x,y)=>{const e={id:S2.nextId++,type:t,owner:o,kind:D[t].kind,cls:D[t].cls,x,y,px:x,py:y,r:D[t].r,hp:D[t].hp,maxhp:D[t].hp,hd:0,aim:0,cds:D[t].weapons.map(()=>0),order:null,path:null,done:true,prog:1,nano:0,dead:false};if(D[t].carry)e.cargo=0;S2.ents.push(e);S2.byId.set(e.id,e);return e};
 let wx=0,wy=0; for(let y=200;y<2600&&!wx;y+=40)for(let x=200;x<2600;x+=40) if([[0,0],[200,0],[0,200],[-200,0],[0,-200]].every(([a,b])=>Sim.isWater(S2,x+a,y+b))){wx=x;wy=y;break}
 const sub=add2('eel',1,wx,wy); const tank=add2('skimmer',0,wx+120,wy); const flak=add2('hawk',0,wx,wy-100);
@@ -30,7 +30,7 @@ const m0=S3.players[0].m,e0=S3.players[0].e; Sim.step(S3,[{t:'build',p:0,id:cm.i
 const ex=S3.ents.find(e=>e.type==='extractor'&&e.owner===0); console.log('extractor progress after 5s', ex&&ex.prog.toFixed(2),'metal',m0.toFixed(0),'->',S3.players[0].m.toFixed(0),'energy',e0.toFixed(0),'->',S3.players[0].e.toFixed(0));
 console.log('solar on vent rejected:',!Sim.canPlace(S3,'geo',sp.x,sp.y)&&!Sim.canPlace(S3,'extractor',sp.x+40,sp.y));
 // path around buildings
-const S4=Sim.createGame({map:'canyon',seed:2,players:[{color:'blue'},{color:'red'}]}); const c4=S4.ents[0]; const t0=Date.now(); const path=Sim.findPath(S4,'ground',c4.x,c4.y,S4.players[1].sx,S4.players[1].sy); console.log('canyon path waypoints',path&&path.length,'ms',Date.now()-t0);
+const S4=Sim.createGame({map:'switchback',seed:2,players:[{color:'blue'},{color:'red'}]}); const c4=S4.ents[0]; const t0=Date.now(); const path=Sim.findPath(S4,'ground',c4.x,c4.y,S4.players[1].sx,S4.players[1].sy); console.log('switchback path waypoints',path&&path.length,'ms',Date.now()-t0);
 // ---- v3: reclaim, patrol, queued orders, factory assist ----
 {
  const S=Sim.createGame({map:'highlands',seed:5,players:[{color:'blue'},{color:'red'}]}); S.players.forEach(p=>p.ai=false);

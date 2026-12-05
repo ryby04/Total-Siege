@@ -9,7 +9,7 @@ assert(def, 'Damascus Trail is listed');
 assert(def.name === 'Damascus Trail', 'name is Damascus Trail');
 assert(def.theme === 'temperate' && def.layout === 'logo', 'temperate logo layout');
 assert(def.desc && /D|cross|mesa|arc/i.test(def.desc), 'description mentions the shape');
-assert(Maps.MAPS.length === 13, '13 public maps');
+assert(Maps.MAPS.length >= 10 && Maps.MAPS.some(m => m.id === 'damascus'), 'Damascus Trail still listed among public maps');
 assert(Maps.worldSize(2) === 4200 && Maps.worldSize(6) === 7000, 'player-count scale is unchanged');
 
 const sizes = { 2: 4200, 3: 4920, 4: 5600, 5: 6320, 6: 7000 };

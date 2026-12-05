@@ -819,7 +819,7 @@
   function mapThumb(id) {
     if (mapThumbs[id]) return mapThumbs[id];
     const m = Sim.Maps.genMap(id, 4, 1), c = document.createElement('canvas'); c.width = m.tw; c.height = m.th; const g = c.getContext('2d'), img = g.createImageData(m.tw, m.th);
-    const pal = { temperate: [92, 104, 64], tropical: [104, 122, 70], canyon: [160, 108, 70], lava: [160, 138, 102], arctic: [214, 220, 226], metal: [98, 94, 88], alpine: [120, 122, 100] }[m.theme] || [92, 104, 64];
+    const pal = { temperate: [92, 104, 64], tropical: [104, 122, 70], canyon: [160, 108, 70], lava: [160, 138, 102], arctic: [214, 220, 226], metal: [124, 132, 142], alpine: [120, 122, 100] }[m.theme] || [92, 104, 64];
     const tw = m.tw, th = m.th, H = m.height;
     for (let i = 0; i < tw * th; i++) {
       const t = m.type[i], h = H[i], x = i % tw, y = (i / tw) | 0;
@@ -839,6 +839,7 @@
   }
   let solo = { map: 'highlands', n: 4, color: 'blue', diffs: ['medium', 'medium', 'medium', 'medium', 'medium'], endMode: 'commander' };
   function renderSolo() {
+    if (!Sim.Maps.MAPS.some(m => m.id === solo.map)) solo.map = Sim.Maps.resolve(solo.map).id;
     mapPicker($('soloMaps'), solo.map, m => { solo.map = m; renderSolo(); });
     $('soloN').innerHTML = '<span>Players</span>' + [2, 3, 4, 5, 6].map(n => `<button class="ob${n === solo.n ? ' on' : ''}" style="min-height:40px" data-n="${n}">${n}</button>`).join('');
     $('soloN').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { solo.n = +b.dataset.n; renderSolo(); });

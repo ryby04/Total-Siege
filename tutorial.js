@@ -55,7 +55,7 @@
       ['Cancel an order mode', 'Tap the lit button again', 'Esc or right-click']]],
     ['Building', [
       ['Place a building', 'Select a builder, tap a build card, then tap the map', 'Select a builder, click a build card, then click the map'],
-      ['Metal Extractors', 'Place on the dark ore patches (anywhere on Ironworld)', 'Same'],
+      ['Metal Extractors', 'Place on the dark ore patches (anywhere on Riveted Heights)', 'Same'],
       ['Help build or repair', 'With a builder selected, tap the unfinished or damaged building', 'Select a builder, then click the building'],
       ['Queue several jobs', 'Tap QUEUE, then place one after another', 'Hold Shift while placing']]],
     ['Economy', [

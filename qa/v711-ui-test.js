@@ -31,7 +31,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     });
     return { n: cards.length, cards };
   });
-  if (lobby.n !== 13) fail('skirmish lobby should list 13 maps, got ' + lobby.n, srv);
+  if (lobby.n < 10) fail('skirmish lobby should still list Damascus Trail and the v7.1 maps, got ' + lobby.n, srv);
   const card = lobby.cards.find(x => x.id === 'damascus');
   if (!card) fail('missing lobby card damascus', srv);
   if (card.name !== 'Damascus Trail' || !card.desc) fail('card needs name and description: ' + JSON.stringify(card), srv);
@@ -128,7 +128,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   await pL.evaluate(() => { const b = document.querySelector('[data-go="sSolo"]'); if (b) b.click(); });
   await pL.waitForTimeout(600);
   const lobbyL = await pL.evaluate(() => ({ n: document.querySelectorAll('#soloMaps .mapc').length }));
-  if (lobbyL.n !== 13) fail('landscape lobby should list 13 maps, got ' + lobbyL.n, srv);
+  if (lobbyL.n < 10) fail('landscape lobby should still list the kept maps, got ' + lobbyL.n, srv);
   await pL.evaluate(() => {
     const el = document.querySelector('#soloMaps .mapc[data-m="damascus"]');
     const sc = document.getElementById('sSolo') || document.getElementById('sLobby') || document.body;

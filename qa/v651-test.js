@@ -112,7 +112,7 @@ const isNaval = t => { const d = D[t]; return d.move === 'ship' || d.cls === 'sh
   const failed = [];
   for (const typ of types) {
     const naval = isNaval(typ);
-    const S = game(naval ? 'archipelago' : 'highlands', 7);
+    const S = game(naval ? 'spineshoals' : 'highlands', 7);
     const c = cmdrOf(S, 0);
     let ux, uy, destX, destY;
     if (naval) {
