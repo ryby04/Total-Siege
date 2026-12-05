@@ -11,8 +11,8 @@
   function toast(m) { const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
   const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('show', s.id === id)); };
   const sideW = () => $('side').classList.contains('hide') ? 0 : $('side').offsetWidth;
-  const topH = () => $('top').offsetHeight;
-  const botH = () => $('bot') ? $('bot').offsetHeight : 52;
+  const topH = () => { const el = $('top'); if (!el) return 44; return Math.max(1, Math.round(el.getBoundingClientRect().bottom)); };
+  const botH = () => { const el = $('bot'); if (!el) return 52; return Math.max(1, Math.round(vh - el.getBoundingClientRect().top)); };
   // Visible map viewport: the rectangle between the top bar, side panel and bottom bar (not the whole window).
   function play() {
     const l = sideW(), t = topH(), b = botH();
@@ -25,6 +25,19 @@
   }
   const zMax = 2;
   const zMin = () => { if (!S) return 0.28; return Math.min(0.28, play().w / S.W * 0.98); };
+  const phoneCam = () => Math.min(vw, vh) < 500 || (matchMedia('(pointer: coarse)').matches && vw < 1000);
+  function defaultZoom() {
+    const pr = play();
+    const zPhone = Math.max(zMin() * 1.05, Math.min(0.7, pr.w / 1200));
+    return phoneCam() ? zPhone : 1.1;
+  }
+  function applySavedCam(c) {
+    if (!c) return;
+    cam = { x: c.x, y: c.y, z: c.z };
+    const defZ = defaultZoom();
+    if (cam.z > defZ) cam.z = defZ;
+    clampCam();
+  }
   const clampZ = () => { cam.z = Math.max(zMin(), Math.min(zMax, cam.z)); };
   const w2s = (x, y) => { const p = play(); return [(x - cam.x) * cam.z + p.cx, (y - cam.y) * cam.z + p.cy]; };
   const s2w = (x, y) => { const p = play(); return { x: (x - p.cx) / cam.z + cam.x, y: (y - p.cy) / cam.z + cam.y }; };
@@ -380,7 +393,13 @@
   // ---------- game lifecycle ----------
   const phoneLand = matchMedia('(orientation: landscape) and (max-height: 500px)');
   function layout() { const c = phoneLand.matches; mini.classList.toggle('corner', c); if (c && mini.parentNode !== document.body) document.body.appendChild(mini); else if (!c && mini.parentNode !== $('side')) $('side').prepend(mini); }
-  function resize() { dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sideSig = ''; botSig = ''; layout(); syncHud(); if (S) clampCam(); }
+  function syncViewport() {
+    if (window.__tsInsets) { __tsInsets.setVh(); __tsInsets.applyInsets(); }
+    else document.documentElement.style.setProperty('--vh', innerHeight + 'px');
+    dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
+    cv.width = vw * dpr; cv.height = vh * dpr; cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
+  }
+  function resize() { syncViewport(); sideSig = ''; botSig = ''; layout(); syncHud(); if (S) clampCam(); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
   function beginGame(state, me, m) {
     S = state; ME = me; mode = m; groups = {}; pending = []; sel = []; place = null; cmdMode = null; markers = []; walk = {}; seenB = new Set(); miniBase = null; vis = null; FOG = null; fogTick = -99; sideSig = botSig = ''; paused = false;
@@ -389,10 +408,8 @@
     syncHud();
     // Phones start zoomed out far enough to show a useful slice of the battlefield (not a tight corner).
     // World/map size is unchanged; this is only the camera. Laptop default stays 1.1.
-    const pr = play();
-    const zPhone = Math.max(zMin() * 1.05, Math.min(0.7, pr.w / 1200));
-    const phoneCam = Math.min(vw, vh) < 500 || (matchMedia('(pointer: coarse)').matches && vw < 1000);
-    cam = { x: p.sx, y: p.sy + 40, z: phoneCam ? zPhone : 1.1 }; clampCam();
+    const defZ = defaultZoom();
+    cam = { x: p.sx, y: p.sy + 40, z: defZ }; clampCam();
     const c = S.ents.find(e => e.owner === ME && e.type === 'commander'); if (c) sel = [c.id];
     show(null); lastT = performance.now(); acc = 0; overShown = false; inertia.vx = inertia.vy = 0; panRef = null; miniGoal = null; hideSdAsk();
     if (S.practice) Tut.start(); else Tut.hide();
@@ -498,7 +515,7 @@
     beginGame(st, sv.me, 'solo');
     if (sv.explored) { FOG = Fog.update(S, ME, null); Fog.unpack(FOG, sv.explored); fogTick = -99; }
     seenB = new Set(sv.seen || []);
-    if (sv.cam) { cam = Object.assign({}, sv.cam); clampCam(); }
+    if (sv.cam) applySavedCam(sv.cam);
     if (!sv.practice) Tut.hide();
     toast('Game loaded · ' + fmtTick(S.tick));
   }
@@ -771,5 +788,5 @@
   resize(); requestAnimationFrame(frame);
   const rq = new URLSearchParams(location.search).get('room');
   if (rq) { show('sMp'); $('mpCode').value = rq; } else show('sMain');
-  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused, play, zMin };
+  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused, play, zMin, defaultZoom, applySavedCam, syncViewport };
 })();
