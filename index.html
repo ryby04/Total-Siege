@@ -166,6 +166,46 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 #gSearch{min-height:34px}#gList{gap:4px}.gcard{padding:6px 8px;grid-template-columns:44px 1fr}.gcard img{width:44px;height:44px}
 #sel .ginfo{width:26px;min-width:26px;height:26px}
 }
+
+/* v6.2 — phone HUD fit. Laptop layout is unchanged (its min-width/min-height query still wins there). */
+#sideTab{display:none;position:fixed;left:var(--sal);top:50%;transform:translateY(-50%);z-index:4;width:22px;height:52px;padding:0;margin:0;border:1px solid #000;border-left:0;border-radius:0 7px 7px 0;box-shadow:0 0 0 1px #4a4f40 inset,2px 0 8px #0006;color:#d9dccf;font:700 14px inherit;align-items:center;justify-content:center}
+#side.hide~#sideTab{display:flex}
+#tut{bottom:calc(var(--hud-bot, var(--bot)) + 8px)}
+#hk{bottom:calc(var(--hud-bot, var(--bot)) + 6px)}
+#over{justify-content:center}
+#over h1{margin-top:0}
+#sdAsk{width:min(320px, calc(100% - 24px - var(--sal) - var(--sar)))}
+
+/* Field Guide: sticky header below the notch; category chips wrap so none are clipped */
+#sGuide{padding-top:0}
+#sGuide .ghead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;width:min(760px,100%);padding:calc(var(--sat) + 10px) 0 10px;background:linear-gradient(#191b16 70%,#191b16f2);text-align:left}
+#sGuide .ghead h2{margin:0;font-size:15px}
+#sGuide .ghead .sub{margin:2px 0 0;font-size:11px;max-width:none;opacity:.75}
+#sGuide .ghead #gBack{flex:none;min-width:64px;min-height:40px;opacity:1}
+#sGuide .ghead-t{flex:1;min-width:0}
+.gcats{flex-wrap:wrap;overflow:visible;justify-content:center;touch-action:auto;padding-bottom:0}
+
+@media (orientation:portrait) and (max-width:999px){
+:root{--top:calc(var(--sat) + 32px)}
+#top{height:var(--top);padding:calc(var(--sat) + 2px) calc(var(--sar) + 6px) 2px calc(var(--sal) + 6px);gap:5px}
+.tbtn{width:30px;height:26px;font-size:13px}
+.bar{height:7px}
+.rb{gap:1px}
+.rb .row{font-size:10px}
+#bot{height:auto;flex-wrap:wrap;align-content:stretch;overflow-x:hidden;overflow-y:visible;padding:3px 4px calc(var(--sab) + 4px) 4px;gap:3px}
+#bot .ob{flex:1 1 calc(15.5% - 3px);min-width:calc(14% - 3px);min-height:30px;font-size:9.5px;padding:0 2px;letter-spacing:0}
+}
+
+/* Short landscape: hug the home indicator; don't double-count sab in a fixed height */
+@media (orientation:landscape) and (max-height:500px){
+#bot{height:auto;overflow-x:auto;padding:3px calc(var(--sar) + 4px) calc(var(--sab) + 3px) 4px}
+}
+@media (orientation:landscape) and (max-height:500px){
+#sGuide .ghead{padding-top:calc(var(--sat) + 8px);padding-bottom:6px}
+#sGuide .ghead #gBack{min-height:32px}
+#sGuide{padding-top:0}
+}
+
 </style>
 <script>(function(){var m=/[?&]insets=([\d,]+)/.exec(location.search);if(!m)return;var v=m[1].split(','),k=['--sat','--sar','--sab','--sal'];for(var i=0;i<4;i++)document.documentElement.style.setProperty(k[i],(+v[i]||0)+'px');})();</script>
 </head>
@@ -178,6 +218,7 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 </div>
 <div id="side" class="metalbg"><canvas id="mini" width="200" height="200"></canvas><div id="sel"></div><div id="build"></div></div>
 <div id="bot" class="metalbg"></div>
+<button class="metalbg" id="sideTab" type="button" title="Build menu" aria-label="Open build menu">▸</button>
 <div id="toast"></div>
 <div id="sdAsk">
   <h3>Self-destruct Commander?</h3>
@@ -236,9 +277,10 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
   <button class="ob bigb red" id="mQuit">QUIT TO TITLE</button>
 </div>
 <div class="scr" id="sGuide">
-  <h2>FIELD GUIDE</h2>
-  <div class="sub" style="font-size:12px">Every unit and building, with stats taken from the game itself.</div>
-  <button class="ob" style="min-height:40px" id="gBack">Back</button>
+  <div class="ghead">
+    <button class="ob" id="gBack">Back</button>
+    <div class="ghead-t"><h2>FIELD GUIDE</h2><div class="sub">Every unit and building, with stats taken from the game itself.</div></div>
+  </div>
   <div class="row2 gtop" id="gGroups"></div>
   <input id="gSearch" type="search" placeholder="Search name, role, ability…" autocomplete="off">
   <div class="row2 gcats" id="gCats"></div>
@@ -257,7 +299,7 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
   <div id="helpBody"></div>
   <button class="ob" style="min-height:40px" data-go="sMain">Back</button>
 </div>
-<div class="scr" id="over"><h1 id="ovt" style="margin-top:30vh">VICTORY</h1><div class="sub" id="ovs"></div><button class="ob bigb go" id="again">CONTINUE</button></div>
+<div class="scr" id="over"><h1 id="ovt">VICTORY</h1><div class="sub" id="ovs"></div><button class="ob bigb go" id="again">CONTINUE</button></div>
 <script src="config.js"></script>
 <script src="maps.js"></script>
 <script src="sim.js"></script>

@@ -81,3 +81,14 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 - [x] Tests in npm test: qa/v61-test.js (every definition has an entry, stats match, factory rosters agree, How to Play / tutorial text). qa/guide-ui-test.js opens the guide in all three layouts with no page errors, checks the title screen stayed the same, checks (i) opens the Commander entry, and writes the screenshots.
 - [x] QA screenshots (local only): qa/units-portrait.png, qa/units-landscape.png, qa/units-laptop.png, qa/units-detail.png
 - [x] Title-screen polish (on top of v6.1): TUTORIAL / HOW TO PLAY is the same width as the other menu buttons, split into two equal halves, with the labels shrinking to fit at 320–430px. The title block is centred vertically in the safe area in portrait (and on a tall laptop); short phone landscape stays packed from the top. qa/title-portrait.png, qa/title-portrait-320.png.
+
+## v6.2 (Dec 5 2026)
+- [x] Phone HUD / screen fit. Map and world size are unchanged (still 2800, Training Yard 1600). The camera and chrome fit around the map instead.
+- [x] Bottom action bar: the bar no longer double-counts the home-indicator inset (that was the dark strip under the buttons). It sits just above the home indicator. In portrait the buttons wrap into two visible rows so none are clipped off the left. In short landscape they stay on one row. The canvas play-rect starts below the top bar and ends at the top of the bottom bar, so factories and units are not hidden behind the HUD.
+- [x] Top bar tightened on portrait phones (shorter resource bars and ♪ / ≡ buttons, less empty space under the status bar). Laptop top bar is unchanged.
+- [x] Collapsed side panel: the leftover peeking tab is gone. A tidy 22×52 ▸ handle sits on the left edge and reopens the build menu.
+- [x] Default zoom on phones (portrait and landscape) shows more of the battlefield. Pinch can zoom out far enough for the whole map to fit the play-rect width. Laptop default zoom stays 1.1; its minimum zoom is still 0.28.
+- [x] Field Guide: sticky header with Back + title sits below the top safe-area (Back is clearly visible). Category chips wrap, so "Sea & Hover" is no longer clipped.
+- [x] Other overlays (in-game menu, save/load, How to Play, tutorial tip, hotkeys, self-d confirm, game-over) use the same safe-area padding; the in-game menu is vertically centred and its title stays below the notch.
+- [x] Tests in npm test: qa/hud-fit-test.js checks no HUD horizontal overflow, the canvas play-rect does not overlap the HUD bars, the bottom bar's bottom edge is within inset+8px of the screen bottom, and the Field Guide Back button is below the top inset and visible. Layouts: 393×852 (insets 59/34), 375×667 (insets 20/0), 852×393 (side insets 59, bottom 21), plus laptop.
+- [x] QA screenshots (local only): qa/game-portrait.png, qa/game-portrait-small.png, qa/game-landscape.png, qa/guide-portrait.png, qa/menu-portrait.png.

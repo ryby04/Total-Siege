@@ -12,9 +12,30 @@
   const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('show', s.id === id)); };
   const sideW = () => $('side').classList.contains('hide') ? 0 : $('side').offsetWidth;
   const topH = () => $('top').offsetHeight;
-  const w2s = (x, y) => [(x - cam.x) * cam.z + vw / 2, (y - cam.y) * cam.z + vh / 2];
-  const s2w = (x, y) => ({ x: (x - vw / 2) / cam.z + cam.x, y: (y - vh / 2) / cam.z + cam.y });
-  function clampCam() { if (!S) return; cam.z = Math.max(0.28, Math.min(2, cam.z)); const sw = (typeof sideW === 'function' ? sideW() : 100), hx = (vw - sw) / 2 / cam.z, hy = vh / 2 / cam.z, ox = sw / 2 / cam.z; const lo = (a, b, v) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)); cam.x = lo(hx - ox - 60, S.W - hx - ox + 60, cam.x); cam.y = lo(hy - 50 / cam.z, S.H - hy + 55 / cam.z, cam.y); }
+  const botH = () => $('bot') ? $('bot').offsetHeight : 52;
+  // Visible map viewport: the rectangle between the top bar, side panel and bottom bar (not the whole window).
+  function play() {
+    const l = sideW(), t = topH(), b = botH();
+    return { l, t, r: vw, b: vh - b, w: Math.max(1, vw - l), h: Math.max(1, vh - t - b), cx: (l + vw) / 2, cy: (t + vh - b) / 2 };
+  }
+  function syncHud() {
+    const b = botH(), t = topH();
+    document.documentElement.style.setProperty('--hud-bot', b + 'px');
+    document.documentElement.style.setProperty('--hud-top', t + 'px');
+  }
+  const zMax = 2;
+  const zMin = () => { if (!S) return 0.28; return Math.min(0.28, play().w / S.W * 0.98); };
+  const clampZ = () => { cam.z = Math.max(zMin(), Math.min(zMax, cam.z)); };
+  const w2s = (x, y) => { const p = play(); return [(x - cam.x) * cam.z + p.cx, (y - cam.y) * cam.z + p.cy]; };
+  const s2w = (x, y) => { const p = play(); return { x: (x - p.cx) / cam.z + cam.x, y: (y - p.cy) / cam.z + cam.y }; };
+  function clampCam() {
+    if (!S) return;
+    clampZ();
+    const p = play(), hx = p.w / 2 / cam.z, hy = p.h / 2 / cam.z;
+    const lo = (a, b, v) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
+    cam.x = lo(hx - 60, S.W - hx + 60, cam.x);
+    cam.y = lo(hy - 50 / cam.z, S.H - hy + 55 / cam.z, cam.y);
+  }
   const myColor = o => S.players[o].color;
   const spectator = () => !S.players[ME] || !S.players[ME].alive || S.over;
 
@@ -142,9 +163,10 @@
     e.preventDefault(); if (!S) return;
     const wp = s2w(e.clientX, e.clientY);
     cam.z *= e.deltaY < 0 ? 1.12 : 1 / 1.12;
-    cam.z = Math.max(0.28, Math.min(2, cam.z));
-    cam.x = wp.x - (e.clientX - vw / 2) / cam.z;
-    cam.y = wp.y - (e.clientY - vh / 2) / cam.z;
+    clampZ();
+    const o = play();
+    cam.x = wp.x - (e.clientX - o.cx) / cam.z;
+    cam.y = wp.y - (e.clientY - o.cy) / cam.z;
     clampCam();
   }, pe);
   const keys = {}; let groups = {}, lastGrp = { n: -1, t: 0 };
@@ -215,7 +237,7 @@
     clearTimeout(pressT); const b = ev.target.closest('.ic'); if (!b || b !== pressed) return; pressed = null; A.init();
     const o = buildOptions(); if (!o) return; const t = b.dataset.t; A.ui('click');
     if (o.kind === 'fac') { send({ t: 'queue', id: o.who.id, u: t, n: 1 }); sideSig = ''; return; }
-    place = { type: t, x: null, y: null }; const w = s2w(vw / 2 + sideW() / 2, vh * .42); place.x = w.x; place.y = w.y; sideSig = ''; botSig = '';
+    place = { type: t, x: null, y: null }; const pr = play(); const w = s2w(pr.cx, pr.cy); place.x = w.x; place.y = w.y; sideSig = ''; botSig = '';
     if (ev.pointerType === 'mouse') { lastPtr = 'mouse'; toast(S && S.map.metalGround && D[t].spot === 'metal' ? 'Click to place · richer deposits give more metal' : D[t].spot === 'metal' ? 'Click a metal deposit' : D[t].spot === 'vent' ? 'Click a geothermal vent' : D[t].water ? 'Click on water to build' : 'Click to place · Shift to queue · right-click cancels'); }
     else toast(S && S.map.metalGround && D[t].spot === 'metal' ? 'Tap a spot, then Build · deposits give more metal' : D[t].spot === 'metal' ? 'Tap a metal deposit, then Build' : D[t].spot === 'vent' ? 'Tap a geothermal vent, then Build' : D[t].water ? 'Tap water, then Build' : 'Tap where to build, then Build');
   });
@@ -277,7 +299,7 @@
     if (a === 'pan') panMode = !panMode;
     if (a === 'selbox') { selMode = !selMode; toast(selMode ? 'Select ON: drag a box · two fingers pan/zoom' : 'Select off: drag pans the map'); }
     if (a === 'rally') { cmdMode = cmdMode === 'rally' ? null : 'rally'; if (cmdMode) toast(lastPtr === 'mouse' ? 'Click where new units gather (or right-click the map)' : 'Tap where new units gather'); }
-    if (a === 'side') $('side').classList.toggle('hide');
+    if (a === 'side') { $('side').classList.toggle('hide'); syncHud(); if (S) clampCam(); }
     if (a === 'pause') paused = !paused;
     botSig = '';
   });
@@ -313,7 +335,7 @@
     m.drawImage(miniBase, 0, 0, W, H);
     if (fogC) { m.imageSmoothingEnabled = true; m.drawImage(fogC, 0, 0, W, H); }
     for (const e of S.ents) { if (e.carried) continue; const v = visible(e); if (!v) continue; m.fillStyle = myColor(e.owner); const z = e.kind === 'building' ? 4 : 2.5; m.fillRect(e.x * sx - z / 2, e.y * sy - z / 2, z, z); if (e.owner === ME && e.lastHit && S.tick - e.lastHit < 20 && S.tick % 10 < 5) { m.strokeStyle = '#f33'; m.strokeRect(e.x * sx - 5, e.y * sy - 5, 10, 10); } }
-    const a = s2w(sideW(), topH()), b = s2w(vw, vh); m.strokeStyle = '#fff'; m.lineWidth = 1.2; m.strokeRect(a.x * sx, a.y * sy, (b.x - a.x) * sx, (b.y - a.y) * sy);
+    const pr = play(), a = s2w(pr.l, pr.t), b = s2w(pr.r, pr.b); m.strokeStyle = '#fff'; m.lineWidth = 1.2; m.strokeRect(a.x * sx, a.y * sy, (b.x - a.x) * sx, (b.y - a.y) * sy);
   }
   function afterDraw(c, T) {
     for (const mk of markers) { const k = 1 - (S.tick - mk.t) / 25; if (k <= 0) continue; c.strokeStyle = mk.atk ? `rgba(255,90,70,${k})` : `rgba(140,255,170,${k})`; c.lineWidth = 2; c.beginPath(); c.arc(mk.x, mk.y, 8 + (1 - k) * 22, 0, 7); c.stroke(); }
@@ -358,12 +380,19 @@
   // ---------- game lifecycle ----------
   const phoneLand = matchMedia('(orientation: landscape) and (max-height: 500px)');
   function layout() { const c = phoneLand.matches; mini.classList.toggle('corner', c); if (c && mini.parentNode !== document.body) document.body.appendChild(mini); else if (!c && mini.parentNode !== $('side')) $('side').prepend(mini); }
-  function resize() { dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sideSig = ''; botSig = ''; layout(); if (S) clampCam(); }
+  function resize() { dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sideSig = ''; botSig = ''; layout(); syncHud(); if (S) clampCam(); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
   function beginGame(state, me, m) {
     S = state; ME = me; mode = m; groups = {}; pending = []; sel = []; place = null; cmdMode = null; markers = []; walk = {}; seenB = new Set(); miniBase = null; vis = null; FOG = null; fogTick = -99; sideSig = botSig = ''; paused = false;
     Render.resetFx(); Render.buildTerrain(S);
-    const p = S.players[ME]; cam = { x: p.sx, y: p.sy + 40, z: vw < 700 ? 1.0 : 1.1 }; clampCam();
+    const p = S.players[ME];
+    syncHud();
+    // Phones start zoomed out far enough to show a useful slice of the battlefield (not a tight corner).
+    // World/map size is unchanged; this is only the camera. Laptop default stays 1.1.
+    const pr = play();
+    const zPhone = Math.max(zMin() * 1.05, Math.min(0.7, pr.w / 1200));
+    const phoneCam = Math.min(vw, vh) < 500 || (matchMedia('(pointer: coarse)').matches && vw < 1000);
+    cam = { x: p.sx, y: p.sy + 40, z: phoneCam ? zPhone : 1.1 }; clampCam();
     const c = S.ents.find(e => e.owner === ME && e.type === 'commander'); if (c) sel = [c.id];
     show(null); lastT = performance.now(); acc = 0; overShown = false; inertia.vx = inertia.vy = 0; panRef = null; miniGoal = null; hideSdAsk();
     if (S.practice) Tut.start(); else Tut.hide();
@@ -377,9 +406,10 @@
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const wp = s2w(gest.mx, gest.my);
       if (d > 8 && gest.d > 8) cam.z *= d / gest.d;
-      cam.z = Math.max(0.28, Math.min(2, cam.z));
-      cam.x = wp.x - (mx - vw / 2) / cam.z;
-      cam.y = wp.y - (my - vh / 2) / cam.z;
+      clampZ();
+      const o = play();
+      cam.x = wp.x - (mx - o.cx) / cam.z;
+      cam.y = wp.y - (my - o.cy) / cam.z;
       clampCam();
       gest = { d, mx, my };
       inertia.vx = inertia.vy = 0;
@@ -399,7 +429,7 @@
       clampCam();
     }
     const pan = 800 * dt / 1000 / cam.z, E = 6; let ex = 0, ey = 0;
-    if (mouse.in && !ptrs.size && !panRef && document.hasFocus()) { if (mouse.x <= E) ex = -1; else if (mouse.x >= vw - E) ex = 1; if (mouse.y <= E) ey = -1; else if (mouse.y >= vh - E) ey = 1; }
+    if (mouse.in && !ptrs.size && !panRef && document.hasFocus()) { const o = play(); if (mouse.x <= o.l + E) ex = -1; else if (mouse.x >= o.r - E) ex = 1; if (mouse.y <= o.t + E) ey = -1; else if (mouse.y >= o.b - E) ey = 1; }
     if (keys.arrowleft) ex = -1; if (keys.arrowright) ex = 1; if (keys.arrowup) ey = -1; if (keys.arrowdown) ey = 1;
     if ((ex || ey) && !panRef && ptrs.size < 2) { cam.x += ex * pan; cam.y += ey * pan; clampCam(); }
     const stepMs = 1000 / Sim.TPS; let alpha = 0;
@@ -407,12 +437,13 @@
     else alpha = Net.pump();
     if (S.tick - fogTick >= 5 || S.tick < fogTick) { computeFog(); fogTick = S.tick; }
     Render.processFx(S, ME, visAt, A, cam);
-    const tl = s2w(sideW(), topH()), br = s2w(vw, vh); A.setListener((tl.x + br.x) / 2, (tl.y + br.y) / 2, cam.z);
+    const pr = play(), tl = s2w(pr.l, pr.t), br = s2w(pr.r, pr.b); A.setListener((tl.x + br.x) / 2, (tl.y + br.y) / 2, cam.z);
     let hum = 0; for (const e of S.ents) if (e.owner === ME && e.nano && e.x > tl.x && e.x < br.x && e.y > tl.y && e.y < br.y) hum++; A.setHum(hum);
     if (S.tick - atkT > 270) for (const e of S.ents) if (e.owner === ME && e.lastHit && S.tick - e.lastHit < 3 && e.lastFrom !== ME) { A.alert('attack'); atkT = S.tick; break; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0c0d0a'; ctx.fillRect(0, 0, vw, vh);
-    Render.draw(ctx, S, cam, vw, vh, alpha, { me: ME, color: myColor, visible, sel: new Set(sel), walk, fog: spectator() ? null : fogC, after: afterDraw });
-    updateTop(); updateSide(); updateBot(); if (S.tick % 3 === 0) drawMini(); Tut.tick();
+    const origin = play();
+    Render.draw(ctx, S, cam, vw, vh, alpha, { me: ME, color: myColor, visible, sel: new Set(sel), walk, fog: spectator() ? null : fogC, after: afterDraw, ox: origin.cx, oy: origin.cy });
+    updateTop(); updateSide(); updateBot(); syncHud(); if (S.tick % 3 === 0) drawMini(); Tut.tick();
     if (S.over && !overShown) { overShown = true; const won = S.winner === ME; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? 'Every enemy Commander has fallen.' : 'Your Commander has been destroyed.'; show('over'); }
   }
   $('again').addEventListener('click', () => { Tut.hide(); hideSdAsk(); S = null; if (mode === 'net') Net.leave(); show('sMain'); });
@@ -446,6 +477,7 @@
     beginGame(Sim.createGame({ map: solo.map, seed: (Date.now() & 0xffff) || 1, players }), 0, 'solo');
   });
   document.querySelector('[data-go="sSolo"]').addEventListener('click', renderSolo);
+  $('sideTab').addEventListener('click', () => { $('side').classList.remove('hide'); syncHud(); if (S) clampCam(); A.init(); A.ui('click'); botSig = ''; });
   $('menuB').addEventListener('click', () => { A.init(); if (mode === 'solo') paused = true; $('vol').value = A.vol; show('sMenu'); });
   $('mResume').addEventListener('click', () => { paused = false; show(null); });
   // ---------- Save & Exit / Continue ----------
@@ -739,5 +771,5 @@
   resize(); requestAnimationFrame(frame);
   const rq = new URLSearchParams(location.search).get('room');
   if (rq) { show('sMp'); $('mpCode').value = rq; } else show('sMain');
-  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused };
+  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused, play, zMin };
 })();

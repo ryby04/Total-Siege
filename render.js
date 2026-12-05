@@ -307,11 +307,12 @@ const Render = (() => {
   // ---------- world ----------
   function draw(c, S, cam, vw, vh, alpha, opt) {
     const T = S.tick + alpha, me = opt.me;
-    c.save(); c.translate(vw / 2, vh / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
+    const ox = opt.ox != null ? opt.ox : vw / 2, oy = opt.oy != null ? opt.oy : vh / 2;
+    c.save(); c.translate(ox, oy); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
     c.imageSmoothingEnabled = true;
     c.drawImage(terrain, 0, 0, S.W, S.H);
     if (lavaMask && S.map.theme === 'lava') { c.globalCompositeOperation = 'lighter'; c.globalAlpha = .25 + .15 * Math.sin(T / 20); c.drawImage(lavaMask, 0, 0, S.W, S.H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
-    const x0 = cam.x - vw / 2 / cam.z - 120, x1 = cam.x + vw / 2 / cam.z + 120, y0 = cam.y - vh / 2 / cam.z - 120, y1 = cam.y + vh / 2 / cam.z + 120;
+    const x0 = cam.x - ox / cam.z - 120, x1 = cam.x + (vw - ox) / cam.z + 120, y0 = cam.y - oy / cam.z - 120, y1 = cam.y + (vh - oy) / cam.z + 120;
     const inView = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
     const pos = e => [e.px + (e.x - e.px) * alpha, e.py + (e.y - e.py) * alpha];
     drawFeats(c, S, inView, cam.z);
