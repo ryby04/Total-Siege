@@ -26,7 +26,7 @@ function addUnit(S, owner, type, x, y) {
 
 // ---------- roster & How to Play ----------
 {
-  assert(Maps.MAPS.length === 12, '12 public maps (6 classic + 6 new)');
+  assert(Maps.MAPS.length >= 12, 'at least 12 public maps (6 classic + 6 v7.1)');
   for (const id of OLD) assert(Maps.MAPS.some(m => m.id === id), 'kept classic map ' + id);
   const names = new Set();
   for (const row of NEW) {

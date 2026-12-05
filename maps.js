@@ -24,7 +24,8 @@
     { id: 'crownmesa', name: 'Crown Mesa', theme: 'canyon', layout: 'mesa', desc: 'A high central mesa — hold the crown', wind: [4, 16], tidal: 0 },
     { id: 'switchback', name: 'Switchback Gulch', theme: 'canyon', layout: 'gulch', desc: 'Switching canyons under a red rim', wind: [2, 12], tidal: 0 },
     { id: 'spineshoals', name: 'Spine Shoals', theme: 'tropical', layout: 'shoals', desc: 'Hilly islands along a rocky spine — naval war', wind: [8, 24], tidal: 20 },
-    { id: 'windbreak', name: 'Windbreak March', theme: 'temperate', layout: 'march', desc: 'Highlands, a mid bench, and lowlands split by scarps', wind: [7, 20], tidal: 12 }
+    { id: 'windbreak', name: 'Windbreak March', theme: 'temperate', layout: 'march', desc: 'Highlands, a mid bench, and lowlands split by scarps', wind: [7, 20], tidal: 12 },
+    { id: 'damascus', name: 'Damascus Trail', theme: 'temperate', layout: 'logo', desc: 'A D-shaped mesa with a cross pass under a lettered mountain arc', wind: [6, 18], tidal: 0 }
   ];
   const HIDDEN = [
     { id: 'training', name: 'Training Yard', theme: 'temperate', desc: 'A small practice field', wind: [6, 16], tidal: 0, size: 1600, startR: 520 }
@@ -45,8 +46,42 @@
   const cosd = d => TRIG[((Math.round(d) % 360) + 360) % 360][0], sind = d => TRIG[((Math.round(d) % 360) + 360) % 360][1];
   const smstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a || 1))); return t * t * (3 - 2 * t); };
 
+  /* Packed 250x250 class mask derived from the Damascus Trail Apparel logo
+     (research/damascus-trail-logo.png): 0 empty, 1 D plateau, 2 lettering, 3 EST. 2025. */
+  const DT_MW = 250, DT_MH = 250;
+  const DT_RLE = '08ku.29.06f.25.05.2c.068.2a.04.2d.08.28.05m.2f.04.2e.07.29.05k.2g.05.2d.07.29.05k.2g.05.2e.06.29.05k.2c.01.23.05.26.01.27.06.29.07.24.059.2c.09.26.02.26.05.29.08.27.056.24.01.27.09.26.02.26.05.29.08.28.055.23.03.26.09.26.01.27.04.2a.08.28.05b.26.09.26.01.27.04.2a.08.28.05b.26.09.2e.04.2a.08.28.05b.27.08.2d.04.2b.07.27.06.25.052.27.08.2d.04.2b.07.27.06.26.049.23.0q.26.08.2c.04.2c.06.28.06.28.045.26.0p.26.08.2b.05.2c.06.27.06.29.044.27.0p.27.07.2b.05.2c.05.28.06.29.043.29.0o.27.07.2b.04.2d.05.27.06.2a.042.2b.0o.26.07.2c.03.2d.05.27.05.29.044.2b.0o.26.07.2c.02.2e.04.27.06.28.045.25.01.25.0o.27.06.2c.02.26.02.26.04.27.05.28.046.26.0t.27.06.2j.03.26.03.28.05.28.046.2a.0p.27.05.2k.03.26.03.27.05.28.03z.24.04.2g.0k.27.04.2k.02.27.02.28.04.28.03z.25.04.2h.0i.28.04.2k.01.28.02.27.05.28.03y.27.04.2h.0h.28.04.2k.01.28.02.27.04.28.03y.29.04.2h.0g.28.0l.23.01.2h.03.29.03y.2a.05.2g.0f.24.0u.2f.04.28.03z.2b.0b.29.01h.2b.03.28.03y.2e.0c.27.01k.28.02.29.03x.24.02.2a.0c.26.01m.2g.03x.25.03.2a.0b.26.01o.2d.03x.27.03.2a.0a.26.01s.2a.03v.29.03.2b.02.2c.01t.2a.03u.2a.03.2b.01.2c.01u.2d.03q.2b.03.2a.01.2b.01x.2b.0o.23.031.2a.04.2k.01y.2a.0o.24.031.2a.04.2h.022.27.0o.26.031.2b.03.28.01.26.0r.1c.011.26.0m.29.02s.24.05.2b.03.27.01.24.0k.1u.0u.23.0l.2b.02r.27.04.2b.03.26.0k.113.01c.2e.02q.28.04.2b.01.27.0f.11c.015.2h.02p.29.06.2h.0c.11i.010.2j.02o.2a.07.2g.09.11o.0v.2l.02o.27.0b.2e.08.11s.0r.2k.02q.27.0d.2d.06.11w.0l.2n.02r.26.0f.2b.05.120.0j.2n.02r.26.0d.2b.05.123.0i.2m.02s.26.0d.25.09.127.0g.2l.02t.27.0c.26.07.12a.0f.26.03.2a.02u.27.0c.26.06.12c.0f.24.03.2a.0a.24.02h.28.0b.26.05.12e.0e.24.02.2a.0a.25.02i.28.0b.25.03.12h.0g.2c.0a.27.02h.2a.08.26.03.12i.0f.2b.08.2a.02h.2c.05.27.02.12k.0e.2a.07.2c.02i.2m.02.12m.0d.29.05.2g.02i.2l.01.12o.0d.27.04.2i.02j.2j.01.12q.0d.25.03.2k.02k.2i.01.12r.0c.24.01.2n.029.25.08.2f.01.12t.0d.2i.01.27.029.28.07.2b.03.12u.0c.2q.028.29.04.26.0a.12v.0c.2q.028.29.02.2a.08.12w.0b.2p.029.2n.06.12x.0b.28.02.2e.029.25.02.2g.06.12x.0b.25.06.2c.02a.2o.04.12z.0b.23.08.29.02c.2o.04.12z.037.2f.02.27.04.130.0y.24.024.2d.06.25.04.130.0x.25.025.2b.07.25.04.131.0s.29.026.28.08.26.04.131.0n.2e.02j.29.04.131.0c.23.03.2k.02i.29.04.132.0b.2q.02i.28.06.131.0b.2q.02i.28.06.131.0b.2q.02k.26.06.132.0a.2i.02.26.01z.24.05.2h.08.131.0a.2q.01z.2q.08.131.0b.27.02.2g.01z.2q.09.130.0b.24.05.2f.020.2q.0a.130.0a.23.07.2e.020.2q.0b.12z.0l.2c.021.2q.0c.12y.0m.29.023.2i.04.24.0e.12w.02y.2i.0p.17.01.12l.02y.2p.0q.12l.0b.25.02n.2k.0q.12m.0a.29.02n.2g.0q.12m.0a.2e.02l.2d.0q.12m.0a.2j.03.24.02c.2a.0q.12m.0a.2q.02f.27.0r.12l.0a.2q.02i.24.0r.12l.0a.24.03.2j.02g.25.0t.12k.0h.2j.02a.2c.0t.12j.0a.24.02.2k.01w.23.04.2j.0t.12j.0a.2q.01w.2q.0v.12h.0a.2q.01w.2q.0w.12g.0a.2p.01x.2q.011.12b.0a.2k.02.23.01x.2q.011.12b.0a.2e.028.2i.019.12b.0a.28.02f.2l.015.12b.0a.24.02j.2m.014.12a.0a.25.02j.23.04.2f.014.12a.0a.28.02q.2c.014.12a.0a.2c.02n.2b.014.12a.0a.2g.02h.2b.03.23.010.12a.09.2l.02.23.027.2b.02.26.0z.12a.09.2q.025.2l.0z.129.0a.2q.020.2q.0z.129.0a.2q.020.2q.0z.129.0a.2q.020.2q.0z.129.09.2r.020.2q.0z.128.0a.2h.03.27.020.2r.0y.128.0a.2q.022.2f.07.25.0x.128.0a.28.03.2f.022.29.0b.27.0x.127.0a.24.08.2f.022.24.0f.29.0w.127.09.25.09.2d.023.23.0e.2b.0w.127.09.26.08.2c.02k.2c.0w.126.09.29.08.29.02k.2d.0w.126.09.2b.02x.2f.0w.125.09.2f.02t.2c.03.23.0u.125.09.2h.02p.2d.03.24.0u.124.09.2k.02m.2e.01.27.0t.124.09.2m.02i.2o.0t.123.0a.26.02.2g.02d.2s.0s.122.0a.26.05.2h.02a.2s.0s.122.0a.26.05.2h.02a.2s.0s.121.0b.26.04.2i.02a.2m.0y.120.0a.28.04.26.01.2b.02b.2h.012.11z.0a.24.01.24.04.26.04.27.02c.2d.06.2a.0r.11x.0a.26.08.26.05.26.02d.28.08.2e.0p.11w.0b.27.09.24.04.26.02e.25.0a.2g.0p.11v.0a.29.0f.27.02f.23.09.2j.0i.11z.0b.2c.0c.27.02r.2l.0e.121.0b.2e.0a.28.02r.2l.0d.121.0c.2f.09.27.02r.2b.03.29.0b.121.0c.2i.07.27.02q.2b.03.2a.0a.121.0c.27.01.2c.08.24.02r.29.04.2b.09.120.0e.27.03.2b.031.29.03.2d.09.11y.0g.26.05.2b.030.28.03.2b.0c.11x.0h.26.06.2c.02y.27.03.2b.0d.11v.0l.23.09.2b.02x.26.02.2c.0e.11t.010.2d.02u.26.01.2b.0g.11q.014.2c.02u.2h.0h.11n.018.2b.02u.2g.0i.11k.01d.28.02v.2e.0l.1o.08.1h.01k.27.02w.2c.0n.1l.02c.25.02x.2b.0p.1i.02e.24.02z.29.0s.1c.05m.26.06s.25.06u.24.0fp.33.07.33.08.33.02.3a.05w.37.03.38.03.3h.05w.38.01.3a.01.3i.04x.3o.0a.3k.01.3i.04x.3o.0a.3k.01.3i.04x.3o.0a.3e.02.3h.053.34.01.3j.0a.3d.03.3m.04y.34.04.36.03.34.0d.3d.03.3n.04x.37.01.37.02.34.0g.3a.04.34.03.3g.04w.37.01.37.02.34.0f.36.01.34.04.34.02.3h.04w.37.02.36.02.34.0f.36.01.34.04.34.01.36.01.35.01.35.04w.37.04.34.02.34.0e.36.02.34.04.34.01.36.02.34.02.34.04w.34.04.37.02.34.03.33.08.36.02.34.03.3b.02.36.01.34.04w.3f.02.34.02.34.07.36.03.35.02.3b.02.36.01.34.04w.3f.01.36.01.34.07.35.04.35.01.3b.03.3b.04w.3f.01.36.01.34.07.314.04w.38.01.34.03.36.02.33.07.39.01.3u.05u.39.01.39.01.3j.05v.39.02.37.02.3a.01.37.06tk';
+  function dtDecode() {
+    if (dtDecode.cache) return dtDecode.cache;
+    const out = new Uint8Array(DT_MW * DT_MH);
+    let i = 0;
+    for (const part of DT_RLE.split('.')) {
+      const v = part.charCodeAt(0) - 48, n = parseInt(part.slice(1), 36);
+      out.fill(v, i, i + n); i += n;
+    }
+    return dtDecode.cache = out;
+  }
+  function dtClass(lx, ly) {
+    if (lx < 0 || ly < 0 || lx >= 500 || ly >= 500) return 0;
+    const m = dtDecode();
+    return m[Math.min(DT_MH - 1, ly / 2 | 0) * DT_MW + Math.min(DT_MW - 1, lx / 2 | 0)];
+  }
+  function dtOnSeg(px, py, ax, ay, bx, by, r) {
+    const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+    const dx = ax + t * vx - px, dy = ay + t * vy - py;
+    return dx * dx + dy * dy <= r * r;
+  }
+  function dtCross(lx, ly, r) {
+    return dtOnSeg(lx, ly, 216, 214, 216, 336, r) || dtOnSeg(lx, ly, 194, 258, 248, 258, r);
+  }
+
   function layoutStarts(layout, n, W, cx, cy, px, rad) {
     const starts = [], push = (x, y, a) => starts.push({ x: Math.round(x), y: Math.round(y), a: a || 0 });
+    if (layout === 'logo') {
+      // Diagonals sit in the open south and the word-gap passes, not on TRAIL or EST.
+      for (let i = 0; i < n; i++) { const a = 45 + i * 360 / n; push(cx + cosd(a) * rad, cy + sind(a) * rad, a); }
+      return starts;
+    }
     if (layout === 'pass') {
       const R = rad, o = Math.max(px(360), 520);
       const pts = {
@@ -96,7 +131,9 @@
     const tw = W / TS, th = H / TS, N = tw * th, cx = W / 2, cy = H / 2;
     const height = new Float32Array(N), type = new Uint8Array(N);
     const s0 = (seed | 0) & 0xffff;
-    const rad = def.startR || px(1040);
+    const logoSide = 0.56 * W, logoSc = logoSide / 360, logoOx = cx - 250 * logoSc, logoOy = cy - 258 * logoSc;
+    let rad = def.startR || px(1040);
+    if (def.layout === 'logo') rad = Math.round(185 * logoSc + px(280));
     const starts = def.layout ? layoutStarts(def.layout, n, W, cx, cy, px, rad) : [];
     if (!def.layout) {
       for (let i = 0; i < n; i++) { const a = 90 + i * 360 / n; starts.push({ x: Math.round(cx + cosd(a) * rad), y: Math.round(cy + sind(a) * rad), a }); }
@@ -106,7 +143,7 @@
     if (def.layout === 'vale') sea = 0.30;
     if (def.layout === 'shoals') sea = 0.42;
     if (def.layout === 'march') sea = 0.30;
-    if (def.layout === 'pass' || def.layout === 'mesa' || def.layout === 'gulch') sea = -1;
+    if (def.layout === 'pass' || def.layout === 'mesa' || def.layout === 'gulch' || def.layout === 'logo') sea = -1;
 
     const idx = (tx, ty) => ty * tw + tx;
     const inB = (tx, ty) => tx >= 0 && ty >= 0 && tx < tw && ty < th;
@@ -296,6 +333,34 @@
         ramp(mk(0.32), mk(0.46), px(86), 0.78, 0.52);
         ramp(mk(0.55), mk(0.69), px(86), 0.52, 0.32);
       }
+    } else if (def.layout === 'logo') {
+      const toL = (x, y) => [(x - logoOx) / logoSc, (y - logoOy) / logoSc];
+      const toW = (lx, ly) => ({ x: logoOx + lx * logoSc, y: logoOy + ly * logoSc });
+      for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+        const i = idx(tx, ty), x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
+        const [lx, ly] = toL(x, y);
+        const c = dtClass(lx, ly);
+        const roll = (fbm(x / 640, y / 640, s0 + 3, 3) - 0.5) * 0.05;
+        let h = 0.36 + roll, typ = 0;
+        if (c === 2) { h = 0.84 + roll * 0.3; typ = 2; }
+        else if (c === 3) { h = 0.56 + roll; typ = 0; }
+        else if (c === 1 || dtCross(lx, ly, 16)) {
+          if (dtCross(lx, ly, 13)) { h = 0.32; typ = 0; }
+          else if (c === 1) { h = 0.82 + roll * 0.2; typ = 0; }
+        }
+        height[i] = h; type[i] = typ;
+      }
+      // Curl of the D: the main ramp up from the north-west lowlands onto the mesa.
+      ramp(toW(125, 205), toW(205, 210), px(92), 0.38, 0.82);
+      // Extra ramps so every side can reach the plateau, and the cross can be entered.
+      ramp(toW(240, 410), toW(250, 350), px(88), 0.38, 0.82);
+      ramp(toW(390, 275), toW(330, 275), px(88), 0.38, 0.82);
+      ramp(toW(175, 200), toW(200, 230), px(80), 0.38, 0.82);
+      // Ramps down into the four arms of the cross
+      ramp(toW(216, 195), toW(216, 230), px(70), 0.82, 0.32);
+      ramp(toW(216, 355), toW(216, 318), px(70), 0.82, 0.32);
+      ramp(toW(175, 258), toW(200, 258), px(70), 0.82, 0.32);
+      ramp(toW(265, 258), toW(236, 258), px(70), 0.82, 0.32);
     }
 
     if (!def.layout && def.theme !== 'tropical' && def.theme !== 'canyon') for (let k = 0; k < n; k++) corridor(starts[k], starts[(k + 1) % n], px(70), def.theme === 'temperate' ? 'any' : 'blocked');
@@ -309,7 +374,8 @@
       if (def.layout === 'mesa') padH = 0.38;
       if (def.layout === 'march') padH = 0.52;
       if (def.layout === 'shoals') padH = Math.max(0.50, padH);
-      setDisk(st.x, st.y, px(300), 0, 'any', padH);
+      if (def.layout === 'logo') padH = 0.38;
+      setDisk(st.x, st.y, def.layout === 'logo' ? px(220) : px(300), 0, 'any', padH);
     }
     // vale: gentle ramps from each start down toward the nearest ford line (already land)
     if (def.layout === 'pass') {

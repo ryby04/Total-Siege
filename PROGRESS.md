@@ -200,3 +200,8 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 - [x] How to Play has a Terrain section (high ground, slopes, ridges, passes and fords).
 - [x] Tests: qa/v71-test.js (maps 2–6p, resources, pathing, high-ground bonus, ridge LOS, climb rules, determinism, legacy 2800, Easy/Medium/Hard AI smokes on every new map including 6p, 6p perf). qa/v71-ui-test.js (lobby thumbs + copy, each map in-game + close-up, 6p mesa, landscape lobby, 48px / two-row bar). Screenshots in qa/v71-*.png.
 
+## v7.1.1 (Dec 5 2026)
+
+- [x] New original map **Damascus Trail**, from Ryan's Damascus Trail Apparel logo: a large raised D-shaped mesa (the curl is the main ramp up), a Christian cross carved into it as a walkable land canyon with ramps at the four arms, the "DAMASCUS TRAIL APPAREL" arc as a curved rock-ridge of letter-shaped outcrops with passes at the word gaps, and "EST. 2025" as low walkable hills at the bottom. Temperate, no water. Playable 2–6 on the same scale (2p 4200 … 6p 7000, never below 2800). Fair diagonal-ring starts, metal and geo near every spawn, ground pathing, Easy/Medium/Hard AI smokes including 6p. Uses the v7.1 elevation rules (the mesa is real high ground).
+- [x] Tests: qa/v711-test.js, qa/v711-ui-test.js. Screenshots qa/v711-*.png (lobby thumb, full map + minimap, close-up). The classic and v7.1 maps are unchanged.
+
