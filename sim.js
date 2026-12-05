@@ -84,6 +84,8 @@
   const WRECK_K = 0.6;
 
   function rnd(S) { let t = (S.rng += 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const DIFFS = ['easy', 'medium', 'hard'];
+  function normDiff(d) { d = String(d || 'medium').toLowerCase(); return d === 'easy' || d === 'hard' ? d : 'medium'; }
   const hyp = Math.hypot;
   function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) <= k ? b : a + Math.sign(d) * k; }
   function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); }
@@ -103,8 +105,10 @@
     for (let i = 0; i < n; i++) {
       const c = COLORS.find(k => k.id === pl[i].color) || COLORS[i];
       const st = map.starts[i];
-      S.players.push({ id: i, color: c.c, colorId: c.id, name: pl[i].name || c.n, ai: !!pl[i].ai, passive: !!pl[i].passive, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
-        im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: 8, aiT: 0 });
+      const diff = normDiff(pl[i].diff);
+      const wave0 = diff === 'easy' ? 14 : diff === 'hard' ? 5 : 8;
+      S.players.push({ id: i, color: c.c, colorId: c.id, name: pl[i].name || c.n, ai: !!pl[i].ai, passive: !!pl[i].passive, diff, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
+        im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: wave0, aiT: 0 });
     }
     for (const p of S.players) {
       const c = addEnt(S, p.id, 'commander', p.sx, p.sy);
@@ -268,7 +272,13 @@
       if (t.owner === e.owner || t.dead || t.carried) return;
       const d = hyp(t.x - e.x, t.y - e.y) - t.r; if (d > range) return;
       if (!dom.includes(domainOf(S, t))) return;
-      const sc = d - (t.kind === 'unit' ? 60 : 0) - (D[t.type].weapons.length ? 40 : 0);
+      const pl = S.players[e.owner], df = (pl && pl.ai && !pl.passive) ? normDiff(pl.diff) : 'medium';
+      let sc = d;
+      if (df === 'easy') sc = d;
+      else {
+        sc = d - (t.kind === 'unit' ? 60 : 0) - (D[t.type].weapons.length ? 40 : 0);
+        if (df === 'hard') sc -= (t.type === 'commander' ? 140 : 0) + (D[t.type].makes ? 50 : 0);
+      }
       if (sc < bs) { bs = sc; best = t; }
     });
     return best;
@@ -611,7 +621,8 @@
     }
     for (const type of want) {
       if (!canBuild(b, type)) continue;
-      if (D[type].cost[0] > pl.m + pl.im * 80) continue;
+      const costH = normDiff(pl.diff) === 'easy' ? 40 : normDiff(pl.diff) === 'hard' ? 130 : 80;
+      if (D[type].cost[0] > pl.m + pl.im * costH) continue;
       const maxR = D[type].spot === 'metal' ? (home ? 950 : 1600) : D[type].spot ? 1400 : 650;
       let site = findSite(S, type, D[type].spot === 'metal' && !home ? b.x : cx, D[type].spot === 'metal' && !home ? b.y : cy, maxR, D[type].weapons.length ? 20 : 0);
       if (site) return { type, x: site.x, y: site.y };
@@ -626,7 +637,10 @@
   function aiCommands(S) {
     const out = [];
     for (const pl of S.players) {
-      if (!pl.ai || pl.passive || !pl.alive || (S.tick + pl.id * 7) % 20 !== 0) continue;
+      if (!pl.ai || pl.passive || !pl.alive) continue;
+      const df = normDiff(pl.diff);
+      const period = df === 'easy' ? 36 : df === 'hard' ? 12 : 20;
+      if ((S.tick + pl.id * 7) % period !== 0) continue;
       const mine = S.ents.filter(e => e.owner === pl.id && !e.dead);
       const C = { enemyAir: 0, enemyNuke: false };
       for (const k of Object.keys(D)) { C[k] = 0; C[k + '_n'] = 0; }
@@ -650,9 +664,12 @@
         }
       }
       const nCons = cons.length - 1;
-      for (const f of mine) if (f.kind === 'building' && f.done && D[f.type].makes && f.queue.length < 2) {
+      const qMax = df === 'easy' ? 1 : df === 'hard' ? 3 : 2;
+      const consCap = (pl.naval ? (df === 'easy' ? 2 : df === 'hard' ? 4 : 3) : (df === 'easy' ? 1 : df === 'hard' ? 2 : 1));
+      const consCap2 = consCap + (df === 'easy' ? 0 : 1) + Math.floor(S.tick / (df === 'hard' ? 5000 : 7000));
+      for (const f of mine) if (f.kind === 'building' && f.done && D[f.type].makes && f.queue.length < qMax) {
         let u = null;
-        if (CONS[f.type] && (nCons < (pl.naval ? 3 : 1) || (nCons < (pl.naval ? 4 : 2) + Math.floor(S.tick / 7000) && rnd(S) < 0.35))) u = CONS[f.type];
+        if (CONS[f.type] && (nCons < consCap || (nCons < consCap2 && rnd(S) < (df === 'easy' ? 0.2 : df === 'hard' ? 0.5 : 0.35)))) u = CONS[f.type];
         else { const list = PICK[f.type].filter(([k]) => k !== 'flak' || C.enemyAir > 0); let tot = 0; for (const [, wgt] of list) tot += wgt; let r = rnd(S) * tot; for (const [k, wgt] of list) { r -= wgt; if (r <= 0) { u = k; break; } } }
         if (u) out.push({ t: 'queue', p: pl.id, id: f.id, u });
       }
@@ -662,22 +679,41 @@
         if (tg) out.push({ t: 'nuke', p: pl.id, id: s.id, x: tg.x, y: tg.y });
       }
       // attack waves
-      if (S.tick < 6300) continue;
+      const firstAtk = df === 'easy' ? 10800 : df === 'hard' ? 4200 : 6300;
+      if (S.tick < firstAtk) continue;
       const army = mine.filter(e => e.kind === 'unit' && !D[e.type].W && !D[e.type].carry && e.type !== 'peregrine' && !e.order);
       for (const sc of mine) if (sc.type === 'peregrine' && !sc.order) { const sp = S.spots[Math.floor(rnd(S) * S.spots.length)]; out.push({ t: 'move', p: pl.id, ids: [sc.id], x: sp.x, y: sp.y }); }
       if (army.length >= pl.wave) {
-        let tgt = null, bd = 1e9;
-        for (const q of S.players) if (q.alive && q.id !== pl.id) { const d = hyp(q.sx - pl.sx, q.sy - pl.sy); if (d < bd) { bd = d; tgt = q; } }
+        const foes = S.players.filter(q => q.alive && q.id !== pl.id);
+        let tgt = null;
+        if (!foes.length) continue;
+        if (df === 'easy') tgt = foes[Math.floor(rnd(S) * foes.length)];
+        else if (df === 'hard') {
+          let bd = 1e9;
+          for (const q of foes) {
+            const cm = S.ents.find(e => e.owner === q.id && e.type === 'commander' && !e.dead);
+            const d = hyp((cm ? cm.x : q.sx) - pl.sx, (cm ? cm.y : q.sy) - pl.sy);
+            if (d < bd) { bd = d; tgt = q; }
+          }
+        } else {
+          let bd = 1e9;
+          for (const q of foes) { const d = hyp(q.sx - pl.sx, q.sy - pl.sy); if (d < bd) { bd = d; tgt = q; } }
+        }
         if (!tgt) continue;
+        const cm = S.ents.find(e => e.owner === tgt.id && e.type === 'commander' && !e.dead);
+        const tx = (df === 'hard' && cm) ? cm.x : tgt.sx, ty = (df === 'hard' && cm) ? cm.y : tgt.sy;
+        const am = df !== 'easy';
         const myR = regionAt(S, pl.sx, pl.sy), sameLand = regionAt(S, tgt.sx, tgt.sy) === myR;
         const land = army.filter(e => e.cls !== 'air' && e.cls !== 'ship' && e.cls !== 'sub' && (sameLand || e.cls === 'hover'));
         const sea = army.filter(e => e.cls === 'ship' || e.cls === 'sub');
         const fighters = army.filter(e => e.type === 'hawk'), bombers = army.filter(e => e.type === 'thunder');
-        if (land.length) out.push({ t: 'move', p: pl.id, ids: land.map(e => e.id), x: tgt.sx, y: tgt.sy, am: true });
-        if (sea.length) out.push({ t: 'move', p: pl.id, ids: sea.map(e => e.id), x: tgt.sx, y: tgt.sy, am: true });
-        if (fighters.length) out.push({ t: 'move', p: pl.id, ids: fighters.map(e => e.id), x: tgt.sx, y: tgt.sy, am: true });
-        if (bombers.length) { let tb = null, tbd = 1e9; for (const e of S.ents) if (e.owner === tgt.id && e.kind === 'building') { const d = hyp(e.x - pl.sx, e.y - pl.sy); if (d < tbd) { tbd = d; tb = e; } } if (tb) out.push({ t: 'attack', p: pl.id, ids: bombers.map(e => e.id), target: tb.id }); }
-        pl.wave = Math.min(34, pl.wave + 3);
+        if (land.length) out.push({ t: 'move', p: pl.id, ids: land.map(e => e.id), x: tx, y: ty, am });
+        if (sea.length) out.push({ t: 'move', p: pl.id, ids: sea.map(e => e.id), x: tx, y: ty, am });
+        if (fighters.length) out.push({ t: 'move', p: pl.id, ids: fighters.map(e => e.id), x: tx, y: ty, am });
+        if (bombers.length) { let tb = cm || null, tbd = 1e9; if (!tb || df !== 'hard') { tb = null; tbd = 1e9; for (const e of S.ents) if (e.owner === tgt.id && e.kind === 'building') { const d = hyp(e.x - pl.sx, e.y - pl.sy); if (d < tbd) { tbd = d; tb = e; } } } if (tb) out.push({ t: 'attack', p: pl.id, ids: bombers.map(e => e.id), target: tb.id }); }
+        const cap = df === 'easy' ? 22 : df === 'hard' ? 44 : 34;
+        const stepW = df === 'easy' ? 2 : df === 'hard' ? 5 : 3;
+        pl.wave = Math.min(cap, pl.wave + stepW);
       }
     }
     return out;
@@ -716,6 +752,11 @@
     }
     for (const pl of S.players) {
       if (!pl.alive) continue;
+      if (pl.ai && !pl.passive) {
+        const df = normDiff(pl.diff);
+        if (df === 'easy') { pl._im *= 0.7; pl._ie *= 0.75; }
+        if (df === 'hard') { pl._im *= 1.15; pl._ie *= 1.15; }
+      }
       let convE = 0, convM = 0;
       if (pl._conv && pl.e > pl.capE * 0.1) { convE = pl._conv * 60; convM = pl._conv * 1; }
       pl.m += (pl._im + convM) / TPS; pl.e += (pl._ie - convE) / TPS;
@@ -858,7 +899,9 @@
     for (const k in o) S[k] = o[k];
     S.byId = new Map(); S.occ.fill(0); S.blk.fill(0);
     for (const e of S.ents) { S.byId.set(e.id, e); if (e.kind === 'building') markOcc(S, e, e.id); }
-    S.fmap = null; S.fx = []; return S;
+    S.fmap = null; S.fx = [];
+    for (const p of S.players) p.diff = normDiff(p.diff);
+    return S;
   }
   function hash(S) {
     let h = 2166136261 >>> 0; const mix = v => { h = Math.imul(h ^ (Math.round(v * 16) | 0), 16777619) >>> 0; };
@@ -873,6 +916,6 @@
   function income(S, p) { const pl = S.players[p]; return { m: pl.im, e: pl.ie, sm: pl.sm, se: pl.se }; }
   const afford = () => true; // TA-style: costs drain during construction
 
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps };
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

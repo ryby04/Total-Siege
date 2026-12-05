@@ -4,12 +4,12 @@
   const $ = id => document.getElementById(id), D = Sim.DEFS, A = Audio2;
   const cv = $('c'), ctx = cv.getContext('2d'), mini = $('mini'), mctx = mini.getContext('2d');
   let S = null, ME = 0, mode = 'solo', pending = [], sel = [], cam = { x: 0, y: 0, z: 1 }, vw = 0, vh = 0, dpr = 1;
-  let queuedGhosts = [], qMode = false, place = null, cmdMode = null, panMode = false, selMode = false, box = null, markers = [], lastTap = { t: 0, id: 0 }, paused = false;
+  let queuedGhosts = [], qMode = false, place = null, cmdMode = null, panMode = false, selMode = false, selPickOn = false, box = null, markers = [], lastTap = { t: 0, id: 0 }, paused = false;
   let acc = 0, lastT = 0, sideSig = '', botSig = '', walk = {}, seenB = new Set(), miniBase = null, fogC = null, fogG = null, vis = null, radar = null, sonar = null, fogTick = -99;
   const iconCache = {};
   const icon = (type, team) => iconCache[type + team] || (iconCache[type + team] = Render.icon(type, team));
   function toast(m) { const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
-  const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('show', s.id === id)); };
+  const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('show', s.id === id)); if (id) closeSelPick(); };
   const sideW = () => $('side').classList.contains('hide') ? 0 : $('side').offsetWidth;
   const topH = () => { const el = $('top'); if (!el) return 44; return Math.max(1, Math.round(el.getBoundingClientRect().bottom)); };
   const botH = () => { const el = $('bot'); if (!el) return 52; return Math.max(1, Math.round(vh - el.getBoundingClientRect().top)); };
@@ -81,7 +81,8 @@
   const selEnts = () => sel.map(id => S.byId.get(id)).filter(e => e && !e.dead && e.owner === ME);
   function entityAt(w) {
     let best = null, bs = 1e9;
-    for (const e of S.ents) { if (e.carried || !visible(e)) continue; const d = Math.hypot(e.x - w.x, e.y - w.y), tol = e.r + (e.kind === 'unit' ? 16 : 2) / cam.z; if (d > tol) continue; const sc = d - (e.kind === 'unit' ? 30 : 0); if (sc < bs) { bs = sc; best = e; } }
+    const pad = touchUI() ? 36 : 16;
+    for (const e of S.ents) { if (e.carried || !visible(e)) continue; const d = Math.hypot(e.x - w.x, e.y - w.y), tol = e.r + (e.kind === 'unit' ? pad : 8) / cam.z; if (d > tol) continue; const sc = d - (e.kind === 'unit' ? 30 : 0); if (sc < bs) { bs = sc; best = e; } }
     return best;
   }
   function featAt(w, R) { let best = null, bd = R; for (const f of S.feats) { const d = Math.hypot(f.x - w.x, f.y - w.y); if (d < bd && (visAt(f.x, f.y) || f.k !== 'wreck' || !f.t)) { bd = d; best = f; } } return best; }
@@ -103,7 +104,7 @@
       if (hit.kind === 'building' && (!hit.done || hit.hp < hit.maxhp || D[hit.type].makes) && units.some(u => D[u.type].W) && !(units.length === 1 && units[0] === hit) && !(lastTap.id === hit.id && performance.now() - lastTap.t < 450)) { lastTap = { t: performance.now(), id: hit.id }; if (hit.done && D[hit.type].makes && hit.hp >= hit.maxhp) toast('Assisting factory · double-tap it to select'); send({ t: 'assist', ids: units.map(u => u.id), target: hit.id }); A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick }); return; }
       if (hit.kind === 'unit' && hit.cls !== 'air' && hit.cls !== 'ship' && hit.cls !== 'sub' && units.some(u => D[u.type].carry && !u.cargo) && !units.includes(hit)) { send({ t: 'load', ids: units.filter(u => D[u.type].carry).map(u => u.id), target: hit.id }); A.ui('ack'); return; }
       const now = performance.now();
-      if (hit.kind === 'unit' && lastTap.id === hit.id && now - lastTap.t < 380) { const a = s2w(0, 0), b = s2w(vw, vh); selectIds(mine().filter(e => e.type === hit.type && e.x > a.x && e.x < b.x && e.y > a.y && e.y < b.y).map(e => e.id)); }
+      if (hit.kind === 'unit' && lastTap.id === hit.id && now - lastTap.t < 380) { selectIds(mine().filter(e => e.type === hit.type).map(e => e.id)); toast('All ' + (D[hit.type].name || hit.type)); }
       else selectIds([hit.id]);
       lastTap = { t: now, id: hit.id }; cmdMode = null; return;
     }
@@ -275,10 +276,102 @@
 
   function confirmPlace() { const s = placeSite(); const bl = selEnts().find(e => D[e.type].W && Sim.canBuild(e, place.type)); if (!s) { toast(D[place.type].spot === 'vent' ? 'Must be on a geothermal vent' : D[place.type].spot === 'metal' && !(S && S.map.metalGround) ? 'Must be on a metal deposit' : "Can't build there"); A.ui('error'); return; } if (!bl) { place = null; return; } send({ t: 'build', id: bl.id, b: place.type, x: s.x, y: s.y }); A.ui('ack'); markers.push({ x: s.x, y: s.y, t: S.tick }); if (qMode || keys.shift) { queuedGhosts.push({ type: place.type, x: s.x, y: s.y, t: S.tick }); toast('Queued · tap next spot'); botSig = ''; } else { place = null; sideSig = ''; } }
 
+
+  // ---------- Select panel (categories + owned types, map-wide, does not pause) ----------
+  const selPress = { t: 0, long: false };
+  const isBuilder = e => e.kind === 'unit' && D[e.type].W;
+  const isArmy = e => e.kind === 'unit' && !D[e.type].W && e.type !== 'commander';
+  const isAir = e => e.kind === 'unit' && e.cls === 'air';
+  const isSea = e => e.kind === 'unit' && (e.cls === 'ship' || e.cls === 'sub' || e.cls === 'hover');
+  function unitsOf(pred) { return mine().filter(e => e.kind === 'unit' && pred(e)); }
+  function pickUnits(pred, label) {
+    const ids = unitsOf(pred).map(e => e.id);
+    selectIds(ids);
+    closeSelPick();
+    toast(ids.length ? (label + ' · ' + ids.length) : ('No ' + label.toLowerCase() + ' yet'));
+    if (ids.length) {
+      const e = S.byId.get(ids[0]);
+      if (e) { cam.x = e.x; cam.y = e.y; clampCam(); }
+    }
+  }
+  function closeSelPick() { selPickOn = false; const el = $('selPick'); if (el) el.classList.remove('show'); botSig = ''; }
+  function renderSelPick() {
+    const el = $('selPick'); if (!el || !S) return;
+    const cats = [
+      ['army', 'Army', isArmy],
+      ['air', 'Air', isAir],
+      ['sea', 'Sea', isSea],
+      ['builders', 'Builders', isBuilder],
+      ['all', 'All', e => e.kind === 'unit']
+    ];
+    const counts = {};
+    for (const e of mine()) if (e.kind === 'unit') counts[e.type] = (counts[e.type] || 0) + 1;
+    const types = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+    let h = '<div class="sp-row">';
+    for (const [id, name, pred] of cats) {
+      const n = unitsOf(pred).length;
+      h += `<button class="ob" data-a="selcat" data-cat="${id}">${name}${n ? ' ' + n : ''}</button>`;
+    }
+    h += `<button class="ob${selMode ? ' on' : ''}" data-a="selbox">${selMode ? 'Box ON' : 'Box'}</button>`;
+    h += '</div>';
+    if (types.length) {
+      h += '<div class="sp-lab">Your units</div><div class="sp-row sp-types">';
+      for (const typ of types) {
+        const d = D[typ];
+        h += `<button class="ob" data-a="seltype" data-type="${typ}">${d.name || typ} ${counts[typ]}</button>`;
+      }
+      h += '</div>';
+    } else h += '<div class="sp-lab">No units yet — train some at a factory</div>';
+    el.innerHTML = h;
+  }
+  function toggleSelPick() {
+    if (selPickOn) { closeSelPick(); return; }
+    selPickOn = true; renderSelPick(); $('selPick').classList.add('show'); botSig = '';
+    $('hint') && $('hint').classList.remove('show');
+  }
+  function selectAllArmy() { pickUnits(isArmy, 'Army'); }
+
+  $('selPick').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b || !S) return; const a = b.dataset.a; A.init(); A.ui('click');
+    if (a === 'selcat') {
+      const map = { army: [isArmy, 'Army'], air: [isAir, 'Air'], sea: [isSea, 'Sea'], builders: [isBuilder, 'Builders'], all: [e => e.kind === 'unit', 'All units'] };
+      const x = map[b.dataset.cat]; if (x) pickUnits(x[0], x[1]);
+    }
+    if (a === 'seltype') pickUnits(e => e.type === b.dataset.type, (D[b.dataset.type] || {}).name || b.dataset.type);
+    if (a === 'selbox') { selMode = !selMode; closeSelPick(); toast(selMode ? 'Box select ON: drag a box · two fingers pan/zoom' : 'Box select off: drag pans the map'); botSig = ''; }
+  });
+
+  // long-press SELECT in the heat of battle = select all army
+  $('bot').addEventListener('pointerdown', ev => {
+    const b = ev.target.closest('button[data-a=select]'); if (!b) return;
+    selPress.t = setTimeout(() => { selPress.long = true; selectAllArmy(); A.ui('click'); }, 450);
+  });
+  const clearSelPress = () => { clearTimeout(selPress.t); };
+  $('bot').addEventListener('pointerup', clearSelPress);
+  $('bot').addEventListener('pointercancel', clearSelPress);
+  $('bot').addEventListener('pointerleave', ev => { if (ev.target.closest && ev.target.closest('button[data-a=select]')) clearSelPress(); });
+
+  const HINTS = [
+    'Drag one finger to pan the map. Pinch to zoom. Tap a unit to select it, tap the ground to move, tap an enemy to attack.',
+    'SELECT (bottom bar) opens Army, Air, Sea, Builders, or a type you own — map-wide. Hold SELECT to grab the whole army.',
+    'CMDR jumps to your Commander. Double-tap a unit to select every one of that type.'
+  ];
+  let hintN = 0;
+  function maybeHints() {
+    const el = $('hint'); if (!el) return;
+    if (!touchUI()) { el.classList.remove('show'); return; }
+    let n = 0; try { n = +localStorage.getItem('ts_hints_v64') || 0; } catch (e) {}
+    if (n >= 3) { el.classList.remove('show'); return; }
+    hintN = n;
+    el.innerHTML = `<div>${HINTS[Math.min(n, HINTS.length - 1)]}</div><button class="ob go" id="hintOk">Got it</button>`;
+    el.classList.add('show');
+    const ok = $('hintOk'); if (ok) ok.onclick = () => { el.classList.remove('show'); try { localStorage.setItem('ts_hints_v64', String(hintN + 1)); } catch (e) {} };
+  }
+
   // ---------- bottom orders bar ----------
   function updateBot() {
     const es = selEnts(), units = es.filter(e => e.kind === 'unit');
-    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, touchUI(), es.some(e => D[e.type].makes)].join();
+    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, selPickOn, touchUI(), es.some(e => D[e.type].makes)].join();
     if (sig === botSig) return; botSig = sig; let h = '';
     if (place) h = `<button class="ob go" data-a="confirm">✓ BUILD</button><button class="ob red" data-a="cancel">✕ CANCEL</button><span style="align-self:center;font-size:11px;opacity:.7">${D[place.type].name} · drag to pan</span>`;
     else if (cmdMode === 'nuke') h = `<button class="ob red on" data-a="cancel">✕ CANCEL LAUNCH</button><span style="align-self:center;font-size:11px">Tap the target</span>`;
@@ -290,7 +383,7 @@
       if (es.some(e => e.type === 'nuke' && e.stock >= 1)) h += `<button class="ob red" data-a="nuke">☢ LAUNCH</button>`;
       if (es.some(e => e.kind === 'building' && e.done && D[e.type].makes)) h += `<button class="ob${cmdMode === 'rally' ? ' on' : ''}" data-a="rally">⚑ RALLY</button>`;
       if (es.length) h += `<button class="ob red${es.some(e => e.sd) ? ' on' : ''}" data-a="sd">${es.some(e => e.sd) ? 'CANCEL SD' : 'SELF-D'}</button>`;
-      h += `<button class="ob" data-a="cmdr">CMDR</button><button class="ob" data-a="army">ARMY</button>${touchUI() ? `<button class="ob${selMode ? ' on' : ''}" data-a="selbox">${selMode ? '▭ SELECT ON' : '▭ SELECT'}</button>` : `<button class="ob${panMode ? ' on' : ''}" data-a="pan">PAN</button>`}<button class="ob" data-a="side">◧</button>`;
+      h += `<button class="ob${selPickOn || selMode ? ' on' : ''}" data-a="select" id="selBtn">SELECT</button><button class="ob" data-a="cmdr">CMDR</button><button class="ob" data-a="army">ARMY</button>${touchUI() ? '' : `<button class="ob${panMode ? ' on' : ''}" data-a="pan">PAN</button>`}<button class="ob" data-a="side">◧</button>`;
       if (mode === 'solo') h += `<button class="ob${paused ? ' on' : ''}" data-a="pause">${paused ? '▶' : '❚❚'}</button>`;
     }
     $('bot').innerHTML = h;
@@ -307,10 +400,22 @@
     if (a === 'queue') { qMode = !qMode; toast(qMode ? 'Queue ON: orders line up one after another' : 'Queue off'); }
     if (a === 'unload') send({ t: 'unload', ids: sel });
     if (a === 'nuke') { cmdMode = 'nuke'; toast('Tap the nuke target'); }
-    if (a === 'cmdr') { const c = mine().find(e => e.type === 'commander'); if (c) { selectIds([c.id]); cam.x = c.x; cam.y = c.y; clampCam(); } }
-    if (a === 'army') { selectIds(mine().filter(e => e.kind === 'unit' && !D[e.type].W && e.type !== 'commander').map(e => e.id)); if (!sel.length) toast('No army yet'); }
+    if (a === 'cmdr') {
+      const c = mine().find(e => e.type === 'commander');
+      if (c) {
+        const already = sel.length === 1 && sel[0] === c.id;
+        selectIds([c.id]);
+        cam.x = already ? S.players[ME].sx : c.x;
+        cam.y = already ? S.players[ME].sy : c.y;
+        clampCam();
+        if (already) toast('Jump to base');
+      }
+    }
+    if (a === 'army') selectAllArmy();
     if (a === 'pan') panMode = !panMode;
-    if (a === 'selbox') { selMode = !selMode; toast(selMode ? 'Select ON: drag a box · two fingers pan/zoom' : 'Select off: drag pans the map'); }
+    if (a === 'select') { if (selPress.long) { selPress.long = false; } else toggleSelPick(); }
+    if (a === 'selbox') { selMode = !selMode; closeSelPick(); toast(selMode ? 'Box select ON: drag a box · two fingers pan/zoom' : 'Box select off: drag pans the map'); }
+    if (a === 'selcat' || a === 'seltype') { /* handled on #selPick */ }
     if (a === 'rally') { cmdMode = cmdMode === 'rally' ? null : 'rally'; if (cmdMode) toast(lastPtr === 'mouse' ? 'Click where new units gather (or right-click the map)' : 'Tap where new units gather'); }
     if (a === 'side') { $('side').classList.toggle('hide'); syncHud(); if (S) clampCam(); }
     if (a === 'pause') paused = !paused;
@@ -413,6 +518,8 @@
     const c = S.ents.find(e => e.owner === ME && e.type === 'commander'); if (c) sel = [c.id];
     show(null); lastT = performance.now(); acc = 0; overShown = false; inertia.vx = inertia.vy = 0; panRef = null; miniGoal = null; hideSdAsk();
     if (S.practice) Tut.start(); else Tut.hide();
+    closeSelPick();
+    maybeHints();
   }
   let overShown = false;
   function frame(now) {
@@ -480,17 +587,25 @@
     el.innerHTML = Sim.Maps.MAPS.map(m => `<button class="mapc${m.id === cur ? ' on' : ''}" data-m="${m.id}" ${disabled ? 'disabled' : ''}><canvas></canvas><b>${m.name}</b><small>${m.desc}</small></button>`).join('');
     el.querySelectorAll('.mapc').forEach(b => { const src = mapThumb(b.dataset.m), c = b.querySelector('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); b.addEventListener('click', () => { if (!disabled) onPick(b.dataset.m); }); });
   }
-  let solo = { map: 'highlands', n: 4, color: 'blue' };
+  let solo = { map: 'highlands', n: 4, color: 'blue', diffs: ['medium', 'medium', 'medium', 'medium', 'medium'] };
   function renderSolo() {
     mapPicker($('soloMaps'), solo.map, m => { solo.map = m; renderSolo(); });
     $('soloN').innerHTML = '<span>Players</span>' + [2, 3, 4, 5, 6].map(n => `<button class="ob${n === solo.n ? ' on' : ''}" style="min-height:40px" data-n="${n}">${n}</button>`).join('');
     $('soloN').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { solo.n = +b.dataset.n; renderSolo(); });
     $('soloCol').innerHTML = '<span>Your color</span>' + Sim.COLORS.map(c => `<button class="sw${c.id === solo.color ? ' on' : ''}" style="background:${c.c}" data-c="${c.id}"></button>`).join('');
     $('soloCol').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { solo.color = b.dataset.c; renderSolo(); });
+    const labs = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+    let dh = '';
+    for (let i = 1; i < solo.n; i++) {
+      const d = Sim.normDiff(solo.diffs[i - 1]);
+      dh += `<div class="airow"><b>AI ${i}</b>` + ['easy', 'medium', 'hard'].map(k => `<button class="ob${d === k ? ' on' : ''}" data-ai="${i - 1}" data-diff="${k}">${labs[k]}</button>`).join('') + '</div>';
+    }
+    $('soloDiff').innerHTML = dh || '';
+    $('soloDiff').querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { solo.diffs[+b.dataset.ai] = b.dataset.diff; renderSolo(); });
   }
   $('soloGo').addEventListener('click', () => {
     A.init(); const cols = [solo.color].concat(Sim.COLORS.map(c => c.id).filter(c => c !== solo.color));
-    const players = []; for (let i = 0; i < solo.n; i++) players.push({ color: cols[i], ai: i > 0, name: i ? 'AI ' + i : 'You' });
+    const players = []; for (let i = 0; i < solo.n; i++) players.push({ color: cols[i], ai: i > 0, name: i ? 'AI ' + i : 'You', diff: i > 0 ? Sim.normDiff(solo.diffs[i - 1]) : 'medium' });
     beginGame(Sim.createGame({ map: solo.map, seed: (Date.now() & 0xffff) || 1, players }), 0, 'solo');
   });
   document.querySelector('[data-go="sSolo"]').addEventListener('click', renderSolo);
@@ -598,8 +713,10 @@
       const L = lobby, me = L.slots.find(s => s.id === myId), host = L.host === myId;
       if (L.resume) return renderResumeLobby(L, me, host);
       $('lbCode').textContent = L.room; $('lbInfo').textContent = `Share code ${L.room} or link ${location.origin + location.pathname}?room=${L.room}. ${host ? 'You are host.' : 'Waiting for host to start.'}`;
-      $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); return `<div class="slot"><span class="sw" style="width:26px;height:26px;background:${s.kind === 'closed' ? '#222' : c.c}"></span><span class="nm">${s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? 'AI Commander' : s.kind === 'open' ? 'Open' : 'Closed'}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${host && s.kind !== 'human' ? `<button class="ob" style="min-height:36px" data-slot="${i}">${s.kind === 'open' ? '+AI' : s.kind === 'ai' ? 'Close' : 'Open'}</button>` : ''}</div>`; }).join('');
+      const dlab = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+      $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); const nm = s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? ('AI · ' + (dlab[Sim.normDiff(s.diff)] || 'Medium')) : s.kind === 'open' ? 'Open' : 'Closed'; const extra = host && s.kind === 'ai' ? `<button class="ob" style="min-height:44px" data-aidiff="${i}">${dlab[Sim.normDiff(s.diff)]}</button>` : ''; return `<div class="slot"><span class="sw" style="width:26px;height:26px;background:${s.kind === 'closed' ? '#222' : c.c}"></span><span class="nm">${nm}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${extra}${host && s.kind !== 'human' ? `<button class="ob" style="min-height:44px" data-slot="${i}">${s.kind === 'open' ? '+AI' : s.kind === 'ai' ? 'Close' : 'Open'}</button>` : ''}</div>`; }).join('');
       $('lbSlots').querySelectorAll('[data-slot]').forEach(b => b.onclick = () => send({ t: 'slot', i: +b.dataset.slot }));
+      $('lbSlots').querySelectorAll('[data-aidiff]').forEach(b => b.onclick = () => send({ t: 'aidiff', i: +b.dataset.aidiff }));
       const taken = L.slots.filter(s => s.kind !== 'closed' && s.kind !== 'open' && s !== me).map(s => s.color);
       $('lbCol').innerHTML = '<span>Your color</span>' + Sim.COLORS.map(c => `<button class="sw${me && c.id === me.color ? ' on' : ''}" style="background:${c.c};${taken.includes(c.id) ? 'opacity:.2' : ''}" data-c="${c.id}"></button>`).join('');
       $('lbCol').querySelectorAll('[data-c]').forEach(b => b.onclick = () => send({ t: 'color', color: b.dataset.c }));
@@ -788,5 +905,5 @@
   resize(); requestAnimationFrame(frame);
   const rq = new URLSearchParams(location.search).get('room');
   if (rq) { show('sMp'); $('mpCode').value = rq; } else show('sMain');
-  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused, play, zMin, defaultZoom, applySavedCam, syncViewport };
+  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); if (o && o.n) renderSolo(); if (o && o.go !== false) $('soloGo').click(); }, setSolo: (o) => { Object.assign(solo, o || {}); renderSolo(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused, play, zMin, defaultZoom, applySavedCam, syncViewport, toggleSelPick, closeSelPick, selPickOn: () => selPickOn, selected: () => sel.slice(), touchUI };
 })();

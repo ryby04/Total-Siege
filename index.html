@@ -195,18 +195,47 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 .rb{gap:2px;opacity:1}
 .rb .row{font-size:13px;color:#f4f5ec;letter-spacing:0;text-shadow:0 1px 2px #000,0 0 3px #000a;opacity:1}
 .inc{color:#8eef8e}.exp{color:#ff7a6e}
-#bot{height:auto;flex-wrap:wrap;align-content:stretch;overflow-x:hidden;overflow-y:visible;padding:3px 4px calc(var(--sab) + 4px) 4px;gap:3px}
-#bot .ob{flex:1 1 calc(15.5% - 3px);min-width:calc(14% - 3px);min-height:30px;font-size:9.5px;padding:0 2px;letter-spacing:0}
+#bot{height:auto;flex-wrap:wrap;align-content:stretch;overflow-x:hidden;overflow-y:visible;padding:4px 4px calc(var(--sab) + 4px) 4px;gap:4px}
+#bot .ob{flex:1 1 calc(15.5% - 4px);min-width:calc(14% - 4px);min-height:48px;font-size:12px;padding:0 4px;letter-spacing:0}
 }
 
 /* Short landscape: hug the home indicator; don't double-count sab in a fixed height */
 @media (orientation:landscape) and (max-height:500px){
-#bot{height:auto;overflow-x:auto;padding:3px calc(var(--sar) + 4px) calc(var(--sab) + 3px) 4px}
+#bot{height:auto;overflow-x:auto;padding:3px calc(var(--sar) + 4px) calc(var(--sab) + 3px) 4px;align-items:stretch}
+#bot .ob{min-height:44px;min-width:52px;font-size:11px}
 }
 @media (orientation:landscape) and (max-height:500px){
 #sGuide .ghead{padding-top:calc(var(--sat) + 8px);padding-bottom:6px}
 #sGuide .ghead #gBack{min-height:32px}
 #sGuide{padding-top:0}
+}
+
+
+/* v6.4 select-by-kind panel: docked just above the bottom bar, never over the map centre */
+#selPick{display:none;position:fixed;left:calc(var(--side) + var(--sal));right:0;bottom:var(--hud-bot, var(--bot));z-index:6;background:#1c1f19f7;border-top:1px solid #000;box-shadow:0 -1px 0 #4a4f40 inset,0 -8px 18px #0006;padding:8px 8px calc(6px + var(--sar)/8);max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:calc(8px + var(--sar))}
+#side.hide~#selPick{left:0}
+#selPick.show{display:block}
+#selPick .sp-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+#selPick .sp-row:last-child{margin:0}
+#selPick .ob{min-height:48px;min-width:64px;flex:1 1 auto;font-size:13px;letter-spacing:.3px;padding:0 8px}
+#selPick .sp-types .ob{min-width:72px;font-size:12px;line-height:1.15;text-align:center}
+#selPick .sp-lab{width:100%;font-size:10px;letter-spacing:.8px;opacity:.55;margin:2px 0 4px;text-transform:uppercase}
+#hint{display:none;position:fixed;left:calc(var(--side) + var(--sal) + 8px);right:calc(var(--sar) + 8px);bottom:calc(var(--hud-bot, var(--bot)) + 8px);z-index:5;background:#1a1d18f2;border:1px solid #000;box-shadow:0 0 0 1px #4a4f40 inset,0 6px 16px #0008;padding:10px 12px;color:#f4f5ec;font-size:13px;line-height:1.35;text-shadow:0 1px 2px #000}
+#side.hide~#hint{left:calc(var(--sal) + 8px)}
+#hint.show{display:block}
+#hint .ob{min-height:44px;min-width:72px;font-size:13px;margin-top:8px}
+#soloDiff{width:100%;max-width:640px;display:flex;flex-direction:column;gap:8px;text-align:left}
+#soloDiff .airow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#1d201b;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;padding:8px}
+#soloDiff .airow b{min-width:64px}
+#soloDiff .ob{min-height:44px;min-width:72px;font-size:13px}
+
+
+@media (orientation:portrait) and (max-width:999px){
+#sSolo .maps{grid-template-columns:repeat(3,1fr);gap:6px;max-width:100%}
+#sSolo .mapc{padding:3px}
+#sSolo .mapc canvas{aspect-ratio:1}
+#sSolo .mapc b{font-size:11px;margin-top:2px}
+#sSolo .mapc small{font-size:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
 
 </style>
@@ -248,6 +277,8 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
 <div id="side" class="metalbg"><canvas id="mini" width="200" height="200"></canvas><div id="sel"></div><div id="build"></div></div>
 <div id="bot" class="metalbg"></div>
 <button class="metalbg" id="sideTab" type="button" title="Build menu" aria-label="Open build menu">▸</button>
+<div id="selPick" aria-label="Select units"></div>
+<div id="hint"></div>
 <div id="toast"></div>
 <div id="sdAsk">
   <h3>Self-destruct Commander?</h3>
@@ -268,13 +299,14 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="row2 tworow"><button class="ob bigb" id="tutGo">TUTORIAL</button><button class="ob bigb" data-go="sHelp">HOW TO PLAY</button></div>
   <button class="ob bigb go" data-go="sSolo">SKIRMISH</button>
   <button class="ob bigb" data-go="sMp">MULTIPLAYER</button>
-  <div class="sub" style="font-size:11px;opacity:.5">Tap a unit to select · drag to pan · pinch to zoom · SELECT button to drag a box · tap ground to move · tap enemy to attack</div>
+  <div class="sub" style="font-size:11px;opacity:.5">Drag to pan · tap a unit to select it · tap the ground to move · tap an enemy to attack · SELECT for army, air, sea or a type</div>
 </div>
 <div class="scr" id="sSolo">
   <h2>SKIRMISH</h2>
   <div class="maps" id="soloMaps"></div>
   <div class="row2" id="soloN"></div>
   <div class="row2" id="soloCol"></div>
+  <div id="soloDiff"></div>
   <button class="ob bigb go" id="soloGo">DEPLOY</button>
   <button class="ob" style="min-height:40px" data-go="sMain">Back</button>
 </div>

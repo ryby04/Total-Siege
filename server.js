@@ -30,7 +30,7 @@ function validSave(sv) {
 const log = (...a) => { if (!process.env.QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
 function code(want) { if (want && /^[A-Z0-9]{4,6}$/.test(want) && !rooms.has(want)) return want; const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = ''; for (let i = 0; i < 4; i++) c += A[crypto.randomInt(A.length)]; } while (rooms.has(c)); return c; }
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-function lobbyMsg(r) { return { t: 'lobby', room: r.code, host: r.host, map: r.map, state: r.state, resume: r.resume ? { tick: r.resume.tick, map: r.resume.map, at: r.resume.at } : null, slots: r.slots.map(s => ({ kind: s.kind, id: s.id, name: s.name, color: s.color, wasHuman: !!s.wasHuman, online: s.kind === 'human' ? !!(r.clients.get(s.id) || {}).ws : true })) }; }
+function lobbyMsg(r) { return { t: 'lobby', room: r.code, host: r.host, map: r.map, state: r.state, resume: r.resume ? { tick: r.resume.tick, map: r.resume.map, at: r.resume.at } : null, slots: r.slots.map(s => ({ kind: s.kind, id: s.id, name: s.name, color: s.color, diff: s.diff || 'medium', wasHuman: !!s.wasHuman, online: s.kind === 'human' ? !!(r.clients.get(s.id) || {}).ws : true })) }; }
 const broadcast = (r, o) => { const s = JSON.stringify(o); for (const c of r.clients.values()) if (c.ws && c.ws.readyState === 1) c.ws.send(s); };
 const occupied = s => s.kind === 'human' || s.kind === 'ai' || s.kind === 'reserved';
 const freeColor = r => Sim.COLORS.map(c => c.id).find(id => !r.slots.some(s => occupied(s) && s.color === id));
@@ -91,7 +91,7 @@ function snap(r, c) { send(c.ws, { t: 'snap', state: Sim.serialize(r.S), tick: r
 function start(r) {
   const occ = r.slots.filter(s => s.kind === 'human' || s.kind === 'ai'); if (occ.length < 2) return 'Need at least 2 players';
   if (occ.some(s => s.kind === 'human' && !(r.clients.get(s.id) || {}).ws)) return 'A player is offline';
-  const cfg = { map: r.map, seed: crypto.randomInt(1, 65535), players: occ.map(s => ({ color: s.color, ai: s.kind === 'ai', name: s.kind === 'ai' ? 'AI' : s.name })) };
+  const cfg = { map: r.map, seed: crypto.randomInt(1, 65535), players: occ.map(s => ({ color: s.color, ai: s.kind === 'ai', name: s.kind === 'ai' ? 'AI' : s.name, diff: s.kind === 'ai' ? Sim.normDiff(s.diff) : 'medium' })) };
   r.S = Sim.createGame(cfg); r.order = occ.slice(); r.resume = null; r.state = 'game'; r.cmds = []; r.hashes.clear(); r.playerOf.clear();
   occ.forEach((s, i) => { if (s.kind === 'human') r.playerOf.set(s.id, i); });
   for (const c of r.clients.values()) send(c.ws, { t: 'start', cfg, you: r.playerOf.get(c.id) });
@@ -154,7 +154,8 @@ wss.on('connection', ws => {
     else if (r.state === 'lobby') {
       if (m.t === 'color') { const mine = r.slots.find(s => s.id === me.id); if (mine && Sim.COLORS.some(c => c.id === m.color) && !r.slots.some(s => s !== mine && (s.kind === 'human' || s.kind === 'ai') && s.color === m.color)) mine.color = m.color; }
       else if (m.t === 'map' && isHost && Sim.Maps.MAPS.some(x => x.id === m.map)) r.map = m.map;
-      else if (m.t === 'slot' && isHost) { const s = r.slots[m.i]; if (s && s.kind !== 'human') { s.kind = s.kind === 'open' ? 'ai' : s.kind === 'ai' ? 'closed' : 'open'; if (s.kind === 'ai' && r.slots.some(o => o !== s && (o.kind === 'human' || o.kind === 'ai') && o.color === s.color)) s.color = freeColor(r) || s.color; } }
+      else if (m.t === 'slot' && isHost) { const s = r.slots[m.i]; if (s && s.kind !== 'human') { s.kind = s.kind === 'open' ? 'ai' : s.kind === 'ai' ? 'closed' : 'open'; if (s.kind === 'ai') { s.diff = s.diff || 'medium'; if (r.slots.some(o => o !== s && (o.kind === 'human' || o.kind === 'ai') && o.color === s.color)) s.color = freeColor(r) || s.color; } } }
+      else if (m.t === 'aidiff' && isHost) { const s = r.slots[m.i]; if (s && s.kind === 'ai') { const n = { easy: 'medium', medium: 'hard', hard: 'easy' }; s.diff = n[Sim.normDiff(s.diff)] || 'medium'; } }
       else if (m.t === 'start' && isHost) { const err = start(r); if (err) send(ws, { t: 'err', msg: err }); return; }
       broadcast(r, lobbyMsg(r));
     }
