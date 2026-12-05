@@ -3,14 +3,14 @@
 (function (root) {
   const FACS = ['vehfac', 'botlab', 'airplant', 'hoverplant'];
   const STEPS = [
-    { id: 'move', title: 'Move your Commander', body: 'Your Commander starts selected. Tap or click the ground to move it. Drag to pan the map, and pinch or scroll the wheel to zoom.' },
+    { id: 'move', title: 'Move your Commander', body: 'Your Commander starts selected. Tap or click the ground to move it. Drag one finger to pan the map (two fingers also pan), and pinch or scroll the wheel to zoom.' },
     { id: 'mex', title: 'Build a Metal Extractor', body: 'With the Commander selected, open Metal Extractor in the build menu and place it on a metal deposit — the dark patch with ore near your start. That is your metal income.' },
     { id: 'energy', title: 'Power your base', body: 'Build a Solar Collector or a Wind Turbine. The top bars are Metal (silver) and Energy (gold). Green numbers are income; red is what you are spending. If energy hits zero, building and firing slow to a crawl.' },
     { id: 'factory', title: 'Build a factory', body: 'Build a Vehicle Factory or a Bot Lab near your Commander. Factories are where your army is trained.' },
-    { id: 'queue', title: 'Train and assist', body: 'Select the finished factory and queue a few units (tap Dart or Grunt several times). Then select your Commander and tap the factory to assist — two workers finish units much faster.' },
-    { id: 'fight', title: 'Attack', body: 'Tap ARMY, or drag a box around your units. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
+    { id: 'queue', title: 'Train and assist', body: 'Select the finished factory and queue a few units (tap Dart or Grunt several times). New units roll out of the factory and line up in formation; tap RALLY and then the map to send them somewhere else. Then select your Commander and tap the factory to assist — two workers finish units much faster.' },
+    { id: 'fight', title: 'Attack', body: 'Tap ARMY to grab every combat unit, or turn on the SELECT button and drag a box around them (on a laptop just drag a box). Tap SELECT again to go back to panning. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
     { id: 'reclaim', title: 'Reclaim a wreck', body: 'Wrecks hold leftover metal. Select your Commander, tap RECLAIM, then tap a wreck — there is one just beside your start. On a laptop you can also right-click a wreck.' },
-    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or SELF-D a unit to blow it up after 5 seconds.\n\nTry a Skirmish when you are ready, or stay and practice here.' }
+    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or SELF-D a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
   ];
   function owns(S, me, pred) { return S.ents.some(e => e.owner === me && !e.dead && pred(e)); }
   function check(i, ctx) {
@@ -36,6 +36,53 @@
     if (i === 6) return !!ctx.reclaimed || owns(S, me, e => e.order && e.order.t === 'reclaim');
     return false;
   }
-  const api = { STEPS, check, FACS };
+  // How to Play reference: [category, [[action, phone way, laptop way], ...]]
+  const HELP = [
+    ['Camera & Moving', [
+      ['Pan the map', 'Drag one finger (two fingers also pan while SELECT is on)', 'Arrow keys, push the mouse to a screen edge, or middle-drag'],
+      ['Zoom', 'Pinch', 'Mouse wheel or trackpad pinch'],
+      ['Jump somewhere', 'Tap or drag on the minimap', 'Click or drag on the minimap'],
+      ['Find your Commander', 'Tap CMDR', 'Press C'],
+      ['Move units', 'Select them, then tap the ground', 'Select them, then right-click the ground']]],
+    ['Selecting', [
+      ['Pick one unit or building', 'Tap it', 'Click it'],
+      ['Box-select a group', 'Tap SELECT (it lights up), then drag a box. Tap it again to pan', 'Left-drag a box'],
+      ['All combat units', 'Tap ARMY', 'Tap ARMY'],
+      ['Control groups', 'Not on phone: use ARMY or SELECT', 'Ctrl/Alt + 1-9 sets a group, 1-9 picks it'],
+      ['Cancel an order mode', 'Tap the lit button again', 'Esc or right-click']]],
+    ['Building', [
+      ['Place a building', 'Select a builder, tap a build card, then tap the map', 'Select a builder, click a build card, then click the map'],
+      ['Metal Extractors', 'Place on the dark ore patches (anywhere on Ironworld)', 'Same'],
+      ['Help build or repair', 'With a builder selected, tap the unfinished or damaged building', 'Select a builder, then click the building'],
+      ['Queue several jobs', 'Tap QUEUE, then place one after another', 'Hold Shift while placing']]],
+    ['Economy', [
+      ['Read the top bars', 'Silver = Metal, gold = Energy; green is income, red is spending', 'Same'],
+      ['More metal', 'Extractors on deposits, Metal Converters, reclaim wrecks and trees', 'Same'],
+      ['More energy', 'Solar, Wind, Tidal (water) or Geothermal (vents)', 'Same'],
+      ['Out of energy?', 'Building and firing slow down: build power first', 'Same']]],
+    ['Combat Orders', [
+      ['Attack a target', 'Tap an enemy', 'Right-click an enemy'],
+      ['Attack-move', 'Tap FIGHT, then tap a spot', 'Press A, then click a spot'],
+      ['Patrol', 'Tap PATROL, then tap a spot', 'Press P, then click a spot'],
+      ['Stop', 'Tap STOP', 'Press S'],
+      ['Pause (skirmish)', 'Tap ❚❚', 'Tap ❚❚']]],
+    ['Factories & Rally', [
+      ['Train units', 'Select a factory, tap a unit card (tap again to add more)', 'Select a factory, click a unit card'],
+      ['Where new units go', 'They exit on the open side and line up in a tidy formation', 'Same'],
+      ['Set a rally point', 'Select the factory, tap RALLY, then tap the map', 'Select the factory, right-click the map'],
+      ['Speed up a factory', 'Select a builder, then tap the factory to assist', 'Select a builder, then click the factory']]],
+    ['Self-Destruct & Reclaim', [
+      ['Reclaim a wreck or tree', 'Select a builder, tap RECLAIM, then tap the wreck', 'Press R and click it, or right-click a wreck'],
+      ['Recycle your own building', 'RECLAIM, then tap your building: metal back, no wreck', 'Press R, then click your building'],
+      ['Self-destruct', 'Select, tap SELF-D: blows after 5 s, tap again to cancel', 'Ctrl+D (again to cancel)'],
+      ['Commander self-destruct', 'Asks you to confirm first: it usually ends the match', 'Same']]],
+    ['Saving', [
+      ['Save a skirmish', 'Menu ☰ → SAVE & EXIT → pick one of 3 slots', 'Same'],
+      ['Continue later', 'Title → CONTINUE / LOAD → LOAD', 'Same'],
+      ['Save an online game', 'Host: Menu ☰ → SAVE & EXIT. Everyone drops to a lobby with the same code', 'Same'],
+      ['Resume an online game', 'Host: CONTINUE / LOAD → HOST. Others JOIN with the code and get their old colour', 'Same'],
+      ['Server restarted?', 'The host\'s device keeps a copy and uploads it when you tap HOST', 'Same; ⬇ downloads a backup file']]]
+  ];
+  const api = { STEPS, check, FACS, HELP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tutorial = api;
 })(typeof self !== 'undefined' ? self : this);

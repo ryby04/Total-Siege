@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node simtest.js highlands 4 9000 x && node test-mp.js && node qa/v5-test.js"
+    "test": "node simtest.js highlands 4 9000 x && node test-mp.js && node qa/v5-test.js && node qa/v6-test.js && node qa/mp-save-test.js"
   },
   "license": "UNLICENSED",
   "type": "commonjs",

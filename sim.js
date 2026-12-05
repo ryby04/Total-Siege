@@ -324,7 +324,7 @@
       case 'patrol': { for (const e of units()) give(e, { t: 'patrol', x: c.x, y: c.y, ax: e.x, ay: e.y, bx: c.x, by: c.y, sb: 0, sf: 0 }, c.qd); break; }
       case 'queue': { const f = own(c.id); if (!f || !D[f.type].makes || !D[f.type].makes.includes(c.u)) return; for (let k = 0; k < (c.n || 1) && f.queue.length < 30; k++) f.queue.push(c.u); break; }
       case 'dequeue': { const f = own(c.id); if (!f || !f.queue) return; const i = f.queue.lastIndexOf(c.u); if (i >= 0) { f.queue.splice(i, 1); if (i === 0) f.qp = 0; } break; }
-      case 'rally': { const f = own(c.id); if (f && f.kind === 'building') f.rally = { x: c.x, y: c.y }; break; }
+      case 'rally': { const f = own(c.id); if (f && f.kind === 'building' && isFinite(c.x) && isFinite(c.y)) { f.rally = { x: Math.max(0, Math.min(S.W, Math.round(c.x))), y: Math.max(0, Math.min(S.H, Math.round(c.y))) }; f.outN = 0; } break; }
       case 'stop': for (const e of units()) { e.q = null; setOrder(e, null); } break;
       case 'load': { const t = own(c.target); if (!t || t.kind !== 'unit' || t.cls === 'air' || t.cls === 'ship' || t.cls === 'sub' || t.type === 'commander' && false) return; for (const e of units()) if (D[e.type].carry && !e.cargo) { setOrder(e, { t: 'load', id: t.id }); break; } break; }
       case 'unload': for (const e of units()) if (e.cargo) unload(S, e); break;
@@ -802,20 +802,51 @@
     S.players[p].alive = false;
     for (const e of S.ents) if (e.owner === p && !e.dead) { e.hp = 0; }
   }
+  // ---- factory output: exit on the side facing the rally point (or map centre), then form up in a grid ----
+  const tileXY = (S, i) => ({ x: (i % S.map.tw + .5) * S.map.ts, y: (((i / S.map.tw) | 0) + .5) * S.map.ts });
+  const okAt = (S, cls, x, y) => cls === 'air' ? x > 10 && y > 10 && x < S.W - 10 && y < S.H - 10 : passable(S, cls, tileAt(S, x, y));
+  function exitDirs(S, f) {
+    const t = f.rally || { x: S.W / 2, y: S.H / 2 }, dx = t.x - f.x, dy = t.y - f.y;
+    const a = Math.abs(dx) >= Math.abs(dy) ? [dx >= 0 ? 1 : -1, 0] : [0, dy >= 0 ? 1 : -1];
+    const b = Math.abs(dx) >= Math.abs(dy) ? [0, dy >= 0 ? 1 : -1] : [dx >= 0 ? 1 : -1, 0];
+    return [a, b, [-b[0], -b[1]], [-a[0], -a[1]]];
+  }
+  const FORM_COLS = 5, FORM_ROWS = 6, FORM_SP = 38;
+  // k-th slot of a 5-wide grid whose front row is centred on (cx,cy) and whose rows stack away along dir
+  function formSlot(S, cls, cx, cy, dir, k) {
+    const col = k % FORM_COLS, row = Math.floor(k / FORM_COLS), off = (col - (FORM_COLS - 1) / 2) * FORM_SP;
+    let x = Math.round(cx - dir[1] * off + dir[0] * row * FORM_SP), y = Math.round(cy + dir[0] * off + dir[1] * row * FORM_SP);
+    x = Math.max(24, Math.min(S.W - 24, x)); y = Math.max(24, Math.min(S.H - 24, y));
+    if (!okAt(S, cls, x, y)) { const i = nearestPassable(S, cls, tileAt(S, x, y), 6); if (i < 0) return null; const p = tileXY(S, i); x = p.x; y = p.y; }
+    return { x, y };
+  }
+  // first formation slot near (cx,cy) that no friendly unit is standing on or heading to
+  function freeSlot(S, f, cls, cx, cy, dir) {
+    const mine = S.ents.filter(u => u.owner === f.owner && u.kind === 'unit' && !u.dead && hyp(u.x - cx, u.y - cy) < 420);
+    const N = FORM_COLS * FORM_ROWS, k0 = f.outN || 0; let first = null;
+    for (let j = 0; j < N; j++) {
+      const k = (k0 + j) % N, s = formSlot(S, cls, cx, cy, dir, k); if (!s) continue; if (!first) first = s;
+      if (!mine.some(u => hyp(u.x - s.x, u.y - s.y) < 26 || (u.order && u.order.t === 'move' && hyp(u.order.x - s.x, u.order.y - s.y) < 26))) { f.outN = (k + 1) % N; return s; }
+    }
+    f.outN = (k0 + 1) % N;
+    return first || { x: cx, y: cy };
+  }
   function spawnUnit(S, f, type) {
-    const d = D[type], cls = d.move; let x = f.x, y = f.y;
+    const d = D[type], cls = d.move; let x = f.x, y = f.y, dir = exitDirs(S, f)[0];
     if (cls !== 'air') {
-      y = f.y + f.r + d.r + 8;
-      const i0 = tileAt(S, x, y);
-      if (i0 < 0 || !passable(S, cls, i0)) {
-        const i = nearestPassable(S, cls, tileAt(S, f.x, f.y + f.r + 20) >= 0 ? tileAt(S, f.x, f.y + f.r + 20) : tileAt(S, f.x, f.y), 12);
-        if (i >= 0) { x = (i % S.map.tw + .5) * S.map.ts; y = (((i / S.map.tw) | 0) + .5) * S.map.ts; }
+      let found = false;
+      for (const dd of exitDirs(S, f)) {
+        const ex = f.x + dd[0] * (f.r + d.r + 10), ey = f.y + dd[1] * (f.r + d.r + 10);
+        if (okAt(S, cls, ex, ey)) { x = ex; y = ey; dir = dd; found = true; break; }
       }
+      if (!found) { const i = nearestPassable(S, cls, tileAt(S, f.x + dir[0] * (f.r + 20), f.y + dir[1] * (f.r + 20)), 12); if (i >= 0) { const p = tileXY(S, i); x = p.x; y = p.y; } }
     }
     const u = addEnt(S, f.owner, type, x, y);
-    const toC = Math.atan2(S.H / 2 - f.y, S.W / 2 - f.x); u.hd = u.aim = cls === 'ground' || cls === 'hover' ? Math.PI / 2 : toC;
-    const rl = f.rally || { x: f.x + Math.cos(toC) * 170, y: f.y + Math.sin(toC) * 170 + (cls === 'ground' ? 60 : 0) };
-    setOrder(u, { t: 'move', x: rl.x, y: rl.y });
+    u.hd = u.aim = Math.atan2(dir[1], dir[0]);
+    const g = f.rally || { x: f.x + dir[0] * (f.r + 110), y: f.y + dir[1] * (f.r + 110) };
+    const fd = f.rally ? exitDirs(S, f)[0] : dir;
+    const slot = freeSlot(S, f, cls, g.x, g.y, fd);
+    setOrder(u, { t: 'move', x: slot.x, y: slot.y });
     S.fx.push({ k: 'unit', x, y, o: f.owner, t: S.tick, type });
   }
 

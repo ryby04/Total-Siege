@@ -44,3 +44,30 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 - [x] Self-destruct (SELF-D / Ctrl+D, 5s countdown, confirm for Commander, leaves a wreck). Reclaim own buildings for a health-scaled metal refund and no wreck. Builders are stepped off a footprint they place, so they cannot trap themselves inside it.
 - [x] qa/v5-test.js in npm test; screenshots qa/metal-map.png, qa/tutorial.png
 
+
+## v6 (Dec 5 2026)
+- [x] Touch box-select: on touch devices the bottom bar shows a "▭ SELECT" toggle in place of PAN. When it's on ("SELECT ON", lit), a one-finger drag draws a selection box, while two-finger drag and pinch still pan and zoom. Tap it again to go back to one-finger panning. Mouse is unchanged (PAN button, left-drag box). The tutorial text and tips now cover it.
+- [x] Top bar fit: every env(safe-area-inset-*) now goes through --sat/--sar/--sab/--sal. The top bar respects top, left and right insets in portrait and landscape, and the laptop layout respects them too. Menus and screens are padded on all four sides. Phone-landscape menu buttons are sized properly (before this they were squashed). There is a test hook, `?insets=top,right,bottom,left`, that simulates notch insets in Chromium. Screenshots: qa/topbar-portrait.png (393x852, top 59) and qa/topbar-landscape.png (852x393, left/right 59).
+- [x] Factory output:
+  - Units leave on the factory side that faces the rally point (or the map centre). That side is N/E/S/W, worked out with integer maths; if it's blocked, the next side is tried.
+  - Units take slots in a 5-wide formation grid (38px spacing, up to 6 rows) out in front of the factory. Occupied slots are skipped, and a per-factory counter (`outN`) rotates through them.
+  - RALLY button (phone: select factory, tap RALLY, tap map); laptop: right-click the map with a factory selected. Several factories can be selected at once.
+  - A rally flag is drawn on the map. Units arriving at the rally point form up in the same grid.
+  - The `rally` command is clamped and lockstep-safe.
+- [x] Save & Exit (menu ☰):
+  - Skirmish: saves to 3 localStorage slots. Each slot holds the full sim state, explored map, last-seen buildings and camera (about 90-110 KB).
+  - The title-screen CONTINUE / LOAD screen can load or delete a slot, and can open a downloaded save file.
+  - Multiplayer: the host saves. The server stops the clock, keeps the save in memory and writes `saves/<CODE>.json` (SAVE_DIR env, best effort). It sends the host a copy, which is kept in localStorage `ts_mpsave` and can be downloaded with ⬇.
+  - After saving, everyone drops to a resume lobby with the same code. Players rejoin by code: a token gives the same seat, a matching name finds their colour, and they can also tap a colour.
+  - The host can hand an empty seat to the AI. RESUME sends identical snapshots and restarts lockstep.
+  - If the server restarted, the room is restored from disk. If the disk was wiped (Render), the host taps HOST on CONTINUE / LOAD and the browser re-uploads the save under the same code.
+  - WebSocket maxPayload is raised to 16 MB.
+- [x] Black shroud (new fog.js, shared by client and tests):
+  - Never-seen areas are solid black. Seen-but-out-of-sight areas are dimmed: terrain and last-seen buildings show, enemy units are hidden.
+  - Radar blips are drawn above the shroud.
+  - The minimap uses the same shroud at full strength. Allies with the same `team` share vision.
+  - The explored map is saved with skirmish saves.
+- [x] How to Play: a title screen next to TUTORIAL with 8 categories (Camera & Moving, Selecting, Building, Economy, Combat Orders, Factories & Rally, Self-Destruct & Reclaim, Saving). Each line has a 📱 phone way and a 💻 laptop way. It's one column on a phone and two columns when wide, and it scrolls. The data lives in tutorial.js (`HELP`).
+- [x] Tests (npm test): qa/v6-test.js covers formation spawn and rally, save/load round-trip determinism (identical serialize plus lockstep for 2400 ticks), the shroud, and the help data. qa/mp-save-test.js covers save, then resume on the same server, after a restart with the disk restore, and on a fresh server with host re-upload, plus the AI seat takeover. It checks for 0 desyncs and exits 1 on failure.
+- [x] QA screenshots (local only): qa/topbar-portrait.png, qa/topbar-landscape.png, qa/shroud.png, qa/formation.png, qa/rally.png, qa/select-box.png, qa/menu-save.png, qa/load.png, qa/load-online.png, qa/mp-resume-lobby.png, qa/mp-resume-waiting.png, qa/mp-resumed.png, qa/howto-portrait(-end).png, qa/howto-landscape(-end).png, qa/howto-laptop.png, qa/title-portrait.png, qa/title-landscape.png, qa/v6-desktop.png
+- [ ] Not verifiable here: real iPhone notch/Dynamic Island (insets are simulated) and a real-device touch feel for SELECT. MP resume doesn't carry each player's explored map (the shroud restarts from current sight); skirmish saves do keep it.

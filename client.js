@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id), D = Sim.DEFS, A = Audio2;
   const cv = $('c'), ctx = cv.getContext('2d'), mini = $('mini'), mctx = mini.getContext('2d');
   let S = null, ME = 0, mode = 'solo', pending = [], sel = [], cam = { x: 0, y: 0, z: 1 }, vw = 0, vh = 0, dpr = 1;
-  let queuedGhosts = [], qMode = false, place = null, cmdMode = null, panMode = false, box = null, markers = [], lastTap = { t: 0, id: 0 }, paused = false;
+  let queuedGhosts = [], qMode = false, place = null, cmdMode = null, panMode = false, selMode = false, box = null, markers = [], lastTap = { t: 0, id: 0 }, paused = false;
   let acc = 0, lastT = 0, sideSig = '', botSig = '', walk = {}, seenB = new Set(), miniBase = null, fogC = null, fogG = null, vis = null, radar = null, sonar = null, fogTick = -99;
   const iconCache = {};
   const icon = (type, team) => iconCache[type + team] || (iconCache[type + team] = Render.icon(type, team));
@@ -18,20 +18,19 @@
   const myColor = o => S.players[o].color;
   const spectator = () => !S.players[ME] || !S.players[ME].alive || S.over;
 
-  // ---------- fog of war (client-side; radar shows blips; jammers hide them) ----------
+  // ---------- fog of war: black shroud (never explored), dimmed (explored, out of sight), radar blips ----------
+  let FOG = null;
   function computeFog() {
-    const m = S.map, tw = m.tw, th = m.th, ts = m.ts, N = tw * th;
-    if (!vis || vis.length !== N) { vis = new Uint8Array(N); radar = new Uint8Array(N); sonar = new Uint8Array(N); fogC = document.createElement('canvas'); fogC.width = tw; fogC.height = th; fogG = fogC.getContext('2d'); }
-    vis.fill(0); radar.fill(0); sonar.fill(0);
-    const mark = (arr, x, y, r, v) => { const R = r / ts, cx = x / ts, cy = y / ts; for (let ty = Math.max(0, Math.floor(cy - R)); ty <= Math.min(th - 1, Math.floor(cy + R)); ty++) for (let tx = Math.max(0, Math.floor(cx - R)); tx <= Math.min(tw - 1, Math.floor(cx + R)); tx++) { const dx = tx + .5 - cx, dy = ty + .5 - cy; if (dx * dx + dy * dy <= R * R) arr[ty * tw + tx] = v; } };
-    for (const e of S.ents) { if (e.owner !== ME || e.carried) continue; const d = D[e.type]; const sg = e.kind === 'building' && !e.done ? 120 : d.sight; mark(vis, e.x, e.y, sg, 1); if (d.radar && e.done) mark(radar, e.x, e.y, d.radar, 1); if (d.sonar && e.done) mark(sonar, e.x, e.y, d.sonar, 1); }
-    for (const e of S.ents) if (e.owner !== ME && e.type === 'jammer' && e.done) mark(radar, e.x, e.y, D.jammer.jam, 0);
+    const m = S.map, tw = m.tw, th = m.th, N = tw * th;
+    FOG = Fog.update(S, ME, FOG); vis = FOG.vis; radar = FOG.radar; sonar = FOG.sonar;
+    if (!fogC || fogC.width !== tw || fogC.height !== th) { fogC = document.createElement('canvas'); fogC.width = tw; fogC.height = th; fogG = fogC.getContext('2d'); }
     const img = fogG.createImageData(tw, th);
-    for (let i = 0; i < N; i++) img.data[i * 4 + 3] = vis[i] ? 0 : radar[i] ? 70 : 115;
+    for (let i = 0; i < N; i++) img.data[i * 4 + 3] = Fog.alphaAt(FOG, i);
     fogG.putImageData(img, 0, 0);
   }
   function visible(e) {
-    if (e.owner === ME || spectator()) return true;
+    if (Fog.allied(S, ME, e.owner) || spectator()) return true;
+    if (!vis) { computeFog(); fogTick = S.tick; }
     const i = Sim.tileAt(S, e.x, e.y); if (i < 0) return false;
     if (e.cls === 'sub') return sonar[i] ? true : false;
     if (e.kind === 'building') { if (vis[i]) { seenB.add(e.id); return true; } return seenB.has(e.id); }
@@ -57,6 +56,7 @@
     const w = s2w(sx, sy);
     if (place) { place.x = w.x; place.y = w.y; botSig = ''; if (lastPtr === 'mouse') confirmPlace(); return; }
     if (cmdMode === 'nuke') { const s = selEnts().find(e => e.type === 'nuke' && e.stock >= 1); if (s) { send({ t: 'nuke', id: s.id, x: w.x, y: w.y }); A.alert('launch'); markers.push({ x: w.x, y: w.y, t: S.tick, atk: 1 }); } cmdMode = null; botSig = ''; return; }
+    if (cmdMode === 'rally') { setRally(w); if (!qMode) cmdMode = null; botSig = ''; return; }
     const hit = entityAt(w), units = selEnts().filter(e => e.kind === 'unit');
     if (cmdMode === 'reclaim' || cmdMode === 'patrol') {
       const bs = cmdMode === 'reclaim' ? units.filter(u => D[u.type].W) : units; if (!bs.length) { cmdMode = null; botSig = ''; return; }
@@ -75,18 +75,20 @@
     }
     if (hit && units.length) { send({ t: 'attack', ids: units.map(u => u.id), target: hit.id }); A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick, atk: 1 }); return; }
     if (units.length) { const am = cmdMode === 'fight'; send({ t: 'move', ids: units.map(u => u.id), x: w.x, y: w.y, am }); A.ui('ack'); markers.push({ x: w.x, y: w.y, t: S.tick, atk: am }); cmdMode = null; botSig = ''; return; }
-    const f = selEnts().find(e => D[e.type].makes); if (f) { send({ t: 'rally', id: f.id, x: w.x, y: w.y }); markers.push({ x: w.x, y: w.y, t: S.tick }); toast('Rally point set'); return; }
+    if (setRally(w)) return;
     selectIds([]);
   }
-  function rightClick(sx, sy) { if (place || cmdMode) { place = null; cmdMode = null; botSig = ''; sideSig = ''; return; } const w = s2w(sx, sy), hit = entityAt(w), units = selEnts().filter(e => e.kind === 'unit'); if (!units.length) return; const wf = !hit && units.some(u => D[u.type].W) ? featAt(w, 26 / Math.min(1, cam.z)) : null; if (wf && wf.k === 'wreck') { send({ t: 'reclaim', ids: units.filter(u => D[u.type].W).map(u => u.id), fid: wf.id }); A.ui('ack'); return; } if (hit && hit.owner !== ME) send({ t: 'attack', ids: units.map(u => u.id), target: hit.id }); else send({ t: 'move', ids: units.map(u => u.id), x: w.x, y: w.y }); A.ui('ack'); markers.push({ x: w.x, y: w.y, t: S.tick }); }
+  function setRally(w) { const fs = selEnts().filter(e => e.kind === 'building' && D[e.type].makes); if (!fs.length) return false; for (const f of fs) send({ t: 'rally', id: f.id, x: Math.round(w.x), y: Math.round(w.y) }); A.ui('ack'); markers.push({ x: w.x, y: w.y, t: S.tick }); toast('Rally point set'); return true; }
+  function rightClick(sx, sy) { if (place || cmdMode) { place = null; cmdMode = null; botSig = ''; sideSig = ''; return; } const w = s2w(sx, sy), hit = entityAt(w), units = selEnts().filter(e => e.kind === 'unit'); if (!units.length) { setRally(w); return; } const wf = !hit && units.some(u => D[u.type].W) ? featAt(w, 26 / Math.min(1, cam.z)) : null; if (wf && wf.k === 'wreck') { send({ t: 'reclaim', ids: units.filter(u => D[u.type].W).map(u => u.id), fid: wf.id }); A.ui('ack'); return; } if (hit && hit.owner !== ME) send({ t: 'attack', ids: units.map(u => u.id), target: hit.id }); else send({ t: 'move', ids: units.map(u => u.id), x: w.x, y: w.y }); A.ui('ack'); markers.push({ x: w.x, y: w.y, t: S.tick }); }
   function boxSelect(b) { const a = s2w(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1)), z = s2w(Math.max(b.x0, b.x1), Math.max(b.y0, b.y1)); const inb = mine().filter(e => e.x > a.x && e.x < z.x && e.y > a.y && e.y < z.y); const us = inb.filter(e => e.kind === 'unit'); selectIds((us.length ? us : inb.slice(0, 1)).map(e => e.id)); }
 
   // ---------- input ----------
-  const ptrs = new Map(); let gest = null, lastPtr = 'touch';
+  const ptrs = new Map(); let gest = null, lastPtr = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   const DRAG = 7, pe = { passive: false };
   let inertia = { vx: 0, vy: 0 }, panRef = null, miniGoal = null;
   const eat = e => { if (e.cancelable) e.preventDefault(); };
-  const wantPan = p => p.kind !== 'mouse' || panMode || p.btn === 1 || !!place;
+  const wantPan = p => p.kind !== 'mouse' ? (!selMode || !!place) : (panMode || p.btn === 1 || !!place);
+  const touchUI = () => lastPtr !== 'mouse' || matchMedia('(pointer: coarse)').matches;
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('touchstart', eat, pe);
   cv.addEventListener('touchmove', eat, pe);
@@ -241,7 +243,7 @@
   // ---------- bottom orders bar ----------
   function updateBot() {
     const es = selEnts(), units = es.filter(e => e.kind === 'unit');
-    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length].join();
+    const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, touchUI(), es.some(e => D[e.type].makes)].join();
     if (sig === botSig) return; botSig = sig; let h = '';
     if (place) h = `<button class="ob go" data-a="confirm">✓ BUILD</button><button class="ob red" data-a="cancel">✕ CANCEL</button><span style="align-self:center;font-size:11px;opacity:.7">${D[place.type].name} · drag to pan</span>`;
     else if (cmdMode === 'nuke') h = `<button class="ob red on" data-a="cancel">✕ CANCEL LAUNCH</button><span style="align-self:center;font-size:11px">Tap the target</span>`;
@@ -251,8 +253,9 @@
       if (units.length) h += `<button class="ob${qMode ? ' on' : ''}" data-a="queue" title="Queue orders (Shift)">${qMode ? '⇢ QUEUE ON' : '⇢ QUEUE'}</button>`;
       if (units.some(u => u.cargo)) h += `<button class="ob" data-a="unload">UNLOAD</button>`;
       if (es.some(e => e.type === 'nuke' && e.stock >= 1)) h += `<button class="ob red" data-a="nuke">☢ LAUNCH</button>`;
+      if (es.some(e => e.kind === 'building' && e.done && D[e.type].makes)) h += `<button class="ob${cmdMode === 'rally' ? ' on' : ''}" data-a="rally">⚑ RALLY</button>`;
       if (es.length) h += `<button class="ob red${es.some(e => e.sd) ? ' on' : ''}" data-a="sd">${es.some(e => e.sd) ? 'CANCEL SD' : 'SELF-D'}</button>`;
-      h += `<button class="ob" data-a="cmdr">CMDR</button><button class="ob" data-a="army">ARMY</button><button class="ob${panMode ? ' on' : ''}" data-a="pan">PAN</button><button class="ob" data-a="side">◧</button>`;
+      h += `<button class="ob" data-a="cmdr">CMDR</button><button class="ob" data-a="army">ARMY</button>${touchUI() ? `<button class="ob${selMode ? ' on' : ''}" data-a="selbox">${selMode ? '▭ SELECT ON' : '▭ SELECT'}</button>` : `<button class="ob${panMode ? ' on' : ''}" data-a="pan">PAN</button>`}<button class="ob" data-a="side">◧</button>`;
       if (mode === 'solo') h += `<button class="ob${paused ? ' on' : ''}" data-a="pause">${paused ? '▶' : '❚❚'}</button>`;
     }
     $('bot').innerHTML = h;
@@ -272,6 +275,8 @@
     if (a === 'cmdr') { const c = mine().find(e => e.type === 'commander'); if (c) { selectIds([c.id]); cam.x = c.x; cam.y = c.y; clampCam(); } }
     if (a === 'army') { selectIds(mine().filter(e => e.kind === 'unit' && !D[e.type].W && e.type !== 'commander').map(e => e.id)); if (!sel.length) toast('No army yet'); }
     if (a === 'pan') panMode = !panMode;
+    if (a === 'selbox') { selMode = !selMode; toast(selMode ? 'Select ON: drag a box · two fingers pan/zoom' : 'Select off: drag pans the map'); }
+    if (a === 'rally') { cmdMode = cmdMode === 'rally' ? null : 'rally'; if (cmdMode) toast(lastPtr === 'mouse' ? 'Click where new units gather (or right-click the map)' : 'Tap where new units gather'); }
     if (a === 'side') $('side').classList.toggle('hide');
     if (a === 'pause') paused = !paused;
     botSig = '';
@@ -306,7 +311,7 @@
     const m = mctx, W = mini.width, H = mini.height, sx = W / S.W, sy = H / S.H;
     if (!miniBase) miniBase = Render.miniBase(S, 200);
     m.drawImage(miniBase, 0, 0, W, H);
-    if (fogC) { m.globalAlpha = .9; m.drawImage(fogC, 0, 0, W, H); m.globalAlpha = 1; }
+    if (fogC) { m.imageSmoothingEnabled = true; m.drawImage(fogC, 0, 0, W, H); }
     for (const e of S.ents) { if (e.carried) continue; const v = visible(e); if (!v) continue; m.fillStyle = myColor(e.owner); const z = e.kind === 'building' ? 4 : 2.5; m.fillRect(e.x * sx - z / 2, e.y * sy - z / 2, z, z); if (e.owner === ME && e.lastHit && S.tick - e.lastHit < 20 && S.tick % 10 < 5) { m.strokeStyle = '#f33'; m.strokeRect(e.x * sx - 5, e.y * sy - 5, 10, 10); } }
     const a = s2w(sideW(), topH()), b = s2w(vw, vh); m.strokeStyle = '#fff'; m.lineWidth = 1.2; m.strokeRect(a.x * sx, a.y * sy, (b.x - a.x) * sx, (b.y - a.y) * sy);
   }
@@ -332,7 +337,7 @@
       c.strokeStyle = ok ? '#7dff9a' : '#ff5a4a'; c.lineWidth = 2; c.strokeRect(p.x - h, p.y - h, h * 2, h * 2); c.fillStyle = ok ? 'rgba(125,255,154,.12)' : 'rgba(255,90,74,.2)'; c.fillRect(p.x - h, p.y - h, h * 2, h * 2);
       if (d.weapons.length) { c.strokeStyle = 'rgba(255,255,255,.25)'; c.setLineDash([6, 6]); c.beginPath(); c.arc(p.x, p.y, d.weapons[0].range, 0, 7); c.stroke(); c.setLineDash([]); }
     }
-    for (const e of selEnts()) if (e.kind === 'building' && e.rally) { c.strokeStyle = 'rgba(140,255,170,.4)'; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.rally.x, e.rally.y); c.stroke(); c.setLineDash([]); }
+    for (const e of selEnts()) if (e.kind === 'building' && e.rally) { c.strokeStyle = 'rgba(140,255,170,.4)'; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.rally.x, e.rally.y); c.stroke(); c.setLineDash([]); const rx = e.rally.x, ry = e.rally.y; c.strokeStyle = '#d8dccf'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx, ry - 22); c.stroke(); c.fillStyle = myColor(e.owner); c.beginPath(); c.moveTo(rx, ry - 22); c.lineTo(rx + 14, ry - 17); c.lineTo(rx, ry - 12); c.fill(); c.strokeStyle = 'rgba(140,255,170,.5)'; c.beginPath(); c.ellipse(rx, ry, 10, 5, 0, 0, 7); c.stroke(); }
     for (const e of selEnts()) if (e.order && (e.order.t === 'move' || e.order.t === 'amove')) { c.strokeStyle = e.order.t === 'amove' ? 'rgba(255,120,90,.35)' : 'rgba(140,255,170,.35)'; c.beginPath(); c.moveTo(e.x, e.y); if (e.path) for (const p of e.path) c.lineTo(p.x, p.y); c.lineTo(e.order.x, e.order.y); c.stroke(); }
     const sdAny = S.ents.some(e => e.sd && !e.dead);
     if (box || sdAny) {
@@ -356,7 +361,7 @@
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sideSig = ''; botSig = ''; layout(); if (S) clampCam(); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
   function beginGame(state, me, m) {
-    S = state; ME = me; mode = m; groups = {}; pending = []; sel = []; place = null; cmdMode = null; markers = []; walk = {}; seenB = new Set(); miniBase = null; vis = null; sideSig = botSig = ''; paused = false;
+    S = state; ME = me; mode = m; groups = {}; pending = []; sel = []; place = null; cmdMode = null; markers = []; walk = {}; seenB = new Set(); miniBase = null; vis = null; FOG = null; fogTick = -99; sideSig = botSig = ''; paused = false;
     Render.resetFx(); Render.buildTerrain(S);
     const p = S.players[ME]; cam = { x: p.sx, y: p.sy + 40, z: vw < 700 ? 1.0 : 1.1 }; clampCam();
     const c = S.ents.find(e => e.owner === ME && e.type === 'commander'); if (c) sel = [c.id];
@@ -443,6 +448,65 @@
   document.querySelector('[data-go="sSolo"]').addEventListener('click', renderSolo);
   $('menuB').addEventListener('click', () => { A.init(); if (mode === 'solo') paused = true; $('vol').value = A.vol; show('sMenu'); });
   $('mResume').addEventListener('click', () => { paused = false; show(null); });
+  // ---------- Save & Exit / Continue ----------
+  const SLOTS = 3, slotKey = i => 'ts_save_' + i;
+  const readSlot = i => { try { return JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); } catch (e) { return null; } };
+  const mapName = id => (Sim.Maps.MAPS.find(m => m.id === id) || { name: id === 'training' ? 'Training' : id }).name;
+  const fmtTick = n => { const s = Math.floor(n / Sim.TPS); return Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; };
+  const fmtDate = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  function soloSaveData() {
+    return { v: 1, kind: 'solo', at: Date.now(), map: S.map.id, tick: S.tick, me: ME, state: Sim.serialize(S), explored: FOG ? Fog.pack(FOG) : '', seen: [...seenB], cam: { x: cam.x, y: cam.y, z: cam.z }, practice: !!S.practice };
+  }
+  function writeSlot(i) {
+    try { localStorage.setItem(slotKey(i), JSON.stringify(soloSaveData())); return true; }
+    catch (e) { toast('Could not save: storage is full. Delete an old save.'); return false; }
+  }
+  function loadSolo(sv) {
+    const st = Sim.deserialize(sv.state);
+    beginGame(st, sv.me, 'solo');
+    if (sv.explored) { FOG = Fog.update(S, ME, null); Fog.unpack(FOG, sv.explored); fogTick = -99; }
+    seenB = new Set(sv.seen || []);
+    if (sv.cam) { cam = Object.assign({}, sv.cam); clampCam(); }
+    if (!sv.practice) Tut.hide();
+    toast('Game loaded · ' + fmtTick(S.tick));
+  }
+  let ldMode = 'load';
+  function renderLoad() {
+    const saving = ldMode === 'save';
+    $('ldT').textContent = saving ? 'SAVE & EXIT' : 'CONTINUE / LOAD';
+    $('ldSub').textContent = saving ? 'Pick a slot. The game is saved on this device, then you return to the title.' : 'Saved skirmishes on this device.';
+    let h = '';
+    for (let i = 0; i < SLOTS; i++) {
+      const sv = readSlot(i);
+      const info = sv ? `<b>Slot ${i + 1} · ${mapName(sv.map)}</b><small>${fmtTick(sv.tick)} played · saved ${fmtDate(sv.at)}</small>` : `<b>Slot ${i + 1}</b><small>Empty</small>`;
+      const btns = saving ? `<button class="ob go" data-save="${i}">${sv ? 'OVERWRITE' : 'SAVE HERE'}</button>` : (sv ? `<button class="ob go" data-load="${i}">LOAD</button><button class="ob red" data-del="${i}">✕</button>` : '');
+      h += `<div class="svs"><span class="nm">${info}</span>${btns}</div>`;
+    }
+    $('ldList').innerHTML = h;
+    let mp = '';
+    if (!saving) {
+      const ms = Net.savedGame();
+      if (ms) mp = `<div class="svs"><span class="nm"><b>Online game ${ms.code} · ${mapName(ms.map)}</b><small>${fmtTick(ms.tick)} played · saved ${fmtDate(ms.at)} · ${ms.slots.length} players. Host it again, then players rejoin with code ${ms.code}.</small></span><button class="ob go" id="ldHost">HOST</button><button class="ob" id="ldDl" title="Download save file">⬇</button><button class="ob red" id="ldMpDel">✕</button></div>`;
+      mp += `<div class="svs"><span class="nm"><b>Have a save file?</b><small>Open a downloaded online save to host it.</small></span><label class="ob" style="display:flex;align-items:center;min-height:38px">OPEN FILE<input type="file" id="ldFile" accept=".json,application/json" style="display:none"></label></div>`;
+    }
+    $('ldMp').innerHTML = mp;
+    $('ldList').querySelectorAll('[data-save]').forEach(b => b.onclick = () => { if (writeSlot(+b.dataset.save)) { toast('Saved to slot ' + (+b.dataset.save + 1)); Tut.hide(); hideSdAsk(); S = null; show('sMain'); } });
+    $('ldList').querySelectorAll('[data-load]').forEach(b => b.onclick = () => { A.init(); const sv = readSlot(+b.dataset.load); if (sv) loadSolo(sv); });
+    $('ldList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete save in slot ' + (+b.dataset.del + 1) + '?')) { localStorage.removeItem(slotKey(+b.dataset.del)); renderLoad(); } });
+    if ($('ldHost')) $('ldHost').onclick = () => { A.init(); Net.hostSaved(Net.savedGame()); };
+    if ($('ldDl')) $('ldDl').onclick = () => { const ms = Net.savedGame(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(ms)], { type: 'application/json' })); a.download = 'total-siege-' + ms.code + '.json'; a.click(); };
+    if ($('ldMpDel')) $('ldMpDel').onclick = () => { if (confirm('Delete the saved online game?')) { localStorage.removeItem('ts_mpsave'); renderLoad(); } };
+    if ($('ldFile')) $('ldFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try { const sv = JSON.parse(txt); if (sv.kind === 'solo') { loadSolo(sv); return; } Net.keepSave(sv); renderLoad(); toast('Save file loaded. Tap HOST.'); } catch (err) { toast('Not a Total Siege save file'); } }); };
+    $('ldBack').onclick = () => { if (saving) { show('sMenu'); } else show('sMain'); };
+  }
+  function openLoad(m) { ldMode = m; renderLoad(); show('sLoad'); }
+  $('loadGo').addEventListener('click', () => { A.init(); openLoad('load'); });
+  $('mSave').addEventListener('click', () => {
+    if (!S) return;
+    if (mode === 'solo') { paused = true; openLoad('save'); }
+    else if (Net.isHost()) { Net.save(); }
+    else toast('Only the host can save an online game');
+  });
   $('mQuit').addEventListener('click', () => { Tut.hide(); hideSdAsk(); S = null; if (mode === 'net') Net.leave(); show('sMain'); });
   $('vol').addEventListener('input', e => A.setVol(+e.target.value));
   $('snd').addEventListener('click', () => { A.init(); A.setMute(!A.muted); $('snd').textContent = A.muted ? '✕' : '♪'; });
@@ -464,16 +528,26 @@
       else if (m.t === 'lobby') { lobby = m; if (!inGame) { renderLobby(); show('sLobby'); } }
       else if (m.t === 'err') { $('mpStatus').textContent = m.msg; toast(m.msg); }
       else if (m.t === 'start') { inGame = true; ticks = []; beginGame(Sim.createGame(m.cfg), m.you, 'net'); }
-      else if (m.t === 'snap') { inGame = true; ticks = ticks.filter(t => t.n > m.tick); const st = Sim.deserialize(m.state); if (!S || S.map.id !== st.map.id || S.cfg.seed !== st.cfg.seed) beginGame(st, m.you, 'net'); else { S = st; vis = null; } ME = m.you; }
+      else if (m.t === 'snap') { inGame = true; ticks = ticks.filter(t => t.n > m.tick); const st = Sim.deserialize(m.state); if (!S || S.map.id !== st.map.id || S.cfg.seed !== st.cfg.seed) beginGame(st, m.you, 'net'); else { S = st; fogTick = -99; } ME = m.you; }
       else if (m.t === 'tick') { ticks.push(m); lastTickAt = performance.now(); }
+      else if (m.t === 'savefile') { keepSave(m.data); }
+      else if (m.t === 'saved') { inGame = false; ticks = []; Tut.hide(); hideSdAsk(); S = null; toast('Game saved by ' + (m.by || 'host') + '. Rejoin later with code ' + m.room); if (lobby) { renderLobby(); show('sLobby'); } }
     }
     function pump() {
       let n = 0;
       while (ticks.length && n < 20) { const t = ticks[0]; if (t.n <= S.tick) { ticks.shift(); continue; } if (t.n !== S.tick + 1) { send({ t: 'resync' }); ticks = []; break; } ticks.shift(); Sim.step(S, t.c); n++; if (S.tick % 30 === 0) send({ t: 'hash', n: S.tick, h: Sim.hash(S) }); }
       return Math.min(1, (performance.now() - lastTickAt) / (1000 / Sim.TPS));
     }
+    function keepSave(sv) { try { localStorage.setItem('ts_mpsave', JSON.stringify(sv)); toast('Online game saved on this device too (code ' + sv.code + ')'); } catch (e) { toast('Saved on the server, but this device is out of space for a backup'); } }
+    function savedGame() { try { const sv = JSON.parse(localStorage.getItem('ts_mpsave') || 'null'); return sv && sv.v === 1 && sv.state ? sv : null; } catch (e) { return null; } }
+    function hostSaved(sv) {
+      if (!sv) return; const name = $('mpName').value.trim() || localStorage.getItem('ts_name') || sv.hostName || 'Host';
+      $('mpStatus').textContent = 'Connecting…'; show('sMp');
+      connect(() => send({ t: 'hello', room: sv.code, token: localStorage.getItem('ts_tok_' + sv.code), name, resume: sv }));
+    }
     function renderLobby() {
       const L = lobby, me = L.slots.find(s => s.id === myId), host = L.host === myId;
+      if (L.resume) return renderResumeLobby(L, me, host);
       $('lbCode').textContent = L.room; $('lbInfo').textContent = `Share code ${L.room} or link ${location.origin + location.pathname}?room=${L.room}. ${host ? 'You are host.' : 'Waiting for host to start.'}`;
       $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); return `<div class="slot"><span class="sw" style="width:26px;height:26px;background:${s.kind === 'closed' ? '#222' : c.c}"></span><span class="nm">${s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? 'AI Commander' : s.kind === 'open' ? 'Open' : 'Closed'}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${host && s.kind !== 'human' ? `<button class="ob" style="min-height:36px" data-slot="${i}">${s.kind === 'open' ? '+AI' : s.kind === 'ai' ? 'Close' : 'Open'}</button>` : ''}</div>`; }).join('');
       $('lbSlots').querySelectorAll('[data-slot]').forEach(b => b.onclick = () => send({ t: 'slot', i: +b.dataset.slot }));
@@ -481,7 +555,19 @@
       $('lbCol').innerHTML = '<span>Your color</span>' + Sim.COLORS.map(c => `<button class="sw${me && c.id === me.color ? ' on' : ''}" style="background:${c.c};${taken.includes(c.id) ? 'opacity:.2' : ''}" data-c="${c.id}"></button>`).join('');
       $('lbCol').querySelectorAll('[data-c]').forEach(b => b.onclick = () => send({ t: 'color', color: b.dataset.c }));
       mapPicker($('lbMaps'), L.map, m => send({ t: 'map', map: m }), !host);
-      $('lbStart').style.display = host ? '' : 'none';
+      $('lbStart').style.display = host ? '' : 'none'; $('lbStart').textContent = 'START GAME';
+    }
+    function renderResumeLobby(L, me, host) {
+      $('lbCode').textContent = L.room;
+      const waiting = L.slots.filter(s => s.kind === 'reserved').length;
+      $('lbInfo').textContent = `Saved game on ${mapName(L.resume.map)} at ${fmtTick(L.resume.tick)}. Players rejoin with code ${L.room} and land back in their own colour. ${waiting ? waiting + ' seat' + (waiting > 1 ? 's' : '') + ' waiting.' : 'Everyone is here.'} ${host ? 'You are host: press RESUME when ready, or hand an empty seat to the AI.' : 'Waiting for the host to resume.'}`;
+      $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); const nm = s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? (s.wasHuman ? (s.name || 'Player') + ' · AI takes over' : 'AI Commander') : (s.name || 'Player') + ' · waiting to rejoin'; return `<div class="slot"><span class="sw" style="width:26px;height:26px;background:${c.c};${s.kind === 'reserved' ? 'opacity:.45' : ''}"></span><span class="nm">${nm}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${host && s.wasHuman && s.kind !== 'human' ? `<button class="ob" style="min-height:36px" data-slot="${i}">${s.kind === 'reserved' ? 'AI' : 'Wait'}</button>` : ''}</div>`; }).join('');
+      $('lbSlots').querySelectorAll('[data-slot]').forEach(b => b.onclick = () => send({ t: 'slot', i: +b.dataset.slot }));
+      const free = L.slots.filter(s => s.kind === 'reserved').map(s => s.color);
+      $('lbCol').innerHTML = free.length && me ? '<span>Wrong seat? Tap your colour</span>' + free.map(id => { const c = Sim.COLORS.find(k => k.id === id); return `<button class="sw" style="background:${c.c}" data-c="${id}"></button>`; }).join('') : '';
+      $('lbCol').querySelectorAll('[data-c]').forEach(b => b.onclick = () => send({ t: 'color', color: b.dataset.c }));
+      $('lbMaps').innerHTML = '';
+      $('lbStart').style.display = host ? '' : 'none'; $('lbStart').textContent = 'RESUME GAME';
     }
     $('lbStart').onclick = () => send({ t: 'start' });
     $('lbLeave').onclick = () => { leave(); show('sMp'); };
@@ -495,7 +581,7 @@
     $('mpCreate').onclick = () => { A.init(); join(null, true); };
     $('mpJoin').onclick = () => { A.init(); const c = $('mpCode').value.trim(); if (c) join(c, false); };
     $('mpName').value = localStorage.getItem('ts_name') || '';
-    return { cmd: c => send({ t: 'cmd', c }), pump, leave, join };
+    return { cmd: c => send({ t: 'cmd', c }), pump, leave, join, keepSave, savedGame, hostSaved, save: () => send({ t: 'save' }), isHost: () => !!lobby && lobby.host === myId, get room() { return room; } };
   })();
 
 
@@ -557,9 +643,15 @@
     beginGame(state, 0, 'solo');
   }
   $('tutGo').addEventListener('click', startTutorial);
+  function renderHelp() {
+    const esc = x => String(x).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+    const H = (typeof Tutorial !== 'undefined' && Tutorial.HELP) || [];
+    $('helpBody').innerHTML = H.map(([cat, rows]) => `<section class="hcat"><h3>${esc(cat.toUpperCase())}</h3>${rows.map(([a, ph, lp]) => `<div class="hrow"><b>${esc(a)}</b><span class="ph">${esc(ph)}</span><span class="lp">${esc(lp === 'Same' ? ph : lp)}</span></div>`).join('')}</section>`).join('');
+  }
+  renderHelp();
 
   resize(); requestAnimationFrame(frame);
   const rq = new URLSearchParams(location.search).get('room');
   if (rq) { show('sMp'); $('mpCode').value = rq; } else show('sMain');
-  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial };
+  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot };
 })();

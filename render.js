@@ -384,7 +384,7 @@ const Render = (() => {
     }
     // air
     for (const [e, x, y, blip] of L.a) {
-      if (blip) { c.fillStyle = opt.color(e.owner); c.globalAlpha = .7 + .3 * Math.sin(T / 6); c.fillRect(x - 4, y - 4, 8, 8); c.globalAlpha = 1; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeRect(x - 4, y - 4, 8, 8); continue; }
+      if (blip) continue; // radar blips are drawn above the shroud
       const d = D[e.type], art = ART[e.type], team = opt.color(e.owner), hd = e.hd;
       blit(c, sprite(e.type, team, 'shadow'), x + 18, y + 26, hd, .28);
       blit(c, sprite(e.type, team, 'body'), x, y, hd);
@@ -400,6 +400,7 @@ const Render = (() => {
       if ((sel || e.hp < e.maxhp * .98) && (e.done || e.kind === 'unit')) { const w = Math.max(20, e.r * 1.8), f = Math.max(0, e.hp / e.maxhp), yy = y - e.r - 9; c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - w / 2 - 1, yy - 1, w + 2, 5); c.fillStyle = f > .5 ? '#6fd47e' : f > .25 ? '#e0b030' : '#d9443a'; c.fillRect(x - w / 2, yy, w * f, 3); }
     }
     if (opt.fog) { c.imageSmoothingEnabled = true; c.drawImage(opt.fog, 0, 0, S.W, S.H); }
+    for (const [e, x, y, blip] of L.a) if (blip) { c.fillStyle = opt.color(e.owner); c.globalAlpha = .7 + .3 * Math.sin(T / 6); c.fillRect(x - 4, y - 4, 8, 8); c.globalAlpha = 1; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeRect(x - 4, y - 4, 8, 8); }
     if (opt.after) opt.after(c, T);
     c.restore();
     if (flash > 0) { c.fillStyle = `rgba(255,250,235,${flash})`; c.fillRect(0, 0, vw, vh); flash = Math.max(0, flash - .02); }

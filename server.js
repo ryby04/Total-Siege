@@ -7,35 +7,60 @@ const { WebSocketServer } = require('ws');
 const Sim = require('./sim.js');
 const PORT = +process.env.PORT || 8080, ROOT = __dirname, TICK_MS = 1000 / Sim.TPS;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
-const STATIC = new Set(['index.html', 'client.js', 'sim.js', 'maps.js', 'render.js', 'audio.js', 'tutorial.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png']);
+const STATIC = new Set(['index.html', 'client.js', 'sim.js', 'maps.js', 'render.js', 'audio.js', 'tutorial.js', 'fog.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png']);
 const server = http.createServer((req, res) => {
   let f = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '') || 'index.html';
   if (f === 'health') { res.writeHead(200); return res.end('ok'); }
   if (!STATIC.has(f)) { res.writeHead(404); return res.end('not found'); }
   fs.readFile(path.join(ROOT, f), (err, data) => { if (err) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(data); });
 });
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 * 1024 });
 const rooms = new Map();
+// Saved multiplayer games: kept in memory (room.resume) and, when the disk is writable, in ./saves/<CODE>.json.
+// Render's disk is ephemeral, so the host's browser also keeps a copy and can re-upload it to host the resumed game.
+const SAVE_DIR = process.env.SAVE_DIR || path.join(ROOT, 'saves');
+const saveFile = c => path.join(SAVE_DIR, String(c).replace(/[^A-Z0-9]/g, '') + '.json');
+function writeSave(sv) { try { fs.mkdirSync(SAVE_DIR, { recursive: true }); fs.writeFileSync(saveFile(sv.code), JSON.stringify(sv)); return true; } catch (e) { log('save to disk failed', e.message); return false; } }
+function readSave(c) { try { return validSave(JSON.parse(fs.readFileSync(saveFile(c), 'utf8'))); } catch (e) { return null; } }
+function validSave(sv) {
+  if (!sv || sv.v !== 1 || typeof sv.state !== 'string' || !Array.isArray(sv.slots) || sv.slots.length < 2 || sv.slots.length > 6) return null;
+  try { const S = Sim.deserialize(sv.state); if (S.players.length !== sv.slots.length || S.over) return null; } catch (e) { return null; }
+  return sv;
+}
 const log = (...a) => { if (!process.env.QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
-function code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = ''; for (let i = 0; i < 4; i++) c += A[crypto.randomInt(A.length)]; } while (rooms.has(c)); return c; }
+function code(want) { if (want && /^[A-Z0-9]{4,6}$/.test(want) && !rooms.has(want)) return want; const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = ''; for (let i = 0; i < 4; i++) c += A[crypto.randomInt(A.length)]; } while (rooms.has(c)); return c; }
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-function lobbyMsg(r) { return { t: 'lobby', room: r.code, host: r.host, map: r.map, state: r.state, slots: r.slots.map(s => ({ kind: s.kind, id: s.id, name: s.name, color: s.color, online: s.kind === 'human' ? !!(r.clients.get(s.id) || {}).ws : true })) }; }
+function lobbyMsg(r) { return { t: 'lobby', room: r.code, host: r.host, map: r.map, state: r.state, resume: r.resume ? { tick: r.resume.tick, map: r.resume.map, at: r.resume.at } : null, slots: r.slots.map(s => ({ kind: s.kind, id: s.id, name: s.name, color: s.color, wasHuman: !!s.wasHuman, online: s.kind === 'human' ? !!(r.clients.get(s.id) || {}).ws : true })) }; }
 const broadcast = (r, o) => { const s = JSON.stringify(o); for (const c of r.clients.values()) if (c.ws && c.ws.readyState === 1) c.ws.send(s); };
-const freeColor = r => Sim.COLORS.map(c => c.id).find(id => !r.slots.some(s => (s.kind === 'human' || s.kind === 'ai') && s.color === id));
-function newRoom() {
-  const r = { code: code(), host: null, clients: new Map(), slots: [], map: 'highlands', state: 'lobby', S: null, cmds: [], hashes: new Map(), timer: null, empty: 0, playerOf: new Map() };
+const occupied = s => s.kind === 'human' || s.kind === 'ai' || s.kind === 'reserved';
+const freeColor = r => Sim.COLORS.map(c => c.id).find(id => !r.slots.some(s => occupied(s) && s.color === id));
+function newRoom(want) {
+  const r = { code: code(want), resume: null, host: null, clients: new Map(), slots: [], map: 'highlands', state: 'lobby', S: null, cmds: [], hashes: new Map(), timer: null, empty: 0, playerOf: new Map() };
   const defaults = ['red', 'blue', 'yellow', 'green', 'purple', 'brown'];
   for (let i = 0; i < 6; i++) r.slots.push({ kind: i < 2 ? 'open' : i < 4 ? 'open' : 'closed', id: null, name: '', color: defaults[i] });
   rooms.set(r.code, r); return r;
 }
-function snap(r, c) { send(c.ws, { t: 'snap', state: Sim.serialize(r.S), tick: r.S.tick, you: r.playerOf.get(c.id) }); }
-function start(r) {
-  const occ = r.slots.filter(s => s.kind === 'human' || s.kind === 'ai'); if (occ.length < 2) return 'Need at least 2 players';
-  if (occ.some(s => s.kind === 'human' && !(r.clients.get(s.id) || {}).ws)) return 'A player is offline';
-  const cfg = { map: r.map, seed: crypto.randomInt(1, 65535), players: occ.map(s => ({ color: s.color, ai: s.kind === 'ai', name: s.kind === 'ai' ? 'AI' : s.name })) };
-  r.S = Sim.createGame(cfg); r.state = 'game'; r.cmds = []; r.hashes.clear(); r.playerOf.clear();
-  occ.forEach((s, i) => { if (s.kind === 'human') r.playerOf.set(s.id, i); });
-  for (const c of r.clients.values()) send(c.ws, { t: 'start', cfg, you: r.playerOf.get(c.id) });
+// a room waiting to resume a saved game: one slot per saved player, humans 'reserved' until they rejoin
+function resumeRoom(sv, want) {
+  const r = rooms.get(sv.code) && rooms.get(sv.code).resume ? rooms.get(sv.code) : newRoom(want || sv.code);
+  r.resume = sv; r.map = sv.map; r.state = 'lobby'; r.S = null;
+  r.slots = sv.slots.map(s => ({ kind: s.kind === 'ai' ? 'ai' : 'reserved', id: null, name: s.name || '', color: s.color, wasHuman: s.kind !== 'ai' }));
+  return r;
+}
+function saveGame(r) {
+  if (r.timer) { clearInterval(r.timer); r.timer = null; }
+  const players = r.S.players;
+  const sv = { v: 1, code: r.code, map: r.map, tick: r.S.tick, at: Date.now(), state: Sim.serialize(r.S), hostName: (r.clients.get(r.host) || {}).name || '',
+    slots: r.order.map((s, i) => ({ kind: players[i].ai ? 'ai' : 'human', name: s.name, color: s.color })) };
+  const disk = writeSave(sv);
+  // back to a resume lobby; clients keep their tokens so they slot straight back in
+  const ids = r.order.map(s => s.kind === 'human' ? s.id : null);
+  r.resume = sv; r.state = 'lobby'; r.S = null; r.cmds = []; r.hashes.clear(); r.playerOf.clear();
+  r.slots = sv.slots.map((s, i) => ({ kind: s.kind === 'ai' ? 'ai' : ids[i] && (r.clients.get(ids[i]) || {}).ws ? 'human' : 'reserved', id: ids[i], name: s.name, color: s.color, wasHuman: s.kind !== 'ai' }));
+  log('room', r.code, 'saved at tick', sv.tick, disk ? '(disk + memory)' : '(memory only)');
+  return sv;
+}
+function runLoop(r) {
   let next = Date.now() + TICK_MS;
   r.timer = setInterval(() => {
     let n = 0;
@@ -49,6 +74,28 @@ function start(r) {
     }
     if (n === 5) next = Date.now() + TICK_MS;
   }, 8);
+}
+function resume(r) {
+  if (r.slots.some(s => s.kind === 'reserved')) return 'Waiting for players to rejoin (or set their slot to AI)';
+  if (r.slots.some(s => s.kind === 'human' && !(r.clients.get(s.id) || {}).ws)) return 'A player is offline';
+  const S = Sim.deserialize(r.resume.state);
+  r.slots.forEach((s, i) => { S.players[i].ai = s.kind === 'ai'; });
+  r.S = S; r.state = 'game'; r.cmds = []; r.hashes.clear(); r.playerOf.clear(); r.order = r.slots.slice();
+  r.slots.forEach((s, i) => { if (s.kind === 'human') r.playerOf.set(s.id, i); });
+  for (const c of r.clients.values()) snap(r, c);
+  r.resume = null; runLoop(r);
+  log('room', r.code, 'resumed at tick', S.tick);
+  broadcast(r, lobbyMsg(r));
+}
+function snap(r, c) { send(c.ws, { t: 'snap', state: Sim.serialize(r.S), tick: r.S.tick, you: r.playerOf.get(c.id) }); }
+function start(r) {
+  const occ = r.slots.filter(s => s.kind === 'human' || s.kind === 'ai'); if (occ.length < 2) return 'Need at least 2 players';
+  if (occ.some(s => s.kind === 'human' && !(r.clients.get(s.id) || {}).ws)) return 'A player is offline';
+  const cfg = { map: r.map, seed: crypto.randomInt(1, 65535), players: occ.map(s => ({ color: s.color, ai: s.kind === 'ai', name: s.kind === 'ai' ? 'AI' : s.name })) };
+  r.S = Sim.createGame(cfg); r.order = occ.slice(); r.resume = null; r.state = 'game'; r.cmds = []; r.hashes.clear(); r.playerOf.clear();
+  occ.forEach((s, i) => { if (s.kind === 'human') r.playerOf.set(s.id, i); });
+  for (const c of r.clients.values()) send(c.ws, { t: 'start', cfg, you: r.playerOf.get(c.id) });
+  runLoop(r);
   log('room', r.code, 'started', cfg.map, occ.length, 'players');
   broadcast(r, lobbyMsg(r));
 }
@@ -58,10 +105,23 @@ wss.on('connection', ws => {
     let m; try { m = JSON.parse(buf); } catch (e) { return; }
     if (m.t === 'hello') {
       const name = String(m.name || 'Player').slice(0, 14);
-      if (!m.room) { r = newRoom(); }
-      else { r = rooms.get(String(m.room).toUpperCase()); if (!r) return send(ws, { t: 'err', msg: 'Room not found' }); }
+      const want = m.room ? String(m.room).toUpperCase() : null;
+      if (want) r = rooms.get(want);
+      if (!r && want) { const sv = readSave(want); if (sv) { r = resumeRoom(sv); log('room', r.code, 'restored from disk'); } }
+      if (!r && m.resume) { const sv = validSave(m.resume); if (!sv) return send(ws, { t: 'err', msg: 'That save file is not valid' }); r = resumeRoom(sv, sv.code); writeSave(Object.assign({}, sv, { code: r.code })); r.resume.code = r.code; log('room', r.code, 'resume uploaded by', name); }
+      if (!r && !want) r = newRoom();
+      if (!r) return send(ws, { t: 'err', msg: 'Room not found' });
       const old = m.token && [...r.clients.values()].find(c => c.token === m.token);
-      if (old) { me = old; if (me.ws && me.ws !== ws) try { me.ws.close(); } catch (e) { } me.ws = ws; log('room', r.code, 'reconnect', me.name); }
+      if (old) { me = old; if (me.ws && me.ws !== ws) try { me.ws.close(); } catch (e) { } me.ws = ws; log('room', r.code, 'reconnect', me.name); const rs = r.resume && r.slots.find(s => s.id === me.id && s.kind === 'reserved'); if (rs) rs.kind = 'human'; }
+      else if (r.resume) {
+        // rejoining a saved game: same name gets its old colour slot, otherwise the first free one
+        const res = r.slots.filter(s => s.kind === 'reserved');
+        const slot = res.find(s => s.name.toLowerCase() === name.toLowerCase() && !s.id) || res.find(s => s.name.toLowerCase() === name.toLowerCase()) || res.find(s => !s.id) || res[0];
+        if (!slot) return send(ws, { t: 'err', msg: 'Every seat in this saved game is taken' });
+        me = { id: crypto.randomUUID(), token: crypto.randomBytes(12).toString('hex'), name, ws };
+        r.clients.set(me.id, me); slot.kind = 'human'; slot.id = me.id;
+        log('room', r.code, 'rejoin saved game', name, slot.color);
+      }
       else {
         if (r.state !== 'lobby') return send(ws, { t: 'err', msg: 'Game already in progress' });
         const slot = r.slots.find(s => s.kind === 'open'); if (!slot) return send(ws, { t: 'err', msg: 'Room is full' });
@@ -71,6 +131,8 @@ wss.on('connection', ws => {
         if (!r.host) r.host = me.id;
         log('room', r.code, 'join', name);
       }
+      // the saved game's host gets host back when they return; otherwise the first player in keeps it
+      if (m.resume || !r.host || !r.clients.has(r.host) || (r.resume && r.resume.hostName && r.resume.hostName.toLowerCase() === me.name.toLowerCase())) r.host = me.id;
       send(ws, { t: 'welcome', room: r.code, token: me.token, id: me.id });
       broadcast(r, lobbyMsg(r));
       if (r.state !== 'lobby' && r.S) snap(r, me);
@@ -81,6 +143,14 @@ wss.on('connection', ws => {
     if (m.t === 'cmd' && r.state === 'game') { const p = r.playerOf.get(me.id); if (p == null || !m.c || typeof m.c !== 'object') return; const c = Object.assign({}, m.c, { p }); if (r.cmds.length < 400) r.cmds.push(c); }
     else if (m.t === 'hash' && r.S) { const h = r.hashes.get(m.n); if (h != null && h !== m.h) { log('room', r.code, 'desync', me.name, 'tick', m.n, '-> snapshot'); snap(r, me); } }
     else if (m.t === 'resync' && r.S) snap(r, me);
+    else if (m.t === 'save' && isHost && r.state === 'game' && r.S) { const sv = saveGame(r); send(ws, { t: 'savefile', data: sv }); broadcast(r, { t: 'saved', room: r.code, by: me.name, tick: sv.tick }); broadcast(r, lobbyMsg(r)); }
+    else if (r.state === 'lobby' && r.resume) {
+      const mine = r.slots.find(s => s.id === me.id);
+      if (m.t === 'color' && mine) { const want = r.slots.find(s => s.kind === 'reserved' && s.color === m.color); if (want) { want.kind = 'human'; want.id = me.id; mine.kind = 'reserved'; mine.id = null; } }
+      else if (m.t === 'slot' && isHost) { const s = r.slots[m.i]; if (s && s.wasHuman && s.kind !== 'human') s.kind = s.kind === 'reserved' ? 'ai' : 'reserved'; }
+      else if (m.t === 'start' && isHost) { const err = resume(r); if (err) send(ws, { t: 'err', msg: err }); return; }
+      broadcast(r, lobbyMsg(r));
+    }
     else if (r.state === 'lobby') {
       if (m.t === 'color') { const mine = r.slots.find(s => s.id === me.id); if (mine && Sim.COLORS.some(c => c.id === m.color) && !r.slots.some(s => s !== mine && (s.kind === 'human' || s.kind === 'ai') && s.color === m.color)) mine.color = m.color; }
       else if (m.t === 'map' && isHost && Sim.Maps.MAPS.some(x => x.id === m.map)) r.map = m.map;
@@ -91,10 +161,11 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => {
     if (!r || !me || me.ws !== ws) return; me.ws = null;
-    if (r.state === 'lobby') { const s = r.slots.find(x => x.id === me.id); if (s) { s.kind = 'open'; s.id = null; s.name = ''; } r.clients.delete(me.id); if (r.host === me.id) r.host = (r.clients.keys().next().value) || null; }
+    if (r.state === 'lobby' && r.resume) { const s = r.slots.find(x => x.id === me.id); if (s && s.kind === 'human') s.kind = 'reserved'; }
+    else if (r.state === 'lobby') { const s = r.slots.find(x => x.id === me.id); if (s) { s.kind = 'open'; s.id = null; s.name = ''; } r.clients.delete(me.id); if (r.host === me.id) r.host = (r.clients.keys().next().value) || null; }
     broadcast(r, lobbyMsg(r));
   });
 });
-setInterval(() => { for (const [k, r] of rooms) { const any = [...r.clients.values()].some(c => c.ws); r.empty = any ? 0 : r.empty + 1; if (r.empty > 60) { if (r.timer) clearInterval(r.timer); rooms.delete(k); log('room', k, 'closed (empty)'); } } }, 10000);
+setInterval(() => { for (const [k, r] of rooms) { const any = [...r.clients.values()].some(c => c.ws); r.empty = any ? 0 : r.empty + 1; if (r.empty > (r.resume ? 2160 : 60)) { if (r.timer) clearInterval(r.timer); rooms.delete(k); log('room', k, 'closed (empty)'); } } }, 10000);
 setInterval(() => { for (const ws of wss.clients) { try { ws.ping(); } catch (e) { } } }, 25000);
 server.listen(PORT, () => log('Total Siege server on :' + PORT));
