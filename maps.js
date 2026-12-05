@@ -476,8 +476,31 @@
       if (type[Math.floor(y / TS) * tw + Math.floor(x / TS)] !== 0 || !free(x, y, starts, px(450))) continue;
       if (addRes(vents, x, y)) k++;
     }
+    // Classic rolling maps weren't authored as cliff courses. Soften land-to-land
+    // slopes vehicles cannot climb so units don't stutter or jitter on ordinary hills.
+    if (!def.layout) {
+      const maxDh = 0.12;
+      for (let iter = 0; iter < 10; iter++) {
+        for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+          const i = idx(tx, ty);
+          if (type[i] !== 0) continue;
+          for (const [dx, dy] of [[1, 0], [0, 1]]) {
+            const nx = tx + dx, ny = ty + dy;
+            if (!inB(nx, ny)) continue;
+            const j = idx(nx, ny);
+            if (type[j] !== 0) continue;
+            const dh = height[i] - height[j];
+            if (Math.abs(dh) <= maxDh) continue;
+            const adj = (Math.abs(dh) - maxDh) * 0.5;
+            if (dh > 0) { height[i] -= adj; height[j] += adj; }
+            else { height[i] += adj; height[j] -= adj; }
+          }
+        }
+      }
+    }
+
     const feats = [];
-    const featMax = def.theme === 'metal' ? Math.round(700 * Math.max(1, area)) : def.id === 'training' ? 120 : Math.round(900 * Math.max(1, area));
+    const featMax = def.id === 'training' ? 120 : Math.min(360, Math.round((def.theme === 'metal' ? 140 : 160) * Math.max(1, sc)));
     const startClear = def.id === 'training' ? 180 : px(260);
     const featTries = Math.round(3200 * Math.max(1, area));
     for (let j = 0; j < featTries && feats.length < featMax; j++) {

@@ -122,6 +122,20 @@
   function rnd(S) { let t = (S.rng += 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const DIFFS = ['easy', 'medium', 'hard'];
   function normDiff(d) { d = String(d || 'medium').toLowerCase(); return d === 'easy' || d === 'hard' ? d : 'medium'; }
+  function normTeam(v, i) { if (v == null || v === '') return (i | 0) + 1; const n = v | 0; return Math.max(1, Math.min(6, n)); }
+  function allied(S, a, b) {
+    if (a === b) return true;
+    const pa = S.players[a], pb = S.players[b];
+    return !!(pa && pb && pa.team != null && pb.team != null && pa.team === pb.team);
+  }
+  function uniqueColors(pl, n) {
+    const used = new Set();
+    for (let i = 0; i < n; i++) {
+      let id = pl[i].color;
+      if (!COLORS.some(c => c.id === id) || used.has(id)) id = (COLORS.find(c => !used.has(c.id)) || COLORS[i % COLORS.length]).id;
+      pl[i].color = id; used.add(id);
+    }
+  }
   const hyp = Math.hypot;
   function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) <= k ? b : a + Math.sign(d) * k; }
   function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); }
@@ -131,6 +145,8 @@
     let pl = cfg.players;
     if (typeof pl === 'number') { const humans = cfg.humans || [0]; pl = []; for (let i = 0; i < cfg.players; i++) pl.push({ color: COLORS[(i + 3) % 6].id, ai: !humans.includes(i), name: '' }); }
     const n = Math.max(2, Math.min(6, pl.length));
+    uniqueColors(pl, n);
+    for (let i = 0; i < n; i++) pl[i].team = normTeam(pl[i].team, i);
     const map = Maps.genMap(cfg.map || 'highlands', n, cfg.seed || 1, { world: cfg.world });
     const endMode = (cfg.endMode === 'anni' || cfg.endMode === 'annihilation') ? 'anni' : 'commander';
     const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0, endMode, world: map.W }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
@@ -144,7 +160,7 @@
       const st = map.starts[i];
       const diff = normDiff(pl[i].diff);
       const wave0 = diff === 'easy' ? 14 : diff === 'hard' ? 5 : 8;
-      S.players.push({ id: i, color: c.c, colorId: c.id, name: pl[i].name || c.n, ai: !!pl[i].ai, passive: !!pl[i].passive, diff, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
+      S.players.push({ id: i, color: c.c, colorId: c.id, team: pl[i].team, name: pl[i].name || c.n, ai: !!pl[i].ai, passive: !!pl[i].passive, diff, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
         im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: wave0, aiT: 0, form: 0 });
     }
     for (const p of S.players) {
@@ -395,7 +411,7 @@
   function findTarget(S, e, wp, range) {
     let best = null, bs = 1e9; const dom = (WT[wp.type] && WT[wp.type].dom) || ['ground', 'naval', 'air', 'sub'];
     query(S, e.x, e.y, range + 40, t => {
-      if (t.owner === e.owner || t.dead || t.carried || t.cloak || (D[t.type] && D[t.type].mine)) return;
+      if (allied(S, t.owner, e.owner) || t.dead || t.carried || t.cloak || (D[t.type] && D[t.type].mine)) return;
       const d = hyp(t.x - e.x, t.y - e.y) - t.r; if (d > range) return;
       if (!dom.includes(domainOf(S, t))) return;
       if (!canSee(S, e, t)) return;
@@ -581,7 +597,7 @@
         });
         break;
       }
-      case 'attack': { const t = S.byId.get(c.target); if (!t || t.dead || t.owner === c.p) return; for (const e of units()) if (D[e.type].weapons.length || D[e.type].kamikaze) give(e, { t: 'attack', id: t.id }, c.qd); break; }
+      case 'attack': { const t = S.byId.get(c.target); if (!t || t.dead || allied(S, t.owner, c.p)) return; for (const e of units()) if (D[e.type].weapons.length || D[e.type].kamikaze) give(e, { t: 'attack', id: t.id }, c.qd); break; }
       case 'build': {
         const e = own(c.id); if (!e || !canBuild(e, c.b)) return;
         const s = siteFor(S, c.b, c.x, c.y); if (!s || !canPlace(S, c.b, s.x, s.y)) return;
@@ -600,13 +616,13 @@
       }
       case 'capture': {
         const t = S.byId.get(c.target);
-        if (!t || t.owner === c.p || !canCapture(t)) return;
+        if (!t || allied(S, t.owner, c.p) || !canCapture(t)) return;
         for (const e of units()) if (e.type === 'commander') give(e, { t: 'capture', id: t.id }, c.qd);
         break;
       }
       case 'overload': {
         const t = c.target ? S.byId.get(c.target) : null;
-        if (t && (t.dead || t.owner === c.p || t.carried)) return;
+        if (t && (t.dead || allied(S, t.owner, c.p) || t.carried)) return;
         for (const e of units()) if (e.type === 'commander') give(e, t ? { t: 'overload', id: t.id } : { t: 'overload', x: c.x, y: c.y }, c.qd);
         break;
       }
@@ -768,7 +784,7 @@
     const dealt = Math.min(Math.max(0, t.hp), dmg);
     t.hp -= dmg; t.lastHit = S.tick; t.lastFrom = from;
     if (atk) t.lastAtk = atk.id;
-    if (atk && atk.kind === 'unit' && atk.owner !== t.owner) grantXp(S, atk, dealt);
+    if (atk && atk.kind === 'unit' && !allied(S, atk.owner, t.owner)) grantXp(S, atk, dealt);
   }
   function weapons(S, e, forced) {
     const d = D[e.type]; if (!d.weapons.length || e.carried) return;
@@ -892,7 +908,7 @@
     const reach = Math.max(300, ...d.weapons.map(w => w.range + 80));
     let best = null, bs = 1e9;
     query(S, t.x, t.y, reach, en => {
-      if (en.owner === e.owner || en.dead || en.carried) return;
+      if (allied(S, en.owner, e.owner) || en.dead || en.carried) return;
       if (!d.weapons.some(w => canHit(S, w, en))) return;
       const dd = hyp(en.x - t.x, en.y - t.y);
       if (dd > reach) return;
@@ -908,7 +924,7 @@
   }
   function packEx(arr) { let s = ''; for (let i = 0; i < arr.length; i++) s += arr[i] ? '1' : '0'; return s.replace(/(.)\1*/g, r => r.length + r[0] + ','); }
   function unpackEx(arr, str) { if (!str || !arr) return; let i = 0; for (const tok of str.split(',')) { if (!tok) continue; const n = parseInt(tok.slice(0, -1), 10), v = tok[tok.length - 1] === '1' ? 1 : 0; for (let k = 0; k < n && i < arr.length; k++) arr[i++] = v; } }
-  function alliedVis(S, me, o) { return o === me || (S.players[me] && S.players[o] && S.players[me].team != null && S.players[me].team === S.players[o].team); }
+  function alliedVis(S, me, o) { return allied(S, me, o); }
   function explore(S) {
     const m = S.map, N = m.tw * m.th;
     for (const p of S.players) {
@@ -957,7 +973,7 @@
       } else if (o.t === 'overload') {
         const t = o.id ? S.byId.get(o.id) : null;
         const tx = t ? t.x : o.x, ty = t ? t.y : o.y;
-        if (tx == null || (t && (t.dead || t.carried || t.owner === e.owner))) setOrder(e, null);
+        if (tx == null || (t && (t.dead || t.carried || allied(S, t.owner, e.owner)))) setOrder(e, null);
         else if (hyp(tx - e.x, ty - e.y) > OVER_RANGE) travel(S, e, tx, ty);
         else {
           e.path = null;
@@ -968,7 +984,7 @@
           else {
             pl.e -= OVER_E; pl._se = (pl._se || 0) + OVER_E; e.ocd = S.tick + OVER_CD; e.cloak = 0;
             query(S, tx, ty, OVER_AOE + 30, q => {
-              if (q.dead || q.carried || q.owner === e.owner) return;
+              if (q.dead || q.carried || allied(S, q.owner, e.owner)) return;
               const dd = hyp(q.x - tx, q.y - ty) - q.r * 0.5; if (dd > OVER_AOE) return;
               damage(S, q, vetDmg(e, OVER_DMG * Math.max(0.35, 1 - Math.max(0, dd) / OVER_AOE)), e.owner, e);
             });
@@ -978,7 +994,7 @@
         }
       } else if (o.t === 'capture') {
         const t = S.byId.get(o.id);
-        if (!t || t.owner === e.owner || !canCapture(t) || e.type !== 'commander') setOrder(e, null);
+        if (!t || allied(S, t.owner, e.owner) || !canCapture(t) || e.type !== 'commander') setOrder(e, null);
         else if (hyp(t.x - e.x, t.y - e.y) > captureRange(t)) {
           if (t.cap && t.cap.p === e.owner) t.cap.hot = S.tick;
           travel(S, e, t.x, t.y);
@@ -1083,7 +1099,7 @@
       p.t++;
       if (p.k === 'nuke') {
         let intercepted = false;
-        for (const a of S.ents) if (a.type === 'antinuke' && a.done && a.owner !== p.o && a.stock >= 1 && hyp(p.tx - a.x, p.ty - a.y) < D.antinuke.shield && hyp(p.x - a.x, p.y - a.y) < D.antinuke.shield) {
+        for (const a of S.ents) if (a.type === 'antinuke' && a.done && !allied(S, a.owner, p.o) && a.stock >= 1 && hyp(p.tx - a.x, p.ty - a.y) < D.antinuke.shield && hyp(p.x - a.x, p.y - a.y) < D.antinuke.shield) {
           a.stock--; intercepted = true; S.fx.push({ k: 'intercept', x: p.x, y: p.y, x2: a.x, y2: a.y, t: S.tick }); break;
         }
         if (intercepted) continue;
@@ -1100,7 +1116,7 @@
         else {
           let hit = null;
           if (t && !t.dead && hyp(t.x - p.tx, t.y - p.ty) < t.r + 6) hit = t;
-          else query(S, p.tx, p.ty, 30, q => { if (!hit && q.owner !== p.o && !q.dead && hyp(q.x - p.tx, q.y - p.ty) < q.r + 4 && p.dom.includes(domainOf(S, q))) hit = q; });
+          else query(S, p.tx, p.ty, 30, q => { if (!hit && !allied(S, q.owner, p.o) && !q.dead && hyp(q.x - p.tx, q.y - p.ty) < q.r + 4 && p.dom.includes(domainOf(S, q))) hit = q; });
           if (hit) { const atk = p.sid ? S.byId.get(p.sid) : null; damage(S, hit, p.dmg, p.o, atk && !atk.dead ? atk : null); }
         }
         S.fx.push({ k: 'hit', w: p.k, x: p.tx, y: p.ty, aoe: p.aoe, t: S.tick, water: isWater(S, p.tx, p.ty) });
@@ -1217,7 +1233,7 @@
       const C = { enemyAir: 0, enemyNuke: false };
       for (const k of Object.keys(D)) { C[k] = 0; C[k + '_n'] = 0; }
       for (const e of mine) C[e.type]++;
-      for (const e of S.ents) if (e.owner !== pl.id) { if (e.cls === 'air' && D[e.type].weapons.length) C.enemyAir++; if (e.type === 'nuke') C.enemyNuke = true; }
+      for (const e of S.ents) if (!allied(S, e.owner, pl.id)) { if (e.cls === 'air' && D[e.type].weapons.length) C.enemyAir++; if (e.type === 'nuke') C.enemyNuke = true; }
       const sc = (S.W || 2800) / 2800;
       C.shipyard_ok = !!findSite(S, 'shipyard', pl.sx, pl.sy, 650 * sc);
       const cons = mine.filter(e => e.kind === 'unit' && D[e.type].W);
@@ -1256,7 +1272,7 @@
           const maxBt = df === 'easy' ? 2500 : df === 'hard' ? 8000 : 4000;
           let best = null, bs = 1e9;
           for (const en of S.ents) {
-            if (en.owner === pl.id || !canCapture(en)) continue;
+            if (allied(S, en.owner, pl.id) || !canCapture(en)) continue;
             const bt = D[en.type].bt || 400; if (bt > maxBt) continue;
             const dd = hyp(en.x - cm.x, en.y - cm.y); if (dd > reach) continue;
             const sc = dd + bt * 0.05; if (sc < bs) { bs = sc; best = en; }
@@ -1266,7 +1282,7 @@
       }
       // nukes
       for (const s of mine) if (s.type === 'nuke' && s.stock >= 1) {
-        let tg = null, bd = 1e9; for (const e of S.ents) if (e.owner !== pl.id && e.kind === 'building' && e.done) { const d = hyp(e.x - s.x, e.y - s.y); if (d < bd) { bd = d; tg = e; } }
+        let tg = null, bd = 1e9; for (const e of S.ents) if (!allied(S, e.owner, pl.id) && e.kind === 'building' && e.done) { const d = hyp(e.x - s.x, e.y - s.y); if (d < bd) { bd = d; tg = e; } }
         if (tg) out.push({ t: 'nuke', p: pl.id, id: s.id, x: tg.x, y: tg.y });
       }
       // attack waves
@@ -1275,7 +1291,7 @@
       const army = mine.filter(e => e.kind === 'unit' && !D[e.type].W && !D[e.type].carry && e.type !== 'peregrine' && !e.order);
       for (const sc of mine) if (sc.type === 'peregrine' && !sc.order) { const sp = S.spots[Math.floor(rnd(S) * S.spots.length)]; out.push({ t: 'move', p: pl.id, ids: [sc.id], x: sp.x, y: sp.y }); }
       if (army.length >= pl.wave) {
-        const foes = S.players.filter(q => q.alive && q.id !== pl.id);
+        const foes = S.players.filter(q => q.alive && !allied(S, q.id, pl.id));
         let tgt = null;
         if (!foes.length) continue;
         if (df === 'easy') tgt = foes[Math.floor(rnd(S) * foes.length)];
@@ -1375,7 +1391,7 @@
       else if (r.fac) { const fc = r.fac; if (!fc.queue.length || fc.dead) continue; fc.qp += f; if (fc.qp >= 0.9999) { const typ = fc.queue.shift(); fc.qp = 0; spawnUnit(S, fc, typ); if (fc.rep) fc.queue.push(typ); } }
       else if (r.stockOf) { const s = r.stockOf; s.sp += f; if (s.sp >= 1) { s.sp = 0; s.stock++; S.fx.push({ k: 'stock', x: s.x, y: s.y, o: s.owner, t: S.tick }); } }
       else if (r.cap) {
-        const t = r.cap; if (t.dead || t.owner === r.p || !t.cap) continue;
+        const t = r.cap; if (t.dead || allied(S, t.owner, r.p) || !t.cap) continue;
         t.cap.v = Math.min(1, (t.cap.v || 0) + r.frac * k); t.cap.hot = S.tick;
         if (t.cap.v >= 1) finishCapture(S, t, r.p);
       }
@@ -1425,7 +1441,7 @@
       if (d.mine) {
         let hit = false;
         query(S, e.x, e.y, d.mine.r + 30, q => {
-          if (!hit && q !== e && !q.dead && !q.carried && q.owner !== e.owner && q.kind === 'unit' && hyp(q.x - e.x, q.y - e.y) < d.mine.r + q.r) hit = true;
+          if (!hit && q !== e && !q.dead && !q.carried && !allied(S, q.owner, e.owner) && q.kind === 'unit' && hyp(q.x - e.x, q.y - e.y) < d.mine.r + q.r) hit = true;
         });
         if (hit) { blast(S, e.x, e.y, d.mine.r, d.mine.dmg, e.owner, false); e.hp = 0; e.noWreck = 1; }
       }
@@ -1448,7 +1464,7 @@
       for (const e of S.ents) if (!e.dead && e.hp <= 0) {
         const d = D[e.type];
         const atk = e.lastAtk ? S.byId.get(e.lastAtk) : null;
-        if (atk && !atk.dead && atk.owner !== e.owner && atk.kind === 'unit' && S.players[e.owner] && S.players[e.owner].alive && e.lastHit && S.tick - e.lastHit <= 120)
+        if (atk && !atk.dead && !allied(S, atk.owner, e.owner) && atk.kind === 'unit' && S.players[e.owner] && S.players[e.owner].alive && e.lastHit && S.tick - e.lastHit <= 120)
           grantXp(S, atk, Math.max(40, (d.cost && d.cost[0]) || 40));
         e.dead = true; died = any = true;
         if (e.kind === 'building') markOcc(S, e, 0);
@@ -1468,9 +1484,17 @@
           for (const p of S.players) if (p.alive && !S.ents.some(e => e.owner === p.id && !e.dead)) p.alive = false;
         }
         const alive = S.players.filter(p => p.alive);
-        const humans = S.players.filter(p => !p.ai);
-        if (alive.length <= 1) { S.over = true; S.winner = alive.length ? alive[0].id : -1; }
-        else if (humans.length && humans.every(h => !h.alive)) { S.over = true; S.winner = -1; }
+        const teamsAlive = new Set(alive.map(p => p.team));
+        if (teamsAlive.size <= 1) {
+          S.over = true;
+          S.winner = alive.length ? alive[0].id : -1;
+          S.winnerTeam = alive.length ? alive[0].team : -1;
+        } else {
+          const humanTeams = new Set(S.players.filter(p => !p.ai).map(p => p.team));
+          if (humanTeams.size && ![...humanTeams].some(tm => teamsAlive.has(tm))) {
+            S.over = true; S.winner = -1; S.winnerTeam = -1;
+          }
+        }
       }
     }
     if (S.tick % 15 === 0) S.fx = S.fx.filter(f => S.tick - f.t < 45);
@@ -1588,6 +1612,8 @@
       p.diff = normDiff(p.diff);
       const col = COLORS.find(k => k.id === p.colorId) || COLORS.find(k => k.id === p.color);
       if (col) { p.color = col.c; p.colorId = col.id; }
+      if (p.team == null || p.team === '') p.team = normTeam(null, p.id);
+      else p.team = normTeam(p.team, p.id);
       if (p.form == null) p.form = 0;
       if (typeof p.explored === 'string') { const buf = new Uint8Array(N); unpackEx(buf, p.explored); p.explored = buf; }
       else if (p.explored && !(p.explored instanceof Uint8Array)) { const buf = new Uint8Array(N); for (let i = 0; i < N; i++) buf[i] = p.explored[i] ? 1 : 0; p.explored = buf; }
@@ -1596,7 +1622,7 @@
   }
   function hash(S) {
     let h = 2166136261 >>> 0; const mix = v => { h = Math.imul(h ^ (Math.round(v * 16) | 0), 16777619) >>> 0; };
-    mix(S.tick); mix(S.rng); mix(S.speed || 1); mix(S.endMode === 'anni' ? 2 : 1); mix(S.W || 0); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); mix(e.xp || 0); mix(e.rank || 0); mix(e.fire == null ? 2 : e.fire); mix(e.stance == null ? 1 : e.stance); mix(e.rep || 0); mix(e.form || 0); } for (const p of S.players) { mix(p.m); mix(p.e); mix(p.form || 0); }
+    mix(S.tick); mix(S.rng); mix(S.speed || 1); mix(S.endMode === 'anni' ? 2 : 1); mix(S.W || 0); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); mix(e.xp || 0); mix(e.rank || 0); mix(e.fire == null ? 2 : e.fire); mix(e.stance == null ? 1 : e.stance); mix(e.rep || 0); mix(e.form || 0); } for (const p of S.players) { mix(p.m); mix(p.e); mix(p.form || 0); mix(p.team || 0); }
     return h;
   }
   function metalOf(S, e) {
@@ -1621,6 +1647,6 @@
     const c = selCategory(type), d = D[type];
     return !!d && (c === 'vehicles' || c === 'bots') && !d.W;
   }
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit, heightAt, elevBonus, rangeOf, sightOf, ridgeBlocked, canSee, climbOk, climbMax, CLIMB_VEH, CLIMB_BOT, ELEV_REF, ELEV_MAX, markSight };
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, normTeam, allied, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit, heightAt, elevBonus, rangeOf, sightOf, ridgeBlocked, canSee, climbOk, climbMax, CLIMB_VEH, CLIMB_BOT, ELEV_REF, ELEV_MAX, markSight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -264,12 +264,17 @@ body:has(#bot.cap) #build{padding-bottom:var(--hud-bot, var(--bot))}
 #soloDiff .airow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#1d201b;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;padding:8px}
 #soloDiff .airow b{min-width:64px}
 #soloDiff .ob{min-height:44px;min-width:72px;font-size:13px}
+#soloTeam{width:100%;max-width:640px}
+#soloDiff .airow .sws{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#soloDiff .airow .sw{width:28px;height:28px;min-width:28px;padding:0;border-radius:3px}
+#soloDiff .airow .tl,#soloTeam .tl{opacity:.7;font-size:11px;margin-left:4px}
+#soloDiff .airow [data-team],#soloTeam [data-team]{min-height:40px;min-width:40px;padding:0 6px;font-size:12px}
 
 
 @media (orientation:portrait) and (max-width:999px){
-#sSolo .maps,#sLobby .maps{grid-template-columns:repeat(3,1fr);gap:4px;max-width:100%}
-#sSolo .mapc,#sLobby .mapc{padding:3px}
-#sSolo .mapc canvas,#sLobby .mapc canvas{aspect-ratio:1}
+#sSolo .maps,#sLobby .maps{grid-template-columns:repeat(3,1fr);gap:3px;max-width:100%}
+#sSolo .mapc,#sLobby .mapc{padding:2px}
+#sSolo .mapc canvas,#sLobby .mapc canvas{aspect-ratio:1;max-height:78px;width:100%;object-fit:cover}
 #sSolo .mapc b,#sLobby .mapc b{font-size:10px;margin-top:2px;line-height:1.15}
 #sSolo .mapc small,#sLobby .mapc small{font-size:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2}
 }
@@ -353,6 +358,7 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="maps" id="soloMaps"></div>
   <div class="row2" id="soloN"></div>
   <div class="row2" id="soloCol"></div>
+  <div class="row2" id="soloTeam"></div>
   <div id="soloDiff"></div>
   <div class="row2" id="soloEnd"></div>
   <button class="ob bigb go" id="soloGo">DEPLOY</button>

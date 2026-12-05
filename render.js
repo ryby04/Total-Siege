@@ -185,11 +185,31 @@ const Render = (() => {
     metal: { low: [56, 64, 74], mid: [118, 126, 136], high: [176, 182, 190], cliff: [48, 52, 60], shore: [92, 86, 80], deep: [36, 32, 28], shallow: [70, 58, 48] },
     alpine: { low: [62, 88, 56], mid: [124, 126, 108], high: [188, 188, 182], cliff: [128, 124, 118], shore: [140, 150, 140], deep: [22, 46, 58], shallow: [52, 92, 96] }
   };
-  let terrain = null, tctx = null, TSC = 0.5, noiseTex = null, curMap = null, lavaMask = null;
+  let terrain = null, tctx = null, terrainBase = null, TSC = 0.5, noiseTex = null, curMap = null, lavaMask = null;
+  const bakedIds = new Set();
+  const TSC_CAP = 1600;
   function noise256() { if (noiseTex) return noiseTex; noiseTex = new Float32Array(256 * 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { let v = 0, a = .5, f = 1 / 32, n = 0; for (let o = 0; o < 4; o++) { const fx = x * f, fy = y * f, p = 256 * f; v += a * Sim.Maps.vnoise(fx % p, fy % p, 99 + o); n += a; a *= .5; f *= 2; } noiseTex[y * 256 + x] = v / n; } return noiseTex; }
+
+  // World-space grain so close zoom does not show the old 256/3 pixel wrap as a grid.
+  function nWorld(wx, wy, salt) {
+    let n = Math.imul((wx * 8) | 0, 374761 + salt) ^ Math.imul((wy * 8) | 0, 668265 + salt * 13);
+    n = Math.imul(n ^ (n >>> 15), 2246822519);
+    return (n >>> 0) / 4294967296;
+  }  const TSC_HI = 1, TILE_WORLD = 512, HI_MAX = 16;
+  let hiTiles = new Map(), hiOrder = [], paintW = null, paintH = null, paintType = null, paintTheme = null, paintSea = 0;
+  function releaseTerrain() {
+    const drop = c => { if (!c) return; try { c.width = 0; c.height = 0; } catch (e) {} };
+    drop(terrain); drop(terrainBase); drop(lavaMask);
+    for (const t of hiTiles.values()) drop(t.c);
+    terrain = tctx = terrainBase = lavaMask = curMap = null; bakedIds.clear();
+    hiTiles.clear(); hiOrder = []; paintW = paintH = paintType = paintTheme = null;
+  }
   function buildTerrain(S) {
     const m = S.map; curMap = m; const th = THEMES[m.theme] || THEMES.temperate, W = m.W, H = m.H;
-    const cw = Math.round(W * TSC), ch = Math.round(H * TSC); terrain = mk(cw, ch); tctx = terrain.getContext('2d');
+    TSC = Math.min(0.5, TSC_CAP / Math.max(W, H, 1));
+    const cw = Math.round(W * TSC), ch = Math.round(H * TSC);
+    releaseTerrain(); curMap = m;
+    terrain = mk(cw, ch); tctx = terrain.getContext('2d');
     const img = tctx.createImageData(cw, ch), px = img.data, nz = noise256(), tw = m.tw, thh = m.th, ts = m.ts;
     const sea = { temperate: .30, tropical: .42, arctic: .31 }[m.theme] || 0;
     const wt = new Float32Array(tw * thh), ct = new Float32Array(tw * thh), lt = new Float32Array(tw * thh);
@@ -198,7 +218,7 @@ const Render = (() => {
     lavaMask = mk(cw / 2, ch / 2); const lm = lavaMask.getContext('2d'), limg = lm.createImageData(lavaMask.width, lavaMask.height);
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
       const wx = x / TSC, wy = y / TSC, fx = wx / ts - .5, fy = wy / ts - .5;
-      const n1 = nz[((y * 3) & 255) * 256 + ((x * 3) & 255)], n2 = nz[((y >> 1) & 255) * 256 + ((x >> 1) & 255)], n3 = nz[((y * 9 + 7) & 255) * 256 + ((x * 9 + 3) & 255)];
+      const n1 = nWorld(wx, wy, 1), n2 = nWorld(wx * 0.5, wy * 0.5, 2), n3 = nWorld(wx * 1.7, wy * 1.7, 3);
       let h = bil(m.height, fx, fy) + (n2 - .5) * .08 + (n1 - .5) * .03;
       const hx = bil(m.height, fx + .25, fy) - bil(m.height, fx - .25, fy), hy = bil(m.height, fx, fy + .25) - bil(m.height, fx, fy - .25);
       const cw_ = bil(ct, fx, fy), wtv = bil(wt, fx, fy), lv = bil(lt, fx, fy);
@@ -259,7 +279,151 @@ const Render = (() => {
     // vents & metal deposits
     for (const v of S.vents) { const g = tctx; const gr = g.createRadialGradient(v.x, v.y, 0, v.x, v.y, 46); gr.addColorStop(0, 'rgba(20,14,10,.95)'); gr.addColorStop(.45, 'rgba(60,40,28,.7)'); gr.addColorStop(1, 'rgba(60,40,28,0)'); g.fillStyle = gr; g.beginPath(); g.arc(v.x, v.y, 46, 0, 7); g.fill(); glow(g, v.x, v.y, 18, 'rgba(255,110,40,.55)'); }
     for (const s of S.spots) drawDeposit(tctx, s.x, s.y);
-    // features
+    tctx.restore();
+    terrainBase = mk(cw, ch);
+    terrainBase.getContext('2d').drawImage(terrain, 0, 0);
+    bakeStaticFeats(S);
+    paintW = wt; paintH = m.height; paintType = { wt, ct, lt }; paintTheme = th; paintSea = sea;
+    const starts = (S.players && S.players.map(p => ({ x: p.sx, y: p.sy }))) || (S.map && S.map.starts) || [];
+    for (const s of starts) prefetchHi(S, s.x, s.y, 0);
+    if (starts[0]) prefetchHi(S, starts[0].x, starts[0].y, 1);
+  }
+  function rasterPatch(img, tsc, ox, oy, cw, ch, limg) {
+    const m = curMap, th = paintTheme || THEMES[(m && m.theme) || 'temperate'], sea = paintSea;
+    const px = img.data, nz = noise256(), tw = m.tw, thh = m.th, ts = m.ts;
+    const wt = paintType.wt, ct = paintType.ct, lt = paintType.lt;
+    const bil = (arr, fx, fy) => { fx = Math.max(0, Math.min(tw - 1.001, fx)); fy = Math.max(0, Math.min(thh - 1.001, fy)); const x0 = fx | 0, y0 = fy | 0, u = fx - x0, v = fy - y0, i = y0 * tw + x0; return arr[i] * (1 - u) * (1 - v) + arr[i + 1] * u * (1 - v) + arr[i + tw] * (1 - u) * v + arr[i + tw + 1] * u * v; };
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const wx = (ox + x) / tsc, wy = (oy + y) / tsc, fx = wx / ts - .5, fy = wy / ts - .5;
+      const n1 = nWorld(wx, wy, 1), n2 = nWorld(wx * 0.5, wy * 0.5, 2), n3 = nWorld(wx * 1.7, wy * 1.7, 3);
+      let h = bil(m.height, fx, fy) + (n2 - .5) * .08 + (n1 - .5) * .03;
+      const hx = bil(m.height, fx + .25, fy) - bil(m.height, fx - .25, fy), hy = bil(m.height, fx, fy + .25) - bil(m.height, fx, fy - .25);
+      const cw_ = bil(ct, fx, fy), wtv = bil(wt, fx, fy), lv = bil(lt, fx, fy);
+      let light = 1 - (hx + hy) * 10 - cw_ * 0.0;
+      let col;
+      const tt = Math.max(0, Math.min(1, (h - .2) / .6));
+      const a = tt < .5 ? th.low : th.mid, b = tt < .5 ? th.mid : th.high, k = tt < .5 ? tt * 2 : (tt - .5) * 2;
+      col = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+      const det = (n1 - .5) * 34 + (n3 - .5) * 20; col = col.map(v => v + det);
+      if (m.theme === 'metal') {
+        const ps = 16, px_ = (ox + x) % ps, py_ = (oy + y) % ps, ix = ((ox + x) / ps) | 0, iy = ((oy + y) / ps) | 0;
+        const pv = nz[((ix * 13 + iy * 29) & 255) * 256 + ((ix * 7 + iy * 3) & 255)];
+        const rust = Math.max(0, n2 - .68) * 2.2, grime = Math.max(0, .46 - h) * 1.6;
+        col = [
+          col[0] + (pv - .5) * 16 + rust * 48 - grime * 18,
+          col[1] + (pv - .5) * 14 + rust * 16 - grime * 16,
+          col[2] + (pv - .5) * 12 - rust * 8 - grime * 14
+        ];
+        if (px_ < 1 || py_ < 1) col = col.map(v => v * .52);
+        else if (px_ === 1 || py_ === 1) col = col.map(v => v * 1.16);
+        if ((px_ === 3 || px_ === ps - 3) && (py_ === 3 || py_ === ps - 3)) col = col.map(v => v * .62);
+        if (n3 > .82) { const streak = ((ox + x) + (oy + y) * 3) % 47 < 3; if (streak) col = [col[0] * .85 + 40, col[1] * .8 + 12, col[2] * .7]; }
+      }
+      const slp = Math.abs(hx) + Math.abs(hy);
+      if (slp > 0.03 && cw_ < 0.25 && wtv < 0.25) {
+        if (hx + hy < -0.02) col = col.map(v => v + Math.min(40, slp * 240));
+        else if (hx + hy > 0.02) col = col.map(v => v * Math.max(0.58, 1 - slp * 3.0));
+      }
+      if (m.theme !== 'metal' && m.theme !== 'lava' && wtv < 0.25 && cw_ < 0.25 && slp > 0.012 && slp < 0.14) {
+        const band = Math.abs((h * 11) % 1 - 0.5);
+        if (band < 0.05) col = col.map(v => v * 0.76);
+      }
+      const cedge = cw_ + (n3 - .5) * .5; if (cedge > 0.3) { const cc = Math.max(0, Math.min(1, (cedge - .35) / .2)), rock = th.cliff.map(v => v + (n3 - .5) * 50 + (n1 - .5) * 30); col = col.map((v, i) => v + (rock[i] - v) * cc); light += (n3 - .5) * 0.9 * cc - cc * .1; }
+      const wedge = wtv + (n2 - .5) * .45 + (n1 - .5) * .12;
+      if (wedge > 0.3) {
+        const depth = Math.min(1, Math.max(0, (sea - h) * 7 + wtv * .4));
+        const wc = [0, 1, 2].map(i => th.shallow[i] + (th.deep[i] - th.shallow[i]) * depth + (n2 - .5) * 14);
+        const ww = Math.max(0, Math.min(1, (wedge - .44) / .07));
+        const sh = Math.max(0, 1 - Math.abs(wedge - .47) / .05);
+        col = col.map((v, i) => v + (wc[i] - v) * ww);
+        if (ww < 1) col = col.map((v, i) => v + (th.shore[i] - v) * (1 - ww) * Math.min(1, (wedge - .3) / .14) * .75);
+        if (sh > 0) col = col.map(v => v + (235 - v) * sh * .35 * (0.6 + n1 * .8));
+        light = light * (1 - ww) + ww * (1 + (n3 - .5) * .15);
+      }
+      const ledge = lv + (n2 - .5) * .4; if (ledge > 0.35) {
+        const lk = Math.max(0, Math.min(1, (ledge - .4) / .1)), crust = n1 > .55 ? (n1 - .55) * 3 : 0;
+        const lc = [255 - crust * 160, 90 + n3 * 70 - crust * 70, 20 + n2 * 20 - crust * 10];
+        col = col.map((v, i) => v + (lc[i] - v) * lk); light = light * (1 - lk) + lk * 1.05;
+        if (limg && ((ox + x) & 1) === 0 && ((oy + y) & 1) === 0) { const j = ((((oy + y) >> 1) * (limg.width || 1) + ((ox + x) >> 1))) * 4; if (j >= 0 && j < limg.data.length) { limg.data[j] = 255; limg.data[j + 1] = 140; limg.data[j + 2] = 40; limg.data[j + 3] = Math.min(255, lk * 255 * (1 - crust)); } }
+      }
+      if (m.theme === 'lava' && lv < 0.05) { const ash = Math.max(0, n2 - .62) * 2; col = col.map(v => v * (1 - ash * .5)); }
+      const L = Math.max(m.theme === 'alpine' || m.theme === 'metal' ? .52 : .36, Math.min(1.55, light));
+      const o = (y * cw + x) * 4; px[o] = col[0] * L; px[o + 1] = col[1] * L; px[o + 2] = col[2] * L; px[o + 3] = 255;
+    }
+  }
+  function evictHi() {
+    while (hiTiles.size > HI_MAX && hiOrder.length) {
+      const k = hiOrder.shift();
+      const t = hiTiles.get(k); if (t) { try { t.c.width = 0; t.c.height = 0; } catch (e) {} hiTiles.delete(k); }
+    }
+  }
+  function bakeHiTile(S, tx, ty) {
+    const key = tx + ',' + ty;
+    if (hiTiles.has(key) || !curMap || !paintType) return hiTiles.get(key);
+    const px = Math.round(TILE_WORLD * TSC_HI), wx = tx * TILE_WORLD, wy = ty * TILE_WORLD;
+    const c = mk(px, px), g = c.getContext('2d');
+    const img = g.createImageData(px, px);
+    rasterPatch(img, TSC_HI, Math.round(wx * TSC_HI), Math.round(wy * TSC_HI), px, px, null);
+    g.putImageData(img, 0, 0);
+    g.save(); g.scale(TSC_HI, TSC_HI); g.translate(-wx, -wy);
+    if (S && S.feats) {
+      const theme = S.map.theme;
+      for (const f of S.feats) {
+        if (f.t && D[f.t]) continue;
+        if ((f.left != null && f.left < 0.999) || (f.id && !bakedIds.has(f.id) && bakedIds.size)) continue;
+        if (f.x < wx - 40 || f.x > wx + TILE_WORLD + 40 || f.y < wy - 40 || f.y > wy + TILE_WORLD + 40) continue;
+        const sp = featSprite(f, theme); g.drawImage(sp, f.x - 40, f.y - 40, 80, 80);
+      }
+    }
+    g.restore();
+    const tile = { c, tx, ty, wx, wy };
+    hiTiles.set(key, tile); hiOrder.push(key); evictHi();
+    return tile;
+  }
+  function prefetchHi(S, x, y, ring) {
+    const r = ring == null ? 1 : ring;
+    const tx = Math.floor(x / TILE_WORLD), ty = Math.floor(y / TILE_WORLD);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) bakeHiTile(S, tx + dx, ty + dy);
+  }
+  function ensureHiTiles(S, x0, y0, x1, y1) {
+    if (!curMap || !paintType) return;
+    const tx0 = Math.floor(x0 / TILE_WORLD), ty0 = Math.floor(y0 / TILE_WORLD);
+    const tx1 = Math.floor(x1 / TILE_WORLD), ty1 = Math.floor(y1 / TILE_WORLD);
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) bakeHiTile(S, tx, ty);
+  }
+  function bakeStaticFeats(S) {
+    bakedIds.clear();
+    if (!tctx || !S || !S.feats) return;
+    tctx.save(); tctx.scale(TSC, TSC);
+    const theme = S.map.theme;
+    for (const f of S.feats) {
+      if (f.t && D[f.t]) continue;
+      if ((f.left != null && f.left < 0.999)) continue;
+      const sp = featSprite(f, theme);
+      tctx.drawImage(sp, f.x - 40, f.y - 40, 80, 80);
+      bakedIds.add(f.id);
+    }
+    tctx.restore();
+  }
+  function unbakeFeat(f, S) {
+    if (!tctx || !terrainBase || !f) return;
+    const r = 42, tw = terrain.width, th = terrain.height;
+    const sx = Math.max(0, Math.floor((f.x - r) * TSC));
+    const sy = Math.max(0, Math.floor((f.y - r) * TSC));
+    const sw = Math.min(tw - sx, Math.ceil(2 * r * TSC) + 1);
+    const sh = Math.min(th - sy, Math.ceil(2 * r * TSC) + 1);
+    if (sw <= 0 || sh <= 0) return;
+    tctx.drawImage(terrainBase, sx, sy, sw, sh, sx, sy, sw, sh);
+    bakedIds.delete(f.id);
+    tctx.save(); tctx.scale(TSC, TSC);
+    const theme = (S && S.map && S.map.theme) || (curMap && curMap.theme) || 'temperate';
+    const list = (S && S.feats) || [];
+    for (const g of list) {
+      if (!bakedIds.has(g.id) || g === f) continue;
+      if (Math.abs(g.x - f.x) > 80 || Math.abs(g.y - f.y) > 80) continue;
+      const sp = featSprite(g, theme);
+      tctx.drawImage(sp, g.x - 40, g.y - 40, 80, 80);
+    }
     tctx.restore();
   }
   function drawDeposit(g, x, y) {
@@ -290,6 +454,8 @@ const Render = (() => {
   function drawFeats(c, S, inView, zoom) {
     const theme = S.map.theme;
     for (const f of S.feats) {
+      if (bakedIds.has(f.id) && (f.left == null || f.left >= 0.999) && zoom < 0.35) continue;
+      if (bakedIds.has(f.id) && f.left != null && f.left < 0.999) unbakeFeat(f, S);
       if (!inView(f.x, f.y)) continue; const k = 0.55 + 0.45 * Math.sqrt(f.left);
       if (f.t && D[f.t]) { const d = D[f.t], a = f.w ? .55 : .95; c.save(); c.translate(f.x, f.y); c.scale(k, k); blit(c, sprite(f.t, '#444444', 'body', true), 0, 0, d.kind === 'building' ? 0 : f.hd, a); if (artOf(f.t).turret) blit(c, sprite(f.t, '#444444', 'turret', true), 3, -2, f.hd + .7, a * .9); c.restore(); continue; }
       if (zoom < 0.4 && f.k === 'rock') continue;
@@ -297,9 +463,15 @@ const Render = (() => {
     }
   }
   // baked decals (scorch, wrecks, tread marks)
-  function bakeScorch(x, y, r) { if (!tctx) return; const g = tctx; g.save(); g.scale(TSC, TSC); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(12,10,8,.55)'); gr.addColorStop(.6, 'rgba(20,16,12,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore(); }
-  function bakeWreck(type, x, y, hd) { if (!tctx || !D[type]) return; const g = tctx; g.save(); g.scale(TSC, TSC); blit(g, sprite(type, '#444444', 'body', true), x, y, D[type].kind === 'building' ? 0 : hd, .9); if (artOf(type).turret) blit(g, sprite(type, '#444444', 'turret', true), x + 3, y - 2, hd + 0.7, .85); g.restore(); }
-  function bakeTread(x, y, hd, w) { if (!tctx) return; const g = tctx; g.save(); g.scale(TSC, TSC); g.translate(x, y); g.rotate(hd); g.fillStyle = curMap && curMap.theme === 'arctic' ? 'rgba(90,100,110,.10)' : curMap && curMap.theme === 'metal' ? 'rgba(8,8,8,.16)' : 'rgba(20,16,10,.09)'; g.fillRect(-2, -w, 4, w * .45); g.fillRect(-2, w * .55, 4, w * .45); g.restore(); }
+  function withTerrain(fn) {
+    const run = (ctx, tsc, ox, oy) => { if (!ctx) return; ctx.save(); ctx.scale(tsc, tsc); if (ox || oy) ctx.translate(-(ox || 0), -(oy || 0)); fn(ctx); ctx.restore(); };
+    run(tctx, TSC, 0, 0);
+    if (terrainBase) run(terrainBase.getContext('2d'), TSC, 0, 0);
+    for (const t of hiTiles.values()) run(t.c.getContext('2d'), TSC_HI, t.wx, t.wy);
+  }
+  function bakeScorch(x, y, r) { if (!tctx) return; withTerrain(g => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(12,10,8,.55)'); gr.addColorStop(.6, 'rgba(20,16,12,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); }
+  function bakeWreck(type, x, y, hd) { if (!tctx || !D[type]) return; withTerrain(g => { blit(g, sprite(type, '#444444', 'body', true), x, y, D[type].kind === 'building' ? 0 : hd, .9); if (artOf(type).turret) blit(g, sprite(type, '#444444', 'turret', true), x + 3, y - 2, hd + 0.7, .85); }); }
+  function bakeTread(x, y, hd, w) { if (!tctx) return; withTerrain(g => { g.translate(x, y); g.rotate(hd); g.fillStyle = curMap && curMap.theme === 'arctic' ? 'rgba(90,100,110,.10)' : curMap && curMap.theme === 'metal' ? 'rgba(8,8,8,.16)' : 'rgba(20,16,10,.09)'; g.fillRect(-2, -w, 4, w * .45); g.fillRect(-2, w * .55, 4, w * .45); }); }
 
   // ---------- particles ----------
   const P = []; const puffs = {};
@@ -365,10 +537,19 @@ const Render = (() => {
     const T = S.tick + alpha, me = opt.me;
     const ox = opt.ox != null ? opt.ox : vw / 2, oy = opt.oy != null ? opt.oy : vh / 2;
     c.save(); c.translate(ox, oy); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
-    c.imageSmoothingEnabled = true;
-    c.drawImage(terrain, 0, 0, S.W, S.H);
-    if (lavaMask && S.map.theme === 'lava') { c.globalCompositeOperation = 'lighter'; c.globalAlpha = .25 + .15 * Math.sin(T / 20); c.drawImage(lavaMask, 0, 0, S.W, S.H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     const x0 = cam.x - ox / cam.z - 120, x1 = cam.x + (vw - ox) / cam.z + 120, y0 = cam.y - oy / cam.z - 120, y1 = cam.y + (vh - oy) / cam.z + 120;
+    c.imageSmoothingEnabled = true;
+    if (terrain) c.drawImage(terrain, 0, 0, S.W, S.H);
+    if (cam.z > TSC * 1.2 && paintType) {
+      ensureHiTiles(S, x0, y0, x1, y1);
+      c.imageSmoothingEnabled = cam.z < 0.95;
+      for (const t of hiTiles.values()) {
+        if (t.wx > x1 || t.wy > y1 || t.wx + TILE_WORLD < x0 || t.wy + TILE_WORLD < y0) continue;
+        c.drawImage(t.c, t.wx - 0.5, t.wy - 0.5, TILE_WORLD + 1, TILE_WORLD + 1);
+      }
+      c.imageSmoothingEnabled = true;
+    }
+    if (lavaMask && S.map.theme === 'lava') { c.globalCompositeOperation = 'lighter'; c.globalAlpha = .25 + .15 * Math.sin(T / 20); c.drawImage(lavaMask, 0, 0, S.W, S.H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     const inView = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
     const pos = e => [e.px + (e.x - e.px) * alpha, e.py + (e.y - e.py) * alpha];
     drawFeats(c, S, inView, cam.z);
@@ -485,6 +666,18 @@ const Render = (() => {
           c.fillStyle = '#ffe7a8'; c.fillText('CAPTURING', x, yy - 2);
         }
       }
+      if (opt.allied && e.owner !== me && opt.allied(e.owner) && cam.z >= 0.2) {
+        const rr = e.r + 6, allyY = y - e.r - ((sel || e.hp < e.maxhp * .98) ? 24 : 12);
+        c.lineWidth = 2.2 / cam.z; c.strokeStyle = 'rgba(0,0,0,.8)'; c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke();
+        c.lineWidth = 1.6 / cam.z; c.strokeStyle = '#b8ecff'; c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke();
+        if (cam.z >= 0.28 && (e.type === 'commander' || e.kind === 'building' || sel)) {
+          const fs = 9 / Math.max(0.4, cam.z);
+          c.font = '700 ' + fs + 'px -apple-system,BlinkMacSystemFont,sans-serif';
+          c.textAlign = 'center'; c.textBaseline = 'bottom';
+          c.fillStyle = 'rgba(0,0,0,.75)'; c.fillText('ALLY', x + 1, allyY + 1);
+          c.fillStyle = '#d7f4ff'; c.fillText('ALLY', x, allyY);
+        }
+      }
     }
     if (opt.fog) { c.imageSmoothingEnabled = true; c.drawImage(opt.fog, 0, 0, S.W, S.H); }
     for (const [e, x, y, blip] of L.a) if (blip) { c.fillStyle = opt.color(e.owner); c.globalAlpha = .7 + .3 * Math.sin(T / 6); c.fillRect(x - 4, y - 4, 8, 8); c.globalAlpha = 1; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeRect(x - 4, y - 4, 8, 8); }
@@ -493,5 +686,6 @@ const Render = (() => {
     if (flash > 0) { c.fillStyle = `rgba(255,250,235,${flash})`; c.fillRect(0, 0, vw, vh); flash = Math.max(0, flash - .02); }
   }
   function miniBase(S, size) { const c = mk(size, size), g = c.getContext('2d'); g.drawImage(terrain, 0, 0, size, size); return c; }
-  return { buildTerrain, draw, processFx, resetFx, icon, sprite, blit, ART, miniBase, get terrain() { return terrain; }, mute };
+  function cacheStats() { return { sprites: cache.size, feats: fcache.size, terrainW: terrain ? terrain.width : 0, terrainH: terrain ? terrain.height : 0, baked: bakedIds.size, tsc: TSC, tscHi: TSC_HI, hiTiles: hiTiles.size }; }
+  return { buildTerrain, releaseTerrain, draw, processFx, resetFx, icon, sprite, blit, ART, miniBase, get terrain() { return terrain; }, mute, cacheStats };
 })();

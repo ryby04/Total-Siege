@@ -72,6 +72,7 @@ const Audio2 = (() => {
   function timp(t, n, a) { tone(t, .9, midi(n), midi(n) * .85, 'sine', .35 * a, mus); noise(t, .25, 500, 80, 1, .12 * a, 'lowpass', mus); }
   function bass(t, n) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midi(n); const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(150, t + .18); const g = ac.createGain(); env(g, t, .005, .07, .18); o.connect(f); f.connect(g); g.connect(mus); o.start(t); o.stop(t + .3); }
   function startMusic() {
+    if (musicTimer) return;
     const bpm = 96, s16 = 60 / bpm / 4; mt = now() + .2;
     musicTimer = setInterval(() => {
       if (!ac || !musicOn) return;
