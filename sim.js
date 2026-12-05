@@ -286,7 +286,7 @@
   const canHit = (S, wp, t) => WT[wp.type].dom.includes(domainOf(S, t));
 
   // ---------------- commands ----------------
-  const PATHED = { move: 1, amove: 1, build: 1, load: 1, site: 1, reclaim: 1, patrol: 1 };
+  const PATHED = { move: 1, amove: 1, build: 1, load: 1, site: 1, reclaim: 1, patrol: 1, assist: 1 };
   function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; }
   // give an order now, or append it (shift-queue) when c.qd is set and the unit is busy
   function give(e, o, qd) { if (qd && (e.order || (e.q && e.q.length))) { if (!e.q) e.q = []; if (e.q.length < 24) e.q.push(o); } else { e.q = null; setOrder(e, o); } }
@@ -317,7 +317,7 @@
         const b = own(c.target); if (!b) return;
         for (const e of units()) {
           if (e === b) continue;
-          if (D[e.type].W || D[e.type].weapons.length) give(e, { t: 'assist', id: b.id, until: c.dur ? S.tick + c.dur : 0 }, c.qd);
+          give(e, { t: 'assist', id: b.id, until: c.dur ? S.tick + c.dur : 0 }, c.qd);
         }
         break;
       }
@@ -508,6 +508,68 @@
     }
     return null;
   }
+  function escortSlot(S, e, t) {
+    const ids = [];
+    for (const u of S.ents) if (!u.dead && u.order && u.order.t === 'assist' && u.order.id === t.id) ids.push(u.id);
+    ids.sort((a, b) => a - b);
+    const i = ids.indexOf(e.id);
+    return { i: i < 0 ? 0 : i, n: Math.max(1, ids.length) };
+  }
+  function escortFollow(S, e, t) {
+    const d = D[e.type], air = d.move === 'air', slot = escortSlot(S, e, t);
+    const rad = (t.r || 20) + (air ? 70 : 50);
+    const ang = (slot.i / slot.n) * Math.PI * 2 + (air ? S.tick * 0.035 : 0);
+    const tx = t.x + Math.cos(ang) * rad, ty = t.y + Math.sin(ang) * rad;
+    const dist = hyp(tx - e.x, ty - e.y);
+    if (dist <= (air ? 36 : 24)) {
+      if (air) { const tang = ang + Math.PI / 2; moveStep(S, e, e.x + Math.cos(tang) * 50, e.y + Math.sin(tang) * 50, d.speed); }
+      return;
+    }
+    const sp = Math.max(d.speed, (D[t.type] && D[t.type].speed) || 0);
+    if (e.stuck > 45 && !air) { e.needPath = true; e.stuck = 0; }
+    if (e.path && e.path.length) {
+      const p = e.path[0]; const rem = moveStep(S, e, p.x, p.y, sp);
+      if (rem < (e.path.length > 1 ? 22 : 4)) e.path.shift();
+    } else moveStep(S, e, tx, ty, sp);
+  }
+  function escortThreat(S, e, t) {
+    const d = D[e.type]; if (!d.weapons.length) return null;
+    const types = d.weapons.map(w => w.type);
+    const airFirst = types.includes('aa') && !types.includes('bomb');
+    const groundFirst = types.includes('bomb');
+    const reach = Math.max(300, ...d.weapons.map(w => w.range + 80));
+    let best = null, bs = 1e9;
+    query(S, t.x, t.y, reach, en => {
+      if (en.owner === e.owner || en.dead || en.carried) return;
+      if (!d.weapons.some(w => canHit(S, w, en))) return;
+      const dd = hyp(en.x - t.x, en.y - t.y);
+      if (dd > reach) return;
+      let sc = dd;
+      if (t.lastHit && S.tick - t.lastHit < 90 && t.lastFrom === en.owner) sc -= 400;
+      const dom = domainOf(S, en);
+      if (airFirst && dom === 'air') sc -= 220;
+      if (airFirst && dom !== 'air') sc += 160;
+      if (groundFirst && (dom === 'ground' || en.kind === 'building')) sc -= 220;
+      if (sc < bs) { bs = sc; best = en; }
+    });
+    return best;
+  }
+  function packEx(arr) { let s = ''; for (let i = 0; i < arr.length; i++) s += arr[i] ? '1' : '0'; return s.replace(/(.)\1*/g, r => r.length + r[0] + ','); }
+  function unpackEx(arr, str) { if (!str || !arr) return; let i = 0; for (const tok of str.split(',')) { if (!tok) continue; const n = parseInt(tok.slice(0, -1), 10), v = tok[tok.length - 1] === '1' ? 1 : 0; for (let k = 0; k < n && i < arr.length; k++) arr[i++] = v; } }
+  function alliedVis(S, me, o) { return o === me || (S.players[me] && S.players[o] && S.players[me].team != null && S.players[me].team === S.players[o].team); }
+  function explore(S) {
+    const m = S.map, tw = m.tw, th = m.th, ts = m.ts, N = tw * th;
+    const mark = (arr, x, y, r) => { const R = r / ts, cx = x / ts, cy = y / ts; for (let ty = Math.max(0, Math.floor(cy - R)); ty <= Math.min(th - 1, Math.floor(cy + R)); ty++) for (let tx = Math.max(0, Math.floor(cx - R)); tx <= Math.min(tw - 1, Math.floor(cx + R)); tx++) { const dx = tx + .5 - cx, dy = ty + .5 - cy; if (dx * dx + dy * dy <= R * R) arr[ty * tw + tx] = 1; } };
+    for (const p of S.players) {
+      if (!p.explored || p.explored.length !== N) p.explored = new Uint8Array(N);
+      if (!p.alive) continue;
+      for (const e of S.ents) {
+        if (e.dead || e.carried || !alliedVis(S, p.id, e.owner)) continue;
+        const dd = D[e.type], sg = e.kind === 'building' && !e.done ? 120 : dd.sight;
+        mark(p.explored, e.x, e.y, sg);
+      }
+    }
+  }
   function updateUnit(S, e, reqs) {
     const d = D[e.type]; const o = e.order; e.nano = 0; e.rcx = 0;
     if (e.carried) { const tr = S.byId.get(e.carriedBy); if (tr) { e.x = tr.x; e.y = tr.y; } return; }
@@ -517,22 +579,26 @@
         if ((o.until && S.tick > o.until) || !doBuild(S, e, S.byId.get(o.id), reqs, !!o.g)) setOrder(e, null);
       } else if (o.t === 'assist') {
         const t = S.byId.get(o.id);
-        if ((o.until && S.tick > o.until) || !t || t.dead || t.carried) setOrder(e, null);
-        else if (d.W) {
-          const job = assistJob(S, t);
-          const guardFac = job && job.kind === 'building' && job.done && D[job.type].makes;
-          if (!(job && job !== e && doBuild(S, e, job, reqs, !!guardFac))) {
-            const want = (t.r || 20) + 72;
-            if (hyp(t.x - e.x, t.y - e.y) > want) travel(S, e, t.x, t.y);
+        if (o.until && S.tick > o.until) setOrder(e, null);
+        else if (!t || t.dead || t.carried) {
+          if (o.lx != null && hyp(o.lx - e.x, o.ly - e.y) > 28) travel(S, e, o.lx, o.ly);
+          else setOrder(e, null);
+        } else {
+          o.lx = t.x; o.ly = t.y;
+          if (d.W) {
+            const job = assistJob(S, t);
+            const guardFac = job && job.kind === 'building' && job.done && D[job.type].makes;
+            if (job && job !== e && doBuild(S, e, job, reqs, !!guardFac)) { /* builders keep helping */ }
+            else escortFollow(S, e, t);
+          } else {
+            const threat = escortThreat(S, e, t);
+            if (threat) {
+              forced = threat;
+              const r = maxRangeVs(S, e, threat) || 80;
+              if (hyp(threat.x - e.x, threat.y - e.y) - threat.r > r * 0.9 || d.move === 'air' || (d.weapons[0] && d.weapons[0].type === 'bomb')) moveStep(S, e, threat.x, threat.y, d.speed);
+            } else escortFollow(S, e, t);
           }
-        } else if (d.weapons.length) {
-          const wp = d.weapons[0], enemy = findTarget(S, e, wp, wp.range + 200);
-          if (enemy) {
-            forced = enemy;
-            const r = maxRangeVs(S, e, enemy);
-            if (hyp(enemy.x - e.x, enemy.y - e.y) - enemy.r > r * 0.9) travel(S, e, enemy.x, enemy.y);
-          } else if (hyp(t.x - e.x, t.y - e.y) > 90) travel(S, e, t.x, t.y);
-        } else if (hyp(t.x - e.x, t.y - e.y) > 90) travel(S, e, t.x, t.y);
+        }
       } else if (o.t === 'reclaim') {
         if ((o.until && S.tick > o.until) || !doReclaim(S, e, o)) setOrder(e, null);
       } else if (o.t === 'site') {
@@ -902,6 +968,7 @@
       }
     }
     if (S.tick % 15 === 0) S.fx = S.fx.filter(f => S.tick - f.t < 45);
+    explore(S);
   }
   function eliminate(S, p) {
     S.players[p].alive = false;
@@ -957,17 +1024,28 @@
 
   // ---------------- snapshot / hash ----------------
   const SKIP = new Set(['fmap', 'byId', 'grid', 'map', 'fx', 'occ', 'blk', 'region', 'spots', 'vents', 'gw']);
-  function serialize(S) { const o = {}; for (const k in S) if (!SKIP.has(k)) o[k] = S[k]; return JSON.stringify(o); }
+  function serialize(S) {
+    const o = {}; for (const k in S) if (!SKIP.has(k)) o[k] = S[k];
+    o.players = S.players.map(p => {
+      const q = {}; for (const k in p) if (k !== 'explored') q[k] = p[k];
+      if (p.explored && p.explored.length) q.explored = packEx(p.explored);
+      return q;
+    });
+    return JSON.stringify(o);
+  }
   function deserialize(str) {
     const o = JSON.parse(str), S = createGame(o.cfg);
     for (const k in o) S[k] = o[k];
     S.byId = new Map(); S.occ.fill(0); S.blk.fill(0);
     for (const e of S.ents) { S.byId.set(e.id, e); if (e.kind === 'building') markOcc(S, e, e.id); }
     S.fmap = null; S.fx = [];
+    const N = S.map.tw * S.map.th;
     for (const p of S.players) {
       p.diff = normDiff(p.diff);
       const col = COLORS.find(k => k.id === p.colorId) || COLORS.find(k => k.id === p.color);
       if (col) { p.color = col.c; p.colorId = col.id; }
+      if (typeof p.explored === 'string') { const buf = new Uint8Array(N); unpackEx(buf, p.explored); p.explored = buf; }
+      else if (p.explored && !(p.explored instanceof Uint8Array)) { const buf = new Uint8Array(N); for (let i = 0; i < N; i++) buf[i] = p.explored[i] ? 1 : 0; p.explored = buf; }
     }
     return S;
   }

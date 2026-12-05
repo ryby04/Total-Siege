@@ -108,7 +108,7 @@
       const us = selEnts().filter(e => e.kind === 'unit');
       if (hit && hit.owner === ME && !us.includes(hit)) {
         send({ t: 'assist', ids: us.map(u => u.id), target: hit.id });
-        toast(D[hit.type] && D[hit.type].W || hit.kind === 'building' ? 'Assisting' : 'Guarding');
+        toast(D[hit.type] && D[hit.type].W || hit.kind === 'building' ? 'Assisting' : 'Escorting');
         A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick });
         if (!qMode) cmdMode = null; botSig = ''; return;
       }
@@ -241,32 +241,41 @@
   mini.addEventListener('touchmove', eat, pe);
 
   // ---------- side panel: build menu (TA style) ----------
+  function selectedFacts() { return selEnts().filter(e => e.kind === 'building' && e.done && D[e.type].makes); }
   function buildOptions() {
-    const es = selEnts(); const builder = es.find(e => e.kind === 'unit' && D[e.type].W); const fac = es.find(e => e.kind === 'building' && e.done && D[e.type].makes);
+    const es = selEnts(); const builder = es.find(e => e.kind === 'unit' && D[e.type].W);
     if (builder) return { kind: 'build', who: builder, list: Sim.BUILDS[D[builder.type].builds] };
-    if (fac) return { kind: 'fac', who: fac, list: D[fac.type].makes };
+    const facts = selectedFacts();
+    if (facts.length) {
+      const list = [];
+      for (const f of facts) for (const typ of D[f.type].makes) if (!list.includes(typ)) list.push(typ);
+      return { kind: 'fac', who: facts[0], facts, list };
+    }
     return null;
   }
   function updateSide() {
     const o = buildOptions(), el = $('build');
-    const sig = o ? o.kind + o.who.id + (o.kind === 'fac' ? o.who.queue.join() : '') + (place ? place.type : '') : 'none' + sel.length;
+    const facSig = o && o.kind === 'fac' ? (o.facts || [o.who]).map(f => f.id + ':' + (f.queue || []).join()).join('|') : '';
+    const sig = o ? o.kind + o.who.id + facSig + (place ? place.type : '') : 'none' + sel.length;
     if (sig !== sideSig) {
       sideSig = sig;
       if (!o) el.innerHTML = `<div style="font-size:11px;opacity:.6;padding:6px;line-height:1.4">Select your Commander or a builder to construct. Select a factory to build units.</div>`;
-      else el.innerHTML = o.list.map(t => { const d = D[t]; const q = o.kind === 'fac' ? o.who.queue.filter(x => x === t).length : 0; return `<button class="ic${place && place.type === t ? ' on' : ''}" data-t="${t}"><img src="${icon(t, myColor(ME))}"><span>${d.name}<small>${d.cost[0]}m ${d.cost[1]}e</small></span>${q ? `<span class="qctl" data-deq="${t}" title="Tap to remove one · hold to clear this type"><b class="q">${q}</b><b class="qminus" aria-label="Remove one">−</b></span>` : ''}</button>`; }).join('');
+      else el.innerHTML = o.list.map(t => { const d = D[t]; const facts = o.kind === 'fac' ? (o.facts || [o.who]).filter(f => D[f.type].makes.includes(t)) : []; const q = facts.reduce((s, f) => s + (f.queue ? f.queue.filter(x => x === t).length : 0), 0); return `<button class="ic${place && place.type === t ? ' on' : ''}" data-t="${t}"><img src="${icon(t, myColor(ME))}"><span>${d.name}<small>${d.cost[0]}m ${d.cost[1]}e</small></span>${q ? `<span class="qctl" title="Tap the unit to add one more · tap − to remove one · hold to clear this type"><b class="q">${q}</b><b class="qminus" data-deq="${t}" aria-label="Remove one">−</b></span>` : ''}</button>`; }).join('');
     }
     const es = selEnts(); const s = $('sel');
     if (!es.length) { s.innerHTML = '<span style="opacity:.5">Nothing selected</span>'; s.dataset.k = ''; }
-    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
+    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const tgt = same && e.order && e.order.t === 'assist' ? S.byId.get(e.order.id) : null; const escortLab = tgt && !tgt.dead ? ' · escorting ' + (D[tgt.type].name || tgt.type) : ''; const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|${tgt ? tgt.id : 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${escortLab}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
   }
   let pressT = null, pressed = null;
-  $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac' && b.dataset.t) { send({ t: 'dequeue', id: o.who.id, u: b.dataset.t, all: 1 }); A.ui('click'); toast('Cleared ' + ((D[b.dataset.t] || {}).name || b.dataset.t) + ' from the queue'); } pressed = null; }, 450); });
+  $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac' && b.dataset.t) { const typ = b.dataset.t; for (const f of (o.facts || [o.who]).filter(f => D[f.type].makes.includes(typ))) send({ t: 'dequeue', id: f.id, u: typ, all: 1 }); A.ui('click'); toast('Cleared ' + ((D[typ] || {}).name || typ) + ' from the queue'); } pressed = null; }, 450); });
   $('build').addEventListener('pointerup', ev => {
     clearTimeout(pressT); const b = ev.target.closest('.ic'); if (!b || b !== pressed) return; pressed = null; A.init();
     const o = buildOptions(); if (!o) return; const t = b.dataset.t; A.ui('click');
     if (o.kind === 'fac') {
-      if (ev.target.closest('[data-deq]')) { send({ t: 'dequeue', id: o.who.id, u: t }); sideSig = ''; return; }
-      send({ t: 'queue', id: o.who.id, u: t, n: 1 }); sideSig = ''; return;
+      const facts = (o.facts || [o.who]).filter(f => D[f.type].makes.includes(t));
+      if (ev.target.closest('.qminus')) { for (const f of facts) send({ t: 'dequeue', id: f.id, u: t }); }
+      else { for (const f of facts) send({ t: 'queue', id: f.id, u: t, n: 1 }); }
+      sideSig = ''; return;
     }
     if (place && place.type === t) { place = null; sideSig = ''; botSig = ''; toast('Placement cancelled'); return; }
     place = { type: t, x: null, y: null }; const pr = play(); const w = s2w(pr.cx, pr.cy); place.x = w.x; place.y = w.y; sideSig = ''; botSig = '';
@@ -418,7 +427,7 @@
     else if (cmdMode === 'nuke') h = bbtn('cancel', 'CANCEL', ' red on', 'Cancel launch') + `<span style="align-self:center;font-size:11px">Tap the target</span>`;
     else {
       if (units.length) h += bbtn('stop', 'STOP') + bbtn('fight', 'FIGHT', cmdMode === 'fight' ? ' on' : '', 'Attack-move') + bbtn('patrol', 'PATROL', cmdMode === 'patrol' ? ' on' : '');
-      if (units.some(u => D[u.type].W) || units.some(u => D[u.type].weapons.length)) h += bbtn('assist', 'ASSIST', cmdMode === 'assist' ? ' on' : '', 'Assist or guard');
+      if (units.length) h += bbtn('assist', 'ASSIST', cmdMode === 'assist' ? ' on' : '', 'Assist or escort');
       if (units.some(u => D[u.type].W)) h += bbtn('reclaim', 'RECLAIM', cmdMode === 'reclaim' ? ' on' : '');
       if (units.length) h += bbtn('queue', qMode ? 'Q-ON' : 'QUEUE', qMode ? ' on' : '', 'Queue orders (Shift)');
       if (units.some(u => u.cargo)) h += bbtn('unload', 'UNLOAD');
@@ -484,7 +493,7 @@
     if (a === 'fight') cmdMode = cmdMode === 'fight' ? null : 'fight';
     if (a === 'patrol') { cmdMode = cmdMode === 'patrol' ? null : 'patrol'; if (cmdMode) toast('Tap where to patrol'); }
     if (a === 'reclaim') { cmdMode = cmdMode === 'reclaim' ? null : 'reclaim'; if (cmdMode) toast('Tap a wreck, tree, or your own building · tap ground for an area'); }
-    if (a === 'assist') { cmdMode = cmdMode === 'assist' ? null : 'assist'; if (cmdMode) toast('Tap a friendly unit or building to assist or guard'); }
+    if (a === 'assist') { cmdMode = cmdMode === 'assist' ? null : 'assist'; if (cmdMode) toast('Tap a friendly to escort, or tap CMDR to escort your Commander'); }
     if (a === 'clear') { selectIds([]); closeSelPick(); place = null; cmdMode = null; }
     if (a === 'sd') requestSd();
     if (a === 'queue') { qMode = !qMode; toast(qMode ? 'Queue ON: orders line up one after another' : 'Queue off'); }
@@ -493,6 +502,17 @@
     if (a === 'cmdr') {
       const c = mine().find(e => e.type === 'commander');
       if (c) {
+        if (cmdMode === 'assist') {
+          const us = selEnts().filter(e => e.kind === 'unit' && e.id !== c.id);
+          if (us.length) {
+            send({ t: 'assist', ids: us.map(u => u.id), target: c.id });
+            toast('Escorting Commander');
+            markers.push({ x: c.x, y: c.y, t: S.tick });
+            if (!qMode) cmdMode = null;
+            cam.x = c.x; cam.y = c.y; clampCam();
+            return;
+          }
+        }
         const already = sel.length === 1 && sel[0] === c.id;
         selectIds([c.id]);
         cam.x = already ? S.players[ME].sx : c.x;
@@ -589,6 +609,21 @@
           if (o.t === 'patrol') { c.beginPath(); c.moveTo(tx, ty); c.lineTo(o.x === o.ax && o.y === o.ay ? o.bx : o.ax, o.x === o.ax && o.y === o.ay ? o.by : o.ay); c.stroke(); }
           px = tx; py = ty; }
       }
+    }
+    {
+      const drawn = new Set();
+      const link = (e, tgt) => {
+        if (!tgt || tgt.dead || drawn.has(e.id)) return; drawn.add(e.id);
+        const lw = 1.5 / Math.max(.5, cam.z);
+        c.lineWidth = lw; c.strokeStyle = 'rgba(110,210,255,.75)'; c.setLineDash([6, 5]);
+        c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(tgt.x, tgt.y); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = 'rgba(110,210,255,.45)'; c.beginPath(); c.arc(tgt.x, tgt.y, (tgt.r || 18) + 16, 0, 7); c.stroke();
+        const y = e.y - e.r - 7;
+        c.fillStyle = 'rgba(0,0,0,.65)'; c.beginPath(); c.arc(e.x, y, 3.6, 0, 7); c.fill();
+        c.fillStyle = 'rgba(140,230,255,.95)'; c.beginPath(); c.arc(e.x, y, 2.5, 0, 7); c.fill();
+      };
+      for (const e of selEnts()) if (e.order && e.order.t === 'assist') link(e, S.byId.get(e.order.id));
+      for (const e of S.ents) if (!e.dead && e.order && e.order.t === 'assist' && sel.includes(e.order.id)) link(e, S.byId.get(e.order.id));
     }
     if (place && place.x != null) {
       const s0 = placeSite(), s = s0 || Sim.siteFor(S, place.type, place.x, place.y), ok = !!s0, p = s || place, d = D[place.type], h = d.fp * 20;
@@ -766,6 +801,11 @@
     const st = Sim.deserialize(sv.state);
     beginGame(st, sv.me, 'solo');
     if (sv.explored) { FOG = Fog.update(S, ME, null); Fog.unpack(FOG, sv.explored); fogTick = -99; }
+    if (FOG && S.players[ME]) {
+      const N = S.map.tw * S.map.th;
+      if (!S.players[ME].explored || S.players[ME].explored.length !== N) S.players[ME].explored = new Uint8Array(N);
+      for (let i = 0; i < N; i++) if (FOG.explored[i]) S.players[ME].explored[i] = 1;
+    }
     seenB = new Set(sv.seen || []);
     if (sv.cam) applySavedCam(sv.cam);
     if (!sv.practice) Tut.hide();

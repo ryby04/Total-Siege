@@ -127,6 +127,7 @@
     if (d.jam) lines.push('Clears enemy radar in a radius of ' + d.jam + '.');
     if (d.radar && d.kind === 'building') lines.push('Provides radar coverage in a radius of ' + d.radar + '.');
     if (d.carry) lines.push('Picks up one unit that is not an aircraft or a ship, flies it, and unloads it.');
+    if (d.kind === 'unit') lines.push('Can escort any friendly unit or building: tap ASSIST, then the ally (or ASSIST then CMDR to guard your Commander). Escorts follow in formation; armed units defend the target, unarmed units stay close.');
     if (d.cls === 'sub') lines.push('Stays hidden from ordinary sight and radar; only sonar can reveal it.');
     if (d.W && d.builds && d.kind === 'unit') {
       lines.push(d.builds === 'adv'

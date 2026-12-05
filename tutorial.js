@@ -66,7 +66,7 @@
       ['Attack-move', 'Tap FIGHT, then tap a spot', 'Press A, then click a spot'],
       ['Patrol', 'Tap PATROL, then tap a spot', 'Press P, then click a spot'],
       ['Stop', 'Tap STOP', 'Press S'],
-      ['Assist or guard', 'Tap ASSIST, then a friendly: builders help construct or a factory, combat units follow and defend. Tapping an unfinished building with a builder selected does this automatically', 'Same'],
+      ['Assist or escort', 'Tap ASSIST, then a friendly unit or building. Any unit can escort any friendly — infantry, tanks, artillery, ships, scouts, fighters, bombers, gunships, transports, and builders. Escorts follow in formation (aircraft circle overhead) and defend the target, then return; unarmed units just stay close, and builders also help construct or a factory. Tap ASSIST then CMDR to escort your Commander. Tapping an unfinished building with a builder selected does this automatically', 'Same, or right-click a friendly'],
       ['Deselect', 'Tap CLEAR', 'Tap CLEAR or click empty ground'],
       ['Pause (skirmish)', 'Tap PAUSE', 'Tap PAUSE']]],
     ['Factories & Rally', [
@@ -90,7 +90,8 @@
     ['Field Guide', [
       ['Open the guide', 'In a match, Menu ☰ → FIELD GUIDE (it is not on the title screen)', 'Same'],
       ['Look up the selected type', 'Select one unit or building type, then tap (i) on the selection panel', 'Same'],
-      ['Find something', 'Use the Units or Buildings tab, the category filters, or the search box. Tap an entry for full stats', 'Same']]]
+      ['Find something', 'Use the Units or Buildings tab, the category filters, or the search box. Tap an entry for full stats', 'Same'],
+      ['Escort', 'Every unit can escort any friendly: tap ASSIST, then the ally (or ASSIST then CMDR). They follow in formation and defend it', 'Same']]]
   ];
   const api = { STEPS, check, FACS, HELP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tutorial = api;
