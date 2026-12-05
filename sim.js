@@ -94,8 +94,8 @@
     if (typeof pl === 'number') { const humans = cfg.humans || [0]; pl = []; for (let i = 0; i < cfg.players; i++) pl.push({ color: COLORS[(i + 3) % 6].id, ai: !humans.includes(i), name: '' }); }
     const n = Math.max(2, Math.min(6, pl.length));
     const map = Maps.genMap(cfg.map || 'highlands', n, cfg.seed || 1);
-    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n) }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
-      players: [], map, W: map.W, H: map.H, over: false, winner: -1, wind: (map.wind[0] + map.wind[1]) / 2, windT: map.wind[1], spots: map.spots, vents: map.vents };
+    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0 }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
+      players: [], map, W: map.W, H: map.H, over: false, winner: -1, practice: !!cfg.practice, wind: (map.wind[0] + map.wind[1]) / 2, windT: map.wind[1], spots: map.spots, vents: map.vents };
     S.feats = []; S.fid = 1;
     for (const f of map.feats) addFeat(S, f.k, f.x, f.y, f.k === 'tree' ? 0 : f.k === 'rock' ? Math.round(6 + f.s * 18) : Math.round(40 + f.s * 90), f.k === 'tree' ? Math.round(12 + f.s * 30) : 0, { s: f.s, r: f.r });
     S.occ = new Int32Array(map.tw * map.th); S.blk = new Uint8Array(map.tw * map.th);
@@ -103,7 +103,7 @@
     for (let i = 0; i < n; i++) {
       const c = COLORS.find(k => k.id === pl[i].color) || COLORS[i];
       const st = map.starts[i];
-      S.players.push({ id: i, color: c.c, colorId: c.id, name: pl[i].name || c.n, ai: !!pl[i].ai, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
+      S.players.push({ id: i, color: c.c, colorId: c.id, name: pl[i].name || c.n, ai: !!pl[i].ai, passive: !!pl[i].passive, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
         im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: 8, aiT: 0 });
     }
     for (const p of S.players) {
@@ -153,16 +153,37 @@
     const d = D[e.type];
     for (const i of fpTiles(S, e.type, e.x, e.y)) if (i >= 0) { S.occ[i] = v; S.blk[i] = v ? (e.type === 'shipyard' ? 0 : d.water ? 3 : 1) : 0; }
   }
+  // nudge ground/hover units off a building's tiles so a builder is never trapped inside the footprint
+  function vacateFootprint(S, b) {
+    if (!b || b.kind !== 'building') return;
+    const blocked = new Set(fpTiles(S, b.type, b.x, b.y).filter(i => i >= 0));
+    for (const e of S.ents) {
+      if (e === b || e.kind !== 'unit' || e.dead || e.carried) continue;
+      const cls = D[e.type].move; if (cls === 'air') continue;
+      const i = tileAt(S, e.x, e.y); if (i < 0 || !blocked.has(i)) continue;
+      const n = nearestPassable(S, cls, i, 14); if (n < 0) continue;
+      e.x = e.px = (n % S.map.tw + .5) * S.map.ts;
+      e.y = e.py = (((n / S.map.tw) | 0) + .5) * S.map.ts;
+      e.path = null; e.needPath = false; e.stuck = 0;
+    }
+  }
   function snapBuild(S, type, x, y) { const ts = S.map.ts, fp = D[type].fp; return { x: (Math.round(x / ts - fp / 2) + fp / 2) * ts, y: (Math.round(y / ts - fp / 2) + fp / 2) * ts }; }
+  const metalWorld = S => !!(S.map && S.map.metalGround);
   function siteFor(S, type, x, y) {
     const d = D[type];
+    if (d.spot === 'metal' && metalWorld(S)) {
+      let best = null, bd = 90; for (const s of S.spots) { const dd = hyp(s.x - x, s.y - y); if (dd < bd) { bd = dd; best = s; } }
+      return best ? { x: best.x, y: best.y } : snapBuild(S, type, x, y);
+    }
     if (d.spot) { const list = d.spot === 'metal' ? S.spots : S.vents; let best = null, bd = 90; for (const s of list) { const dd = hyp(s.x - x, s.y - y); if (dd < bd) { bd = dd; best = s; } } return best ? { x: best.x, y: best.y } : null; }
     return snapBuild(S, type, x, y);
   }
   function canPlace(S, type, x, y) {
     const d = D[type]; if (!d || d.kind !== 'building') return false;
     for (const i of fpTiles(S, type, x, y)) { if (i < 0 || S.occ[i]) return false; const t = S.map.type[i]; if (d.water ? t !== 1 : t !== 0) return false; }
-    if (d.spot) { const list = d.spot === 'metal' ? S.spots : S.vents; if (!list.some(s => s.x === x && s.y === y)) return false; }
+    if (d.spot === 'metal' && metalWorld(S)) {
+      const rr = d.fp * 20 + 6; for (const s of S.vents) if (Math.abs(s.x - x) < rr && Math.abs(s.y - y) < rr) return false;
+    } else if (d.spot) { const list = d.spot === 'metal' ? S.spots : S.vents; if (!list.some(s => s.x === x && s.y === y)) return false; }
     else { const rr = d.fp * 20 + 6; for (const s of S.spots) if (Math.abs(s.x - x) < rr && Math.abs(s.y - y) < rr) return false; for (const s of S.vents) if (Math.abs(s.x - x) < rr && Math.abs(s.y - y) < rr) return false; }
     return true;
   }
@@ -189,7 +210,7 @@
     if (!PF || PF.n !== N) PF = { n: N, g: new Float32Array(N), f: new Float32Array(N), par: new Int32Array(N), seen: new Uint32Array(N), closed: new Uint32Array(N), gen: 0, heap: [] };
     let start = tileAt(S, sx, sy), goal0 = tileAt(S, tx, ty); if (start < 0 || goal0 < 0) return null;
     const goal = nearestPassable(S, cls, goal0, 10); if (goal < 0) return null;
-    if (!passable(S, cls, start)) { const s2 = nearestPassable(S, cls, start, 3); if (s2 < 0) return null; start = s2; }
+    if (!passable(S, cls, start)) { const s2 = nearestPassable(S, cls, start, 12); if (s2 < 0) return null; start = s2; }
     const fin = goal === goal0 ? { x: tx, y: ty } : { x: (goal % tw + .5) * ts, y: (((goal / tw) | 0) + .5) * ts };
     if (start === goal) return [fin];
     const P = PF; P.gen++; const gen = P.gen, heap = P.heap; heap.length = 0;
@@ -279,13 +300,25 @@
         const s = siteFor(S, c.b, c.x, c.y); if (!s || !canPlace(S, c.b, s.x, s.y)) return;
         if (c.qd && (e.order || (e.q && e.q.length))) { give(e, { t: 'site', b: c.b, x: s.x, y: s.y }, true); return; }
         e.q = null;
-        const b = addEnt(S, c.p, c.b, s.x, s.y); b.done = false; b.prog = 0; b.hp = 1;
+        const b = addEnt(S, c.p, c.b, s.x, s.y); b.done = false; b.prog = 0; b.hp = 1; vacateFootprint(S, b);
         setOrder(e, { t: 'build', id: b.id }); break;
       }
       case 'assist': { const b = own(c.target); if (!b) return; for (const e of units()) if (D[e.type].W && e !== b) give(e, { t: 'build', id: b.id, g: b.done && D[b.type].makes ? 1 : 0, until: c.dur ? S.tick + c.dur : 0 }, c.qd); break; }
       case 'reclaim': {
+        const bld = c.target ? own(c.target) : null;
+        if (bld && bld.kind === 'building') {
+          for (const e of units()) if (D[e.type].W) give(e, { t: 'reclaim', bid: bld.id, x: bld.x, y: bld.y, fid: 0, ar: 0, skip: [], tt: 0, until: c.dur ? S.tick + c.dur : 0 }, c.qd);
+          break;
+        }
         const f = c.fid ? getFeat(S, c.fid) : null; if (!f && !c.ar) return;
         for (const e of units()) if (D[e.type].W) give(e, { t: 'reclaim', fid: f ? f.id : 0, x: f ? f.x : c.x, y: f ? f.y : c.y, ax: f ? f.x : c.x, ay: f ? f.y : c.y, ar: Math.min(400, c.ar || 0), mo: c.mo ? 1 : 0, skip: [], tt: 0, until: c.dur ? S.tick + c.dur : 0 }, c.qd);
+        break;
+      }
+      case 'sd': {
+        const list = (c.ids || []).map(own).filter(Boolean);
+        if (!list.length) return;
+        if (list.some(e => e.sd)) { for (const e of list) e.sd = 0; }
+        else { for (const e of list) e.sd = S.tick + 150; }
         break;
       }
       case 'patrol': { for (const e of units()) give(e, { t: 'patrol', x: c.x, y: c.y, ax: e.x, ay: e.y, bx: c.x, by: c.y, sb: 0, sf: 0 }, c.qd); break; }
@@ -382,7 +415,29 @@
     return true;
   }
   // reclaim feature o.fid (or, for area reclaim, the next one within o.ar of o.ax,o.ay). Returns false when finished.
+  function doDecon(S, e, b) {
+    if (!b || b.dead || b.kind !== 'building' || b.owner !== e.owner) return false;
+    const d = D[e.type], bd = D[b.type];
+    if (hyp(b.x - e.x, b.y - e.y) > b.r + 100) { travel(S, e, b.x, b.y); return true; }
+    e.path = null;
+    if (d.move === 'air') moveStep(S, e, b.x, b.y, d.speed * 0.4);
+    else e.hd = turnTo(e.hd, Math.atan2(b.y - e.y, b.x - e.x), d.turn);
+    e.rcx = b.x; e.rcy = b.y;
+    const frac = (d.W / TPS) / bd.bt, before = b.hp;
+    b.hp = Math.max(0, b.hp - b.maxhp * frac);
+    const refund = bd.cost[0] * (before - b.hp) / b.maxhp;
+    const pl = S.players[e.owner];
+    pl.m += refund; pl._rm = (pl._rm || 0) + refund;
+    if (b.hp <= 1e-4) {
+      const sliver = bd.cost[0] * (b.hp / b.maxhp);
+      if (sliver > 0) { pl.m += sliver; pl._rm += sliver; }
+      b.hp = 0; b.noWreck = 1;
+      return false;
+    }
+    return true;
+  }
   function doReclaim(S, e, o) {
+    if (o.bid) { const b = S.byId.get(o.bid); return b && !b.dead ? doDecon(S, e, b) : false; }
     const d = D[e.type]; let f = o.fid ? getFeat(S, o.fid) : null;
     if (!f && o.ar) { f = nearestFeat(S, o.ax, o.ay, o.ar, o.skip, o.mo); if (f) { o.fid = f.id; o.x = f.x; o.y = f.y; o.tt = 0; e.path = null; if (d.move !== 'air' && hyp(f.x - e.x, f.y - e.y) > 240) e.needPath = true; } }
     if (!f) return false;
@@ -408,7 +463,7 @@
         if ((o.until && S.tick > o.until) || !doReclaim(S, e, o)) setOrder(e, null);
       } else if (o.t === 'site') {
         if (hyp(o.x - e.x, o.y - e.y) > D[o.b].fp * 20 + 90) travel(S, e, o.x, o.y);
-        else if (canBuild(e, o.b) && canPlace(S, o.b, o.x, o.y)) { const b = addEnt(S, e.owner, o.b, o.x, o.y); b.done = false; b.prog = 0; b.hp = 1; setOrder(e, { t: 'build', id: b.id }); }
+        else if (canBuild(e, o.b) && canPlace(S, o.b, o.x, o.y)) { const b = addEnt(S, e.owner, o.b, o.x, o.y); b.done = false; b.prog = 0; b.hp = 1; vacateFootprint(S, b); setOrder(e, { t: 'build', id: b.id }); }
         else setOrder(e, null);
       } else if (o.t === 'patrol') {
         let busy = false;
@@ -513,7 +568,10 @@
   // ---------------- AI ----------------
   function findSite(S, type, cx, cy, maxR, startK) {
     const d = D[type];
-    if (d.spot) { const list = d.spot === 'metal' ? S.spots : S.vents; let best = null, bd = maxR; for (const s of list) { const dd = hyp(s.x - cx, s.y - cy); if (dd < bd && canPlace(S, type, s.x, s.y)) { bd = dd; best = s; } } return best; }
+    if (d.spot === 'metal' && metalWorld(S)) {
+      let best = null, bd = maxR; for (const s of S.spots) { const dd = hyp(s.x - cx, s.y - cy); if (dd < bd && canPlace(S, type, s.x, s.y)) { bd = dd; best = s; } }
+      if (best) return best;
+    } else if (d.spot) { const list = d.spot === 'metal' ? S.spots : S.vents; let best = null, bd = maxR; for (const s of list) { const dd = hyp(s.x - cx, s.y - cy); if (dd < bd && canPlace(S, type, s.x, s.y)) { bd = dd; best = s; } } return best; }
     for (let k = startK || 0; k < 160; k++) {
       const a = k * 2.399, r = 110 + k * 9; if (r > maxR) break;
       const s = snapBuild(S, type, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
@@ -568,7 +626,7 @@
   function aiCommands(S) {
     const out = [];
     for (const pl of S.players) {
-      if (!pl.ai || !pl.alive || (S.tick + pl.id * 7) % 20 !== 0) continue;
+      if (!pl.ai || pl.passive || !pl.alive || (S.tick + pl.id * 7) % 20 !== 0) continue;
       const mine = S.ents.filter(e => e.owner === pl.id && !e.dead);
       const C = { enemyAir: 0, enemyNuke: false };
       for (const k of Object.keys(D)) { C[k] = 0; C[k + '_n'] = 0; }
@@ -649,7 +707,7 @@
       const pl = S.players[e.owner], d = D[e.type];
       if (e.type === 'commander') { pl._im += 1; pl._ie += 25; }
       if (e.kind !== 'building' || !e.done) continue;
-      if (d.metal) pl._im += d.metal;
+      if (d.metal) pl._im += metalOf(S, e);
       if (d.energy) pl._ie += d.energy;
       if (d.windgen) pl._ie += S.wind;
       if (d.tidalgen) pl._ie += S.map.tidal;
@@ -712,14 +770,16 @@
       a.x = Math.max(a.r, Math.min(S.W - a.r, a.x)); a.y = Math.max(a.r, Math.min(S.H - a.r, a.y));
     }
     // ---- deaths ----
+    for (const e of S.ents) if (e.sd && S.tick >= e.sd && !e.dead) { e.hp = 0; e.sd = 0; }
     let died = false;
     for (let pass = 0; pass < 3; pass++) {
       let any = false;
       for (const e of S.ents) if (!e.dead && e.hp <= 0) {
         e.dead = true; died = any = true;
         const d = D[e.type];
-        S.fx.push({ k: 'boom', x: e.x, y: e.y, s: e.type === 'commander' ? 220 : e.kind === 'building' ? e.r * 2 : e.r * 2.4, t: S.tick, type: e.type, hd: e.hd, o: e.owner, cls: e.cls, water: isWater(S, e.x, e.y) });
         if (e.kind === 'building') markOcc(S, e, 0);
+        if (e.noWreck) continue;
+        S.fx.push({ k: 'boom', x: e.x, y: e.y, s: e.type === 'commander' ? 220 : e.kind === 'building' ? e.r * 2 : e.r * 2.4, t: S.tick, type: e.type, hd: e.hd, o: e.owner, cls: e.cls, water: isWater(S, e.x, e.y) });
         if (e.cls !== 'air' || !isWater(S, e.x, e.y)) { const m = Math.round(Math.min(1500, d.cost[0] * WRECK_K * (e.done ? 1 : e.prog))); if (m >= 5) addFeat(S, 'wreck', e.x, e.y, m, 0, { t: e.type, hd: e.kind === 'unit' ? e.hd : 0, w: isWater(S, e.x, e.y) ? 1 : 0 }); }
         if (e.cargo) { const c = S.byId.get(e.cargo); if (c) c.hp = 0; }
         if (e.type === 'commander') { blast(S, e.x, e.y, 230, 1400, e.owner, true); eliminate(S, e.owner); }
@@ -729,10 +789,12 @@
     }
     if (died) {
       S.ents = S.ents.filter(e => { if (e.dead) S.byId.delete(e.id); return !e.dead; });
-      const alive = S.players.filter(p => p.alive);
-      const humans = S.players.filter(p => !p.ai);
-      if (alive.length <= 1) { S.over = true; S.winner = alive.length ? alive[0].id : -1; }
-      else if (humans.length && humans.every(h => !h.alive)) { S.over = true; S.winner = -1; }
+      if (!S.practice) {
+        const alive = S.players.filter(p => p.alive);
+        const humans = S.players.filter(p => !p.ai);
+        if (alive.length <= 1) { S.over = true; S.winner = alive.length ? alive[0].id : -1; }
+        else if (humans.length && humans.every(h => !h.alive)) { S.over = true; S.winner = -1; }
+      }
     }
     if (S.tick % 15 === 0) S.fx = S.fx.filter(f => S.tick - f.t < 45);
   }
@@ -742,9 +804,13 @@
   }
   function spawnUnit(S, f, type) {
     const d = D[type], cls = d.move; let x = f.x, y = f.y;
-    if (cls === 'ground' || cls === 'hover') {
-      y = f.y + f.r + d.r + 6;
-      if (!terrainOk(S, cls, x, y)) { const i = nearestPassable(S, cls, tileAt(S, x, y), 6); if (i >= 0) { x = (i % S.map.tw + .5) * S.map.ts; y = (((i / S.map.tw) | 0) + .5) * S.map.ts; } }
+    if (cls !== 'air') {
+      y = f.y + f.r + d.r + 8;
+      const i0 = tileAt(S, x, y);
+      if (i0 < 0 || !passable(S, cls, i0)) {
+        const i = nearestPassable(S, cls, tileAt(S, f.x, f.y + f.r + 20) >= 0 ? tileAt(S, f.x, f.y + f.r + 20) : tileAt(S, f.x, f.y), 12);
+        if (i >= 0) { x = (i % S.map.tw + .5) * S.map.ts; y = (((i / S.map.tw) | 0) + .5) * S.map.ts; }
+      }
     }
     const u = addEnt(S, f.owner, type, x, y);
     const toC = Math.atan2(S.H / 2 - f.y, S.W / 2 - f.x); u.hd = u.aim = cls === 'ground' || cls === 'hover' ? Math.PI / 2 : toC;
@@ -767,6 +833,11 @@
     let h = 2166136261 >>> 0; const mix = v => { h = Math.imul(h ^ (Math.round(v * 16) | 0), 16777619) >>> 0; };
     mix(S.tick); mix(S.rng); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); } for (const p of S.players) { mix(p.m); mix(p.e); }
     return h;
+  }
+  function metalOf(S, e) {
+    if (e.type !== 'extractor') return D[e.type].metal || 0;
+    if (S.spots.some(s => s.x === e.x && s.y === e.y)) return D.extractor.metal;
+    return S.map.groundMetal || 0;
   }
   function income(S, p) { const pl = S.players[p]; return { m: pl.im, e: pl.ie, sm: pl.sm, se: pl.se }; }
   const afford = () => true; // TA-style: costs drain during construction

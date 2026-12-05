@@ -136,7 +136,8 @@ const Render = (() => {
     tropical: { low: [86, 112, 58], mid: [108, 122, 70], high: [130, 126, 90], cliff: [100, 96, 80], shore: [196, 182, 136], deep: [14, 52, 80], shallow: [40, 120, 132] },
     canyon: { low: [150, 98, 64], mid: [168, 116, 76], high: [184, 134, 92], cliff: [104, 58, 38], shore: [170, 130, 90], deep: [30, 50, 60], shallow: [60, 90, 90] },
     lava: { low: [150, 128, 96], mid: [168, 146, 108], high: [120, 104, 84], cliff: [70, 60, 52], shore: [60, 40, 30], deep: [30, 50, 60], shallow: [60, 90, 90] },
-    arctic: { low: [204, 212, 218], mid: [224, 230, 234], high: [196, 202, 210], cliff: [104, 110, 118], shore: [170, 186, 196], deep: [20, 40, 58], shallow: [64, 100, 120] }
+    arctic: { low: [204, 212, 218], mid: [224, 230, 234], high: [196, 202, 210], cliff: [104, 110, 118], shore: [170, 186, 196], deep: [20, 40, 58], shallow: [64, 100, 120] },
+    metal: { low: [72, 68, 62], mid: [96, 92, 86], high: [122, 118, 110], cliff: [58, 52, 46], shore: [92, 70, 48], deep: [36, 32, 28], shallow: [70, 58, 48] }
   };
   let terrain = null, tctx = null, TSC = 0.5, noiseTex = null, curMap = null, lavaMask = null;
   function noise256() { if (noiseTex) return noiseTex; noiseTex = new Float32Array(256 * 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { let v = 0, a = .5, f = 1 / 32, n = 0; for (let o = 0; o < 4; o++) { const fx = x * f, fy = y * f, p = 256 * f; v += a * Sim.Maps.vnoise(fx % p, fy % p, 99 + o); n += a; a *= .5; f *= 2; } noiseTex[y * 256 + x] = v / n; } return noiseTex; }
@@ -161,6 +162,20 @@ const Render = (() => {
       const a = t < .5 ? th.low : th.mid, b = t < .5 ? th.mid : th.high, k = t < .5 ? t * 2 : (t - .5) * 2;
       col = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
       const det = (n1 - .5) * 34 + (n3 - .5) * 20; col = col.map(v => v + det);
+      if (m.theme === 'metal') {
+        const ps = 16, px_ = x % ps, py_ = y % ps, ix = (x / ps) | 0, iy = (y / ps) | 0;
+        const pv = nz[((ix * 13 + iy * 29) & 255) * 256 + ((ix * 7 + iy * 3) & 255)];
+        const rust = Math.max(0, n2 - .68) * 2.2, grime = Math.max(0, .46 - h) * 1.6;
+        col = [
+          col[0] + (pv - .5) * 16 + rust * 48 - grime * 18,
+          col[1] + (pv - .5) * 14 + rust * 16 - grime * 16,
+          col[2] + (pv - .5) * 12 - rust * 8 - grime * 14
+        ];
+        if (px_ < 1 || py_ < 1) col = col.map(v => v * .52);
+        else if (px_ === 1 || py_ === 1) col = col.map(v => v * 1.16);
+        if ((px_ === 3 || px_ === ps - 3) && (py_ === 3 || py_ === ps - 3)) col = col.map(v => v * .62);
+        if (n3 > .82) { const streak = (x + y * 3) % 47 < 3; if (streak) col = [col[0] * .85 + 40, col[1] * .8 + 12, col[2] * .7]; }
+      }
       const cedge = cw_ + (n3 - .5) * .5; if (cedge > 0.3) { const cc = Math.max(0, Math.min(1, (cedge - .35) / .2)), rock = th.cliff.map(v => v + (n3 - .5) * 50 + (n1 - .5) * 30); col = col.map((v, i) => v + (rock[i] - v) * cc); light += (n3 - .5) * 0.9 * cc - cc * .1; }
       const wedge = wtv + (n2 - .5) * .45 + (n1 - .5) * .12;
       if (wedge > 0.3) {
@@ -229,7 +244,7 @@ const Render = (() => {
   // baked decals (scorch, wrecks, tread marks)
   function bakeScorch(x, y, r) { if (!tctx) return; const g = tctx; g.save(); g.scale(TSC, TSC); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(12,10,8,.55)'); gr.addColorStop(.6, 'rgba(20,16,12,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore(); }
   function bakeWreck(type, x, y, hd) { if (!tctx || !ART[type]) return; const g = tctx; g.save(); g.scale(TSC, TSC); blit(g, sprite(type, '#444444', 'body', true), x, y, D[type].kind === 'building' ? 0 : hd, .9); if (ART[type].turret) blit(g, sprite(type, '#444444', 'turret', true), x + 3, y - 2, hd + 0.7, .85); g.restore(); }
-  function bakeTread(x, y, hd, w) { if (!tctx) return; const g = tctx; g.save(); g.scale(TSC, TSC); g.translate(x, y); g.rotate(hd); g.fillStyle = curMap && curMap.theme === 'arctic' ? 'rgba(90,100,110,.10)' : 'rgba(20,16,10,.09)'; g.fillRect(-2, -w, 4, w * .45); g.fillRect(-2, w * .55, 4, w * .45); g.restore(); }
+  function bakeTread(x, y, hd, w) { if (!tctx) return; const g = tctx; g.save(); g.scale(TSC, TSC); g.translate(x, y); g.rotate(hd); g.fillStyle = curMap && curMap.theme === 'arctic' ? 'rgba(90,100,110,.10)' : curMap && curMap.theme === 'metal' ? 'rgba(8,8,8,.16)' : 'rgba(20,16,10,.09)'; g.fillRect(-2, -w, 4, w * .45); g.fillRect(-2, w * .55, 4, w * .45); g.restore(); }
 
   // ---------- particles ----------
   const P = []; const puffs = {};

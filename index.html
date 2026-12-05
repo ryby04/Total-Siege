@@ -91,6 +91,27 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 .ob{min-width:66px;font-size:12px;padding:0 10px;cursor:pointer}.ic,.tbtn,.mapc,button{cursor:pointer}
 #hk{display:block}
 }
+
+
+#sdAsk{position:fixed;z-index:7;display:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px, calc(100% - 24px));background:#1a1d18f2;border:1px solid #000;box-shadow:0 0 0 1px #4a4f40 inset,0 8px 28px #000a;padding:14px 14px 12px;color:#d9dccf;text-align:left}
+#sdAsk.show{display:block}
+#sdAsk h3{margin:0 0 6px;font-size:14px;letter-spacing:1px;color:#e0675a}
+#sdAsk p{margin:0 0 10px;font-weight:500;font-size:12px;line-height:1.4;opacity:.9}
+#sdAsk .row2{justify-content:flex-end}
+#tut{position:fixed;z-index:6;display:none;left:calc(var(--side) + env(safe-area-inset-left) + 8px);bottom:calc(var(--bot) + 8px);width:min(340px, calc(100% - var(--side) - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px));background:#1a1d18f2;border:1px solid #000;box-shadow:0 0 0 1px #4a4f40 inset,0 8px 24px #000a;padding:10px 12px;color:#d9dccf;text-align:left}
+#tut.show{display:block}
+#tut .step{font-size:10px;letter-spacing:.8px;opacity:.55;margin-bottom:3px;text-transform:uppercase}
+#tut h3{margin:0 0 6px;font-size:13px;letter-spacing:1px;color:var(--acc)}
+#tut p{margin:0 0 8px;font-weight:500;font-size:12px;line-height:1.4;opacity:.92;white-space:pre-wrap}
+#tut .row2{justify-content:flex-end;gap:6px}
+#tut .ob{min-width:64px;min-height:36px;font-size:11px}
+@media (orientation:landscape) and (max-height:500px){
+#tut{width:min(300px, calc(100% - var(--side) - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px));padding:7px 10px;bottom:calc(var(--bot) + 6px)}
+#tut p{font-size:11px;margin-bottom:6px}#tut .ob{min-height:32px}
+}
+@media (min-width:1000px) and (min-height:600px){
+#tut{left:auto;right:16px;bottom:calc(var(--bot) + 28px);width:340px}
+}
 #hk{display:none;position:fixed;right:8px;bottom:calc(var(--bot) + 6px);font-size:10.5px;opacity:.55;pointer-events:none;z-index:2;text-align:right;line-height:1.35;text-shadow:0 1px 2px #000}
 </style>
 </head>
@@ -104,13 +125,25 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 <div id="side" class="metalbg"><canvas id="mini" width="200" height="200"></canvas><div id="sel"></div><div id="build"></div></div>
 <div id="bot" class="metalbg"></div>
 <div id="toast"></div>
+<div id="sdAsk">
+  <h3>Self-destruct Commander?</h3>
+  <p>This destroys your Commander and will usually end the match. Press again during the countdown to cancel.</p>
+  <div class="row2"><button class="ob" id="sdNo">CANCEL</button><button class="ob red" id="sdYes">CONFIRM</button></div>
+</div>
+<div id="tut">
+  <div class="step" id="tutStep"></div>
+  <h3 id="tutTitle"></h3>
+  <p id="tutBody"></p>
+  <div class="row2"><button class="ob" id="tutSkip">SKIP</button><button class="ob go" id="tutNext">NEXT</button></div>
+</div>
 <div id="hk">Click select · drag box · right-click move/attack/reclaim · wheel zoom · arrows/edge/middle-drag scroll<br>S stop · A attack-move · P patrol · R reclaim · C commander · Shift queue · Ctrl/Alt+1-9 set group · 1-9 select · Esc cancel</div>
 <div class="scr" id="sMain">
   <h1>TOTAL<span>SIEGE</span></h1>
   <div class="sub">Commander, the war machines await. Build your economy, raise factories, and crush every enemy Commander.</div>
+  <button class="ob bigb go" id="tutGo">TUTORIAL</button>
   <button class="ob bigb go" data-go="sSolo">SKIRMISH</button>
   <button class="ob bigb" data-go="sMp">MULTIPLAYER</button>
-  <div class="sub" style="font-size:11px;opacity:.5">Tap a unit to select · drag to box-select · tap ground to move · tap enemy to attack · two fingers to pan and zoom</div>
+  <div class="sub" style="font-size:11px;opacity:.5">Tap a unit to select · drag to pan the map · pinch to zoom · tap ground to move · tap enemy to attack · on a laptop, drag a box to select</div>
 </div>
 <div class="scr" id="sSolo">
   <h2>SKIRMISH</h2>
@@ -151,6 +184,7 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 <script src="sim.js"></script>
 <script src="audio.js"></script>
 <script src="render.js"></script>
+<script src="tutorial.js"></script>
 <script src="client.js"></script>
 </body>
 </html>

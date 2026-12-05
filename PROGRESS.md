@@ -36,3 +36,11 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 - [x] Keys: S stop, A attack-move, P patrol, R reclaim, U unload, C commander, Ctrl/Alt/Cmd+1-9 set group, 1-9 select (double = center), Esc cancel. WASD scrolling removed (A/S are hotkeys)
 - [x] qa/layout.js screenshots: qa/layout-phone-landscape.png, -landscape-army.png, -phone-portrait.png, qa/layout-desktop-1920.png, -1920-place.png, -1440.png, -1280.png; mech-test + MP sync (0 desyncs) re-run
 - [ ] Not verifiable here: real notch safe-area insets (CSS env() in place; Chromium can't emulate), Chrome reserves Ctrl+1-9 for tabs, so use Alt+1-9 there
+
+## v5 (Dec 5 2026)
+- [x] Ironworld: sixth map, metal-planet plating, extractors build anywhere (1.0 metal) plus richer deposits (2.0), vents, lots of wrecks, no water/trees. AI places mexes off-spot when deposits are taken.
+- [x] Tutorial button on the title screen: small Training Yard, one passive AI, 7 guided steps + tips, Skip/Next, works in phone and laptop layouts.
+- [x] iPhone pan: one-finger drag pans 1:1 (7px tap/drag split), preventDefault on the canvas, camera applied in rAF, light inertia, pinch anchored at midpoint, minimap drag tightened; build list still scrolls; DPR already capped at 2, terrain already baked offscreen.
+- [x] Self-destruct (SELF-D / Ctrl+D, 5s countdown, confirm for Commander, leaves a wreck). Reclaim own buildings for a health-scaled metal refund and no wreck. Builders are stepped off a footprint they place, so they cannot trap themselves inside it.
+- [x] qa/v5-test.js in npm test; screenshots qa/metal-map.png, qa/tutorial.png
+

@@ -8,7 +8,11 @@
     { id: 'archipelago', name: 'Shattered Isles', theme: 'tropical', desc: 'Islands and open sea - naval war', wind: [8, 24], tidal: 20 },
     { id: 'canyon', name: 'Red Gorge', theme: 'canyon', desc: 'Cliff walls with narrow chokepoints', wind: [2, 12], tidal: 0 },
     { id: 'magma', name: 'Cinder Wastes', theme: 'lava', desc: 'Desert cut by lava rivers', wind: [0, 10], tidal: 0 },
-    { id: 'arctic', name: 'Frostbite Shelf', theme: 'arctic', desc: 'Snowfields around a frozen sea', wind: [12, 28], tidal: 16 }
+    { id: 'arctic', name: 'Frostbite Shelf', theme: 'arctic', desc: 'Snowfields around a frozen sea', wind: [12, 28], tidal: 16 },
+    { id: 'ironworld', name: 'Ironworld', theme: 'metal', desc: 'Solid metal plating — extractors work anywhere', wind: [4, 14], tidal: 0 }
+  ];
+  const HIDDEN = [
+    { id: 'training', name: 'Training Yard', theme: 'temperate', desc: 'A small practice field', wind: [6, 16], tidal: 0, size: 1600, startR: 520 }
   ];
   function hash2(x, y, s) {
     let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
@@ -27,13 +31,14 @@
   const cosd = d => TRIG[((Math.round(d) % 360) + 360) % 360][0], sind = d => TRIG[((Math.round(d) % 360) + 360) % 360][1];
 
   function genMap(id, n, seed) {
-    const def = MAPS.find(m => m.id === id) || MAPS[0];
-    const W = 2800, H = 2800, tw = W / TS, th = H / TS, N = tw * th, cx = W / 2, cy = H / 2;
+    const def = MAPS.find(m => m.id === id) || HIDDEN.find(m => m.id === id) || MAPS[0];
+    const W = def.size || 2800, H = def.size || 2800, tw = W / TS, th = H / TS, N = tw * th, cx = W / 2, cy = H / 2;
     const height = new Float32Array(N), type = new Uint8Array(N);
     const s0 = (seed | 0) & 0xffff;
     const starts = [];
-    for (let i = 0; i < n; i++) { const a = 90 + i * 360 / n; starts.push({ x: Math.round(cx + cosd(a) * 1040), y: Math.round(cy + sind(a) * 1040), a }); }
-    const sea = { temperate: 0.30, tropical: 0.42, canyon: -1, lava: -1, arctic: 0.31 }[def.theme];
+    const rad = def.startR || 1040;
+    for (let i = 0; i < n; i++) { const a = 90 + i * 360 / n; starts.push({ x: Math.round(cx + cosd(a) * rad), y: Math.round(cy + sind(a) * rad), a }); }
+    const sea = { temperate: 0.30, tropical: 0.42, canyon: -1, lava: -1, arctic: 0.31, metal: -1 }[def.theme];
     for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
       const i = ty * tw + tx, x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
       let h = fbm(x / 520, y / 520, s0 + 3, 4);
@@ -46,11 +51,14 @@
         h = 0.22 + 0.5 * Math.max(0, bump) + (h - 0.5) * 0.35;
       } else if (def.theme === 'arctic') {
         h = h - Math.max(0, 1 - dc / 520) * 0.35;
+      } else if (def.theme === 'metal') {
+        h = 0.50 + (h - 0.5) * 0.22;
       }
       height[i] = h;
       let t = 0;
       if (sea > 0 && h < sea) t = 1;
-      else if (h > (def.theme === 'temperate' || def.theme === 'arctic' ? 0.69 : 0.74) && def.theme !== 'tropical') t = 2;
+      else if (def.theme !== 'metal' && def.theme !== 'tropical' && h > (def.theme === 'temperate' || def.theme === 'arctic' ? 0.69 : 0.74)) t = 2;
+      if (def.theme === 'metal' && fbm(x / 280, y / 280, s0 + 15, 3) > 0.84 && dc > 380) t = 2;
       if (def.theme === 'canyon') {
         let ang = Math.atan2(y - cy, x - cx) * 180 / Math.PI;
         for (let k = 0; k < n; k++) {
@@ -87,31 +95,47 @@
     const addRes = (list, x, y) => { x = snap(x); y = snap(y); if (x < 120 || y < 120 || x > W - 120 || y > H - 120) return false; if (!free(x, y, spots.concat(vents), 120)) return false; setDisk(x, y, 70, 0, 'any'); list.push({ x, y }); return true; };
     for (const st of starts) {
       const toC = Math.atan2(cy - st.y, cx - st.x) * 180 / Math.PI;
-      for (const [da, d] of [[40, 190], [-40, 190], [0, 260], [180, 200]]) addRes(spots, st.x + cosd(toC + da) * d, st.y + sind(toC + da) * d);
-      addRes(vents, st.x + cosd(toC + 100) * 300, st.y + sind(toC + 100) * 300);
+      const near = def.theme === 'metal' ? [[35, 200], [-35, 200]] : def.id === 'training' ? [[30, 180], [-40, 180], [0, 250]] : [[40, 190], [-40, 190], [0, 260], [180, 200]];
+      for (const [da, d] of near) addRes(spots, st.x + cosd(toC + da) * d, st.y + sind(toC + da) * d);
+      addRes(vents, st.x + cosd(toC + 100) * (def.id === 'training' ? 260 : 300), st.y + sind(toC + 100) * (def.id === 'training' ? 260 : 300));
     }
     let k = 0, tries = 0;
-    while (k < 4 * n + 6 && tries++ < 4000) {
+    const spotTarget = def.theme === 'metal' ? n + 4 : def.id === 'training' ? 2 : 4 * n + 6;
+    while (k < spotTarget && tries++ < 4000) {
       const x = 150 + hash2(tries, 1, s0) * (W - 300), y = 150 + hash2(tries, 2, s0) * (H - 300);
       const t = type[Math.floor(y / TS) * tw + Math.floor(x / TS)];
       if (t !== 0 || !free(x, y, starts, 380)) continue;
       if (addRes(spots, x, y)) k++;
     }
     k = 0; tries = 0;
-    while (k < 2 + Math.floor(n / 2) && tries++ < 4000) {
+    const ventTarget = def.id === 'training' ? 1 : 2 + Math.floor(n / 2);
+    while (k < ventTarget && tries++ < 4000) {
       const x = 200 + hash2(tries, 3, s0) * (W - 400), y = 200 + hash2(tries, 4, s0) * (H - 400);
       if (type[Math.floor(y / TS) * tw + Math.floor(x / TS)] !== 0 || !free(x, y, starts, 450)) continue;
       if (addRes(vents, x, y)) k++;
     }
     // decorative features (client only): trees / rocks / old wrecks
     const feats = [];
-    for (let j = 0; j < 2600 && feats.length < 900; j++) {
+    const featMax = def.theme === 'metal' ? 700 : def.id === 'training' ? 120 : 900;
+    const startClear = def.id === 'training' ? 180 : 260;
+    for (let j = 0; j < 3200 && feats.length < featMax; j++) {
       const x = hash2(j, 7, s0) * W, y = hash2(j, 8, s0) * H, i = Math.floor(y / TS) * tw + Math.floor(x / TS);
-      if (type[i] !== 0 || !free(x, y, starts, 260) || !free(x, y, spots.concat(vents), 60)) continue;
+      if (type[i] !== 0 || !free(x, y, starts, startClear) || !free(x, y, spots.concat(vents), 60)) continue;
       const f = fbm(x / 300, y / 300, s0 + 40, 3), r = hash2(j, 9, s0);
-      if (f > 0.55 || r < 0.12) feats.push({ x, y, k: r < 0.08 ? 'rock' : r < 0.1 ? 'wreck' : 'tree', s: 0.7 + hash2(j, 10, s0) * 0.6, r: hash2(j, 11, s0) * 6.28 });
+      let knd = null;
+      if (def.theme === 'metal') {
+        if (f > 0.42 || r < 0.45) knd = r < 0.72 ? 'wreck' : 'rock';
+      } else if (def.id === 'training') {
+        if (r < 0.08) knd = 'wreck'; else if (r < 0.14) knd = 'rock'; else if (f > 0.62) knd = 'tree';
+      } else if (f > 0.55 || r < 0.12) knd = r < 0.08 ? 'rock' : r < 0.1 ? 'wreck' : 'tree';
+      if (knd) feats.push({ x, y, k: knd, s: 0.7 + hash2(j, 10, s0) * 0.6, r: hash2(j, 11, s0) * 6.28 });
     }
-    return { id: def.id, name: def.name, theme: def.theme, wind: def.wind, tidal: sea > 0 ? def.tidal : 0, W, H, ts: TS, tw, th, height, type, starts, spots, vents, feats };
+    if (def.id === 'training' && starts[0]) {
+      const wx = snap(starts[0].x + 200), wy = snap(starts[0].y - 40);
+      if (wx > 80 && wy > 80 && wx < W - 80 && wy < H - 80 && type[Math.floor(wy / TS) * tw + Math.floor(wx / TS)] === 0)
+        feats.push({ x: wx, y: wy, k: 'wreck', s: 1.15, r: 0.6 });
+    }
+    return { id: def.id, name: def.name, theme: def.theme, wind: def.wind, tidal: sea > 0 ? def.tidal : 0, W, H, ts: TS, tw, th, height, type, starts, spots, vents, feats, metalGround: def.theme === 'metal' ? 1 : 0, groundMetal: def.theme === 'metal' ? 1 : 0 };
   }
   const api = { MAPS, genMap, TS, hash2, fbm, vnoise };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Maps = api;
