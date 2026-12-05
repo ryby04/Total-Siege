@@ -114,7 +114,7 @@ const measure = () => {
   await p.waitForTimeout(300);
   await shot(p, 'game-portrait');
   let m = await p.evaluate(measure);
-  if (m.world && (m.world.W !== 2800 || m.world.H !== 2800)) fail('world size changed: ' + JSON.stringify(m.world), srv);
+  if (m.world && (m.world.W < 4200 || m.world.H < 4200)) fail('2p world should be at least 4200: ' + JSON.stringify(m.world), srv);
   if (m.botRows > 2) fail('bottom bar must stay two rows, got ' + m.botRows, srv);
   if (m.botHmin < 48) fail('bottom buttons shorter than 48px: ' + m.botHmin, srv);
   const smallMain = (m.issues || []).filter(i => i.startsWith('small-target') && !/i$|Field Guide|DONE/i.test(i));
@@ -239,7 +239,7 @@ const measure = () => {
   await p.waitForTimeout(300);
   await shot(p, 'game-landscape');
   const land = await p.evaluate(measure);
-  if (land.world && (land.world.W !== 2800 || land.world.H !== 2800)) fail('landscape world size changed', srv);
+  if (land.world && (land.world.W < 4200 || land.world.H < 4200)) fail('landscape 2p world should be at least 4200', srv);
   await p.evaluate(() => document.querySelector('#sel [data-a=stancepop]').click());
   await p.waitForTimeout(250);
   await shot(p, 'stance-landscape');

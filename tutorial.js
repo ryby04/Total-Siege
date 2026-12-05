@@ -43,7 +43,9 @@
       ['Zoom', 'Pinch', 'Mouse wheel or trackpad pinch'],
       ['Jump somewhere', 'Tap or drag on the minimap', 'Click or drag on the minimap'],
       ['Find your Commander', 'Tap CMDR', 'Press C'],
-      ['Move units', 'Select them, then tap the ground', 'Select them, then right-click the ground']]],
+      ['Move units', 'Select them, then tap the ground', 'Select them, then right-click the ground'],
+      ['Explored ground', 'Once you have seen a place, it stays fully visible. Only unexplored ground is black. Enemy units still hide until you can see them again', 'Same']]],
+
     ['Selecting', [
       ['Pick one unit or building', 'Tap it', 'Click it'],
       ['Box-select a group', 'Tap SELECT, then Box, then drag a box. Drag still pans when Box is off', 'Left-drag a box'],
@@ -74,7 +76,7 @@
       ['Pause (skirmish)', 'Tap PAUSE', 'Tap PAUSE'],
       ['Stance', 'On the selection panel, tap STANCE to open Fire, Move, and Formation. Pick an option, then Done or tap outside to close', 'Same'],
       ['Fire and move', 'Hold Fire, Return Fire, or Fire at Will; and Hold, Maneuver, or Roam. Hold stays put when shooting; Roam chases', 'Same'],
-      ['Formations', 'In STANCE, pick Box, Line, Wedge, or Column. The next move uses that shape', 'Same']]],
+      ['Formations', 'In STANCE, pick Box, Line, Wedge, or Column. Selected units form up right away, and the next move, fight, or patrol uses that shape. Factories remember the formation and line new units up at the rally point', 'Same']]],
     ['Factories & Rally', [
       ['Train units', 'Select a factory, tap a unit card (tap again to add more)', 'Select a factory, click a unit card'],
       ['Cancel a building', 'Tap the same item again, or ✕ CANCEL, or CLEAR', 'Same, or right-click / Esc'],

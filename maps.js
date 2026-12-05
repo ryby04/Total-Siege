@@ -1,8 +1,16 @@
 'use strict';
 /* Total Siege - procedural original maps. Deterministic integer-hash noise (no Math.random).
-   Tile types: 0 land, 1 water, 2 cliff/rock (blocks ground), 3 lava (blocks ground & hover). */
+   Tile types: 0 land, 1 water, 2 cliff/rock (blocks ground), 3 lava (blocks ground & hover).
+   Public maps scale with player count (2p ~4200, 6p ~7000). Training Yard stays 1600. */
 (function (root) {
   const TS = 40;
+  const BASE = 2800;
+  // 2..6 players. All values are multiples of the 40px tile size. Never smaller than BASE.
+  const WORLD = [0, 0, 4200, 4920, 5600, 6320, 7000];
+  function worldSize(n) {
+    const k = Math.max(2, Math.min(6, n | 0));
+    return WORLD[k];
+  }
   const MAPS = [
     { id: 'highlands', name: 'Greenmoor Highlands', theme: 'temperate', desc: 'Rolling hills, lakes and forests', wind: [6, 20], tidal: 14 },
     { id: 'archipelago', name: 'Shattered Isles', theme: 'tropical', desc: 'Islands and open sea - naval war', wind: [8, 24], tidal: 20 },
@@ -26,17 +34,24 @@
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
   function fbm(x, y, s, oct) { let t = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < oct; i++) { t += a * vnoise(x * f, y * f, s + i * 17); n += a; a *= 0.5; f *= 2; } return t / n; }
-  // integer-only sin/cos table so start positions are identical on every JS engine
   const TRIG = []; for (let i = 0; i < 360; i++) TRIG.push([Math.round(Math.cos(i * Math.PI / 180) * 1e6) / 1e6, Math.round(Math.sin(i * Math.PI / 180) * 1e6) / 1e6]);
   const cosd = d => TRIG[((Math.round(d) % 360) + 360) % 360][0], sind = d => TRIG[((Math.round(d) % 360) + 360) % 360][1];
 
-  function genMap(id, n, seed) {
+  function genMap(id, n, seed, opt) {
     const def = MAPS.find(m => m.id === id) || HIDDEN.find(m => m.id === id) || MAPS[0];
-    const W = def.size || 2800, H = def.size || 2800, tw = W / TS, th = H / TS, N = tw * th, cx = W / 2, cy = H / 2;
+    n = Math.max(2, Math.min(6, n | 0));
+    let W, H;
+    if (def.size) W = H = def.size;
+    else if (opt && opt.world > 0) W = H = opt.world;
+    else W = H = worldSize(n);
+    W = Math.round(W / TS) * TS; H = W;
+    const sc = def.size ? 1 : W / BASE;
+    const px = v => Math.round(v * sc);
+    const tw = W / TS, th = H / TS, N = tw * th, cx = W / 2, cy = H / 2;
     const height = new Float32Array(N), type = new Uint8Array(N);
     const s0 = (seed | 0) & 0xffff;
     const starts = [];
-    const rad = def.startR || 1040;
+    const rad = def.startR || px(1040);
     for (let i = 0; i < n; i++) { const a = 90 + i * 360 / n; starts.push({ x: Math.round(cx + cosd(a) * rad), y: Math.round(cy + sind(a) * rad), a }); }
     const sea = { temperate: 0.30, tropical: 0.42, canyon: -1, lava: -1, arctic: 0.31, metal: -1 }[def.theme];
     for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
@@ -45,12 +60,12 @@
       const dc = Math.hypot(x - cx, y - cy);
       if (def.theme === 'tropical') {
         let bump = 0;
-        for (const st of starts) bump = Math.max(bump, 1 - Math.hypot(x - st.x, y - st.y) / 470);
-        bump = Math.max(bump, 1 - dc / 420);
-        for (let k = 0; k < n; k++) { const a = 90 + (k + 0.5) * 360 / n; bump = Math.max(bump, 0.9 - Math.hypot(x - (cx + cosd(a) * 700), y - (cy + sind(a) * 700)) / 260); }
+        for (const st of starts) bump = Math.max(bump, 1 - Math.hypot(x - st.x, y - st.y) / px(470));
+        bump = Math.max(bump, 1 - dc / px(420));
+        for (let k = 0; k < n; k++) { const a = 90 + (k + 0.5) * 360 / n; bump = Math.max(bump, 0.9 - Math.hypot(x - (cx + cosd(a) * px(700)), y - (cy + sind(a) * px(700))) / px(260)); }
         h = 0.22 + 0.5 * Math.max(0, bump) + (h - 0.5) * 0.35;
       } else if (def.theme === 'arctic') {
-        h = h - Math.max(0, 1 - dc / 520) * 0.35;
+        h = h - Math.max(0, 1 - dc / px(520)) * 0.35;
       } else if (def.theme === 'metal') {
         h = 0.50 + (h - 0.5) * 0.22;
       }
@@ -58,16 +73,16 @@
       let t = 0;
       if (sea > 0 && h < sea) t = 1;
       else if (def.theme !== 'metal' && def.theme !== 'tropical' && h > (def.theme === 'temperate' || def.theme === 'arctic' ? 0.69 : 0.74)) t = 2;
-      if (def.theme === 'metal' && fbm(x / 280, y / 280, s0 + 15, 3) > 0.84 && dc > 380) t = 2;
+      if (def.theme === 'metal' && fbm(x / 280, y / 280, s0 + 15, 3) > 0.84 && dc > px(380)) t = 2;
       if (def.theme === 'canyon') {
         let ang = Math.atan2(y - cy, x - cx) * 180 / Math.PI;
         for (let k = 0; k < n; k++) {
           const b = 90 + (k + 0.5) * 360 / n; let dd = ((ang - b) % 360 + 540) % 360 - 180;
           const lateral = Math.abs(dd) * Math.PI / 180 * dc;
-          if (lateral < 60 + 30 * vnoise(x / 90, y / 90, s0) && dc > 230 && !(dc > 640 && dc < 800)) t = 2;
+          if (lateral < px(60) + px(30) * vnoise(x / 90, y / 90, s0) && dc > px(230) && !(dc > px(640) && dc < px(800))) t = 2;
         }
-        if (dc > 1330) t = 2;
-        if (dc > 330 && dc < 380 && (Math.floor((ang + 360) / 30) % 3 === 0)) t = 2;
+        if (dc > px(1330)) t = 2;
+        if (dc > px(330) && dc < px(380) && (Math.floor((ang + 360) / 30) % 3 === 0)) t = 2;
       }
       if (def.theme === 'lava') {
         const r = Math.abs(fbm(x / 700, y / 700, s0 + 9, 3) - 0.5);
@@ -84,43 +99,46 @@
         }
     };
     const corridor = (a, b, w, mode) => { const d = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.ceil(d / 30); for (let k = 0; k <= steps; k++) setDisk(a.x + (b.x - a.x) * k / steps, a.y + (b.y - a.y) * k / steps, w, 0, mode); };
-    if (def.theme !== 'tropical' && def.theme !== 'canyon') for (let k = 0; k < n; k++) corridor(starts[k], starts[(k + 1) % n], 70, def.theme === 'temperate' ? 'any' : 'blocked');
-    if (def.theme === 'lava') for (const st of starts) corridor(st, { x: cx, y: cy }, 60, 'blocked');
-    if (def.theme === 'arctic') for (const st of starts) corridor(st, { x: cx + (st.x - cx) * 0.45, y: cy + (st.y - cy) * 0.45 }, 60, 'blocked');
-    for (const st of starts) setDisk(st.x, st.y, 300, 0, 'any');
-    // resources
+    if (def.theme !== 'tropical' && def.theme !== 'canyon') for (let k = 0; k < n; k++) corridor(starts[k], starts[(k + 1) % n], px(70), def.theme === 'temperate' ? 'any' : 'blocked');
+    if (def.theme === 'lava') for (const st of starts) corridor(st, { x: cx, y: cy }, px(60), 'blocked');
+    if (def.theme === 'arctic') for (const st of starts) corridor(st, { x: cx + (st.x - cx) * 0.45, y: cy + (st.y - cy) * 0.45 }, px(60), 'blocked');
+    for (const st of starts) setDisk(st.x, st.y, px(300), 0, 'any');
     const spots = [], vents = [];
     const free = (x, y, list, d) => list.every(p => Math.hypot(p.x - x, p.y - y) >= d);
     const snap = v => Math.round(v / TS) * TS;
-    const addRes = (list, x, y) => { x = snap(x); y = snap(y); if (x < 120 || y < 120 || x > W - 120 || y > H - 120) return false; if (!free(x, y, spots.concat(vents), 120)) return false; setDisk(x, y, 70, 0, 'any'); list.push({ x, y }); return true; };
+    const pad = px(120);
+    const addRes = (list, x, y) => { x = snap(x); y = snap(y); if (x < pad || y < pad || x > W - pad || y > H - pad) return false; if (!free(x, y, spots.concat(vents), pad)) return false; setDisk(x, y, px(70), 0, 'any'); list.push({ x, y }); return true; };
     for (const st of starts) {
       const toC = Math.atan2(cy - st.y, cx - st.x) * 180 / Math.PI;
-      const near = def.theme === 'metal' ? [[35, 200], [-35, 200]] : def.id === 'training' ? [[30, 180], [-40, 180], [0, 250]] : [[40, 190], [-40, 190], [0, 260], [180, 200]];
+      const near = def.theme === 'metal' ? [[35, px(200)], [-35, px(200)]] : def.id === 'training' ? [[30, 180], [-40, 180], [0, 250]] : [[40, px(190)], [-40, px(190)], [0, px(260)], [180, px(200)]];
       for (const [da, d] of near) addRes(spots, st.x + cosd(toC + da) * d, st.y + sind(toC + da) * d);
-      addRes(vents, st.x + cosd(toC + 100) * (def.id === 'training' ? 260 : 300), st.y + sind(toC + 100) * (def.id === 'training' ? 260 : 300));
+      const vd = def.id === 'training' ? 260 : px(300);
+      addRes(vents, st.x + cosd(toC + 100) * vd, st.y + sind(toC + 100) * vd);
     }
     let k = 0, tries = 0;
-    const spotTarget = def.theme === 'metal' ? n + 4 : def.id === 'training' ? 2 : 4 * n + 6;
-    while (k < spotTarget && tries++ < 4000) {
-      const x = 150 + hash2(tries, 1, s0) * (W - 300), y = 150 + hash2(tries, 2, s0) * (H - 300);
+    const area = sc * sc;
+    const spotTarget = def.theme === 'metal' ? n + 4 + Math.round((n + 4) * Math.max(0, area - 1)) : def.id === 'training' ? 2 : Math.round((4 * n + 6) * area);
+    const tryMax = Math.round(4000 * Math.max(1, area));
+    while (k < spotTarget && tries++ < tryMax) {
+      const x = pad + 30 + hash2(tries, 1, s0) * (W - 2 * pad - 60), y = pad + 30 + hash2(tries, 2, s0) * (H - 2 * pad - 60);
       const t = type[Math.floor(y / TS) * tw + Math.floor(x / TS)];
-      if (t !== 0 || !free(x, y, starts, 380)) continue;
+      if (t !== 0 || !free(x, y, starts, px(380))) continue;
       if (addRes(spots, x, y)) k++;
     }
     k = 0; tries = 0;
-    const ventTarget = def.id === 'training' ? 1 : 2 + Math.floor(n / 2);
-    while (k < ventTarget && tries++ < 4000) {
-      const x = 200 + hash2(tries, 3, s0) * (W - 400), y = 200 + hash2(tries, 4, s0) * (H - 400);
-      if (type[Math.floor(y / TS) * tw + Math.floor(x / TS)] !== 0 || !free(x, y, starts, 450)) continue;
+    const ventTarget = def.id === 'training' ? 1 : Math.max(2 + Math.floor(n / 2), Math.round((2 + Math.floor(n / 2)) * area));
+    while (k < ventTarget && tries++ < tryMax) {
+      const x = px(200) + hash2(tries, 3, s0) * (W - px(400)), y = px(200) + hash2(tries, 4, s0) * (H - px(400));
+      if (type[Math.floor(y / TS) * tw + Math.floor(x / TS)] !== 0 || !free(x, y, starts, px(450))) continue;
       if (addRes(vents, x, y)) k++;
     }
-    // decorative features (client only): trees / rocks / old wrecks
     const feats = [];
-    const featMax = def.theme === 'metal' ? 700 : def.id === 'training' ? 120 : 900;
-    const startClear = def.id === 'training' ? 180 : 260;
-    for (let j = 0; j < 3200 && feats.length < featMax; j++) {
+    const featMax = def.theme === 'metal' ? Math.round(700 * Math.max(1, area)) : def.id === 'training' ? 120 : Math.round(900 * Math.max(1, area));
+    const startClear = def.id === 'training' ? 180 : px(260);
+    const featTries = Math.round(3200 * Math.max(1, area));
+    for (let j = 0; j < featTries && feats.length < featMax; j++) {
       const x = hash2(j, 7, s0) * W, y = hash2(j, 8, s0) * H, i = Math.floor(y / TS) * tw + Math.floor(x / TS);
-      if (type[i] !== 0 || !free(x, y, starts, startClear) || !free(x, y, spots.concat(vents), 60)) continue;
+      if (i < 0 || i >= N || type[i] !== 0 || !free(x, y, starts, startClear) || !free(x, y, spots.concat(vents), 60)) continue;
       const f = fbm(x / 300, y / 300, s0 + 40, 3), r = hash2(j, 9, s0);
       let knd = null;
       if (def.theme === 'metal') {
@@ -137,6 +155,6 @@
     }
     return { id: def.id, name: def.name, theme: def.theme, wind: def.wind, tidal: sea > 0 ? def.tidal : 0, W, H, ts: TS, tw, th, height, type, starts, spots, vents, feats, metalGround: def.theme === 'metal' ? 1 : 0, groundMetal: def.theme === 'metal' ? 1 : 0 };
   }
-  const api = { MAPS, genMap, TS, hash2, fbm, vnoise };
+  const api = { MAPS, genMap, worldSize, BASE, TS, hash2, fbm, vnoise };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Maps = api;
 })(typeof self !== 'undefined' ? self : this);

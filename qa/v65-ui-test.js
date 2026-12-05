@@ -41,7 +41,7 @@ const labelOverflow = () => {
   await p.waitForTimeout(1600);
   if (!(await p.evaluate(() => !!(window.__ts && __ts.state())))) fail('skirmish did not start', srv);
   const world = await p.evaluate(() => ({ W: __ts.state().W, H: __ts.state().H, color: __ts.state().players[0].color, colorId: __ts.state().players[0].colorId }));
-  if (world.W !== 2800 || world.H !== 2800) fail('world size changed: ' + JSON.stringify(world), srv);
+  if (world.W < 4200 || world.H < 4200) fail('2p world should be at least 4200, got ' + JSON.stringify(world), srv);
   if (world.colorId !== 'red' || world.color !== '#ff2d22') fail('player is not the new red: ' + JSON.stringify(world), srv);
   console.log('ok world size unchanged, red team', world.color);
 

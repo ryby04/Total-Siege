@@ -52,7 +52,7 @@
   const myColor = o => S.players[o].color;
   const spectator = () => !S.players[ME] || !S.players[ME].alive || S.over;
 
-  // ---------- fog of war: black shroud (never explored), dimmed (explored, out of sight), radar blips ----------
+  // ---------- fog of war: black shroud (never explored); explored terrain stays fully visible; radar blips for unseen units ----------
   let FOG = null;
   function computeFog() {
     const m = S.map, tw = m.tw, th = m.th, N = tw * th;
@@ -290,7 +290,7 @@
     }
     const es = selEnts(); const s = $('sel');
     if (!es.length) { s.innerHTML = '<span style="opacity:.5">Nothing selected</span>'; s.dataset.k = ''; closeStance(); }
-    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const tgt = same && e.order && (e.order.t === 'assist' || e.order.t === 'capture') ? S.byId.get(e.order.id) : null; const escortLab = (e.cloak ? ' · cloaked' : '') + (tgt && !tgt.dead ? (e.order.t === 'capture' ? ' · capturing ' : e.order.t === 'overload' ? ' · overload ' : ' · escorting ') + (D[tgt.type].name || tgt.type) : ''); const fireN = ['Hold Fire', 'Return', 'At Will'], moveN = ['Hold', 'Maneuver', 'Roam'], formN = ['Box', 'Line', 'Wedge', 'Column']; const fire = e.fire == null ? 2 : e.fire, stance = e.stance == null ? 1 : e.stance, form = (S.players[ME] && S.players[ME].form) || 0; const mixedF = es.some(x => (x.fire == null ? 2 : x.fire) !== fire), mixedS = es.some(x => (x.stance == null ? 1 : x.stance) !== stance); const armed = es.some(x => D[x.type].weapons.length || D[x.type].kamikaze), mobile = es.some(x => x.kind === 'unit'); const rankLab = (same && e.rank > 0) ? ' · Veteran ' + ['I', 'II', 'III'][e.rank - 1] : ''; const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|${tgt ? tgt.id : 0}|${e.cloak ? 1 : 0}|${fire}|${stance}|${form}|${e.rank || 0}|${e.rep || 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; let st = ''; if (armed || mobile) { const bits = []; if (armed) bits.push(mixedF ? 'Mixed' : fireN[fire]); if (mobile) { bits.push(mixedS ? 'Mixed' : moveN[stance]); bits.push(formN[form] || 'Box'); } st = `<button class="ob st-open" data-a="stancepop" aria-label="Stance">STANCE<small>${bits.join(' · ')}</small></button>`; } s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${rankLab}${escortLab}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>${st ? `<div class="stance">${st}</div>` : ''}`; if (!$('stancePop') || !$('stancePop').classList.contains('show')) closeStance(); else renderStancePop(); } }
+    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const tgt = same && e.order && (e.order.t === 'assist' || e.order.t === 'capture') ? S.byId.get(e.order.id) : null; const escortLab = (e.cloak ? ' · cloaked' : '') + (tgt && !tgt.dead ? (e.order.t === 'capture' ? ' · capturing ' : e.order.t === 'overload' ? ' · overload ' : ' · escorting ') + (D[tgt.type].name || tgt.type) : ''); const fireN = ['Hold Fire', 'Return', 'At Will'], moveN = ['Hold', 'Maneuver', 'Roam'], formN = ['Box', 'Line', 'Wedge', 'Column']; const fire = e.fire == null ? 2 : e.fire, stance = e.stance == null ? 1 : e.stance, form = (S.players[ME] && S.players[ME].form) || 0; const mixedF = es.some(x => (x.fire == null ? 2 : x.fire) !== fire), mixedS = es.some(x => (x.stance == null ? 1 : x.stance) !== stance); const armed = es.some(x => D[x.type].weapons.length || D[x.type].kamikaze), mobile = es.some(x => x.kind === 'unit'), facts = es.filter(x => x.kind === 'building' && x.done && D[x.type].makes); const facForm = facts.length ? (facts[0].form == null ? form : facts[0].form) : form; const rankLab = (same && e.rank > 0) ? ' · Veteran ' + ['I', 'II', 'III'][e.rank - 1] : ''; const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|${tgt ? tgt.id : 0}|${e.cloak ? 1 : 0}|${fire}|${stance}|${form}|${e.rank || 0}|${e.rep || 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; let st = ''; if (armed || mobile || facts.length) { const bits = []; if (armed) bits.push(mixedF ? 'Mixed' : fireN[fire]); if (mobile) bits.push(mixedS ? 'Mixed' : moveN[stance]); if (mobile || facts.length) bits.push(formN[facts.length && !mobile ? facForm : form] || 'Box'); st = `<button class="ob st-open" data-a="stancepop" aria-label="Stance">STANCE<small>${bits.join(' · ')}</small></button>`; } s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${rankLab}${escortLab}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>${st ? `<div class="stance">${st}</div>` : ''}`; if (!$('stancePop') || !$('stancePop').classList.contains('show')) closeStance(); else renderStancePop(); } }
   }
   let pressT = null, pressed = null;
   $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac' && b.dataset.t) { const typ = b.dataset.t; for (const f of (o.facts || [o.who]).filter(f => D[f.type].makes.includes(typ))) send({ t: 'dequeue', id: f.id, u: typ, all: 1 }); A.ui('click'); toast('Cleared ' + ((D[typ] || {}).name || typ) + ' from the queue'); } pressed = null; }, 450); });
@@ -1171,9 +1171,11 @@
     const es = selEnts();
     if (!es.length) { closeStance(); return; }
     const fireN = ['Hold Fire', 'Return Fire', 'Fire at Will'], moveN = ['Hold Position', 'Maneuver', 'Roam'], formN = ['Box', 'Line', 'Wedge', 'Column'];
-    const fire = es[0].fire == null ? 2 : es[0].fire, stance = es[0].stance == null ? 1 : es[0].stance, form = (S.players[ME] && S.players[ME].form) || 0;
+    const fire = es[0].fire == null ? 2 : es[0].fire, stance = es[0].stance == null ? 1 : es[0].stance;
+    const facts = es.filter(x => x.kind === 'building' && x.done && D[x.type].makes);
+    const form = facts.length && es.every(x => x.kind !== 'unit') ? (facts[0].form == null ? 0 : facts[0].form) : ((S.players[ME] && S.players[ME].form) || 0);
     const armed = es.some(x => D[x.type].weapons.length || D[x.type].kamikaze), mobile = es.some(x => x.kind === 'unit');
-    if (!armed && !mobile) { closeStance(); return; }
+    if (!armed && !mobile && !facts.length) { closeStance(); return; }
     let h = '<div class="stp-card"><div class="stp-hd"><b>Stance</b><button class="ob" data-a="stanceclose">Done</button></div>';
     const row = (lab, act, names, cur) => {
       h += `<div class="stp-lab">${lab}</div><div class="stp-row">`;
@@ -1181,7 +1183,8 @@
       h += '</div>';
     };
     if (armed) row('Fire', 'fire', fireN, fire);
-    if (mobile) { row('Move', 'stance', moveN, stance); row('Formation', 'form', formN, form); }
+    if (mobile) row('Move', 'stance', moveN, stance);
+    if (mobile || facts.length) row('Formation', 'form', formN, form);
     h += '</div>';
     el.innerHTML = h;
     el.classList.add('show');
@@ -1199,7 +1202,10 @@
     const v = b.dataset.v != null ? +b.dataset.v : null;
     if (a === 'fire' && v != null) send({ t: 'fire', ids: es.filter(e => D[e.type].weapons.length || D[e.type].kamikaze).map(e => e.id), v });
     if (a === 'stance' && v != null) send({ t: 'stance', ids: es.filter(e => e.kind === 'unit').map(e => e.id), v });
-    if (a === 'form' && v != null) send({ t: 'form', v });
+    if (a === 'form' && v != null) {
+      const ids = es.filter(e => e.kind === 'unit' || (e.kind === 'building' && D[e.type].makes)).map(e => e.id);
+      send({ t: 'form', v, ids });
+    }
     sideSig = ''; botSig = '';
     renderStancePop();
   });

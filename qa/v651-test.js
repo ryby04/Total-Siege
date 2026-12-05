@@ -73,8 +73,8 @@ const isNaval = t => { const d = D[t]; return d.move === 'ship' || d.cls === 'sh
   assert(S.players[0].explored[farI] === 1, 'explored tile stays explored after the unit leaves');
   const Fleave = Fog.update(S, 0, null);
   assert(Fleave.explored[farI] === 1, 'client fog merges sim explored (does not go black)');
-  assert(Fog.alphaAt(Fleave, farI) !== 255, 'explored-out-of-sight is grey, not solid black');
-  assert(Fog.alphaAt(Fleave, farI) === 0 || Fog.alphaAt(Fleave, farI) === 150 || Fog.alphaAt(Fleave, farI) === 110, 'alpha is vis, grey, or radar — never unexplored black if marked');
+  assert(Fog.alphaAt(Fleave, farI) === 0, 'explored-out-of-sight stays fully visible (alpha 0)');
+  assert(Fog.alphaAt(Fleave, farI) === 0, 'explored tiles never go back to shroud or grey');
 
   const snap = Sim.serialize(S);
   assert(JSON.parse(snap).players[0].explored && typeof JSON.parse(snap).players[0].explored === 'string', 'serialize packs explored as a string (MP host save)');

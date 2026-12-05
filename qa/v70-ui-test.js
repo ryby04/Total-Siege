@@ -31,7 +31,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   await p.waitForTimeout(1600);
   if (!(await p.evaluate(() => !!(window.__ts && __ts.state())))) fail('skirmish did not start', srv);
   const world = await p.evaluate(() => ({ W: __ts.state().W, H: __ts.state().H }));
-  if (world.W !== 2800 || world.H !== 2800) fail('world size changed: ' + JSON.stringify(world), srv);
+  if (world.W < 4200 || world.H < 4200) fail('2p world should be at least 4200, got ' + JSON.stringify(world), srv);
   await p.evaluate(() => { const b = document.getElementById('hintOk'); if (b) b.click(); });
   await p.waitForTimeout(150);
 

@@ -131,9 +131,9 @@
     let pl = cfg.players;
     if (typeof pl === 'number') { const humans = cfg.humans || [0]; pl = []; for (let i = 0; i < cfg.players; i++) pl.push({ color: COLORS[(i + 3) % 6].id, ai: !humans.includes(i), name: '' }); }
     const n = Math.max(2, Math.min(6, pl.length));
-    const map = Maps.genMap(cfg.map || 'highlands', n, cfg.seed || 1);
+    const map = Maps.genMap(cfg.map || 'highlands', n, cfg.seed || 1, { world: cfg.world });
     const endMode = (cfg.endMode === 'anni' || cfg.endMode === 'annihilation') ? 'anni' : 'commander';
-    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0, endMode }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
+    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0, endMode, world: map.W }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
       players: [], map, W: map.W, H: map.H, over: false, winner: -1, practice: !!cfg.practice, endMode, speed: 1, wind: (map.wind[0] + map.wind[1]) / 2, windT: map.wind[1], spots: map.spots, vents: map.vents };
     S.feats = []; S.fid = 1;
     for (const f of map.feats) addFeat(S, f.k, f.x, f.y, f.k === 'tree' ? 0 : f.k === 'rock' ? Math.round(6 + f.s * 18) : Math.round(40 + f.s * 90), f.k === 'tree' ? Math.round(12 + f.s * 30) : 0, { s: f.s, r: f.r });
@@ -172,7 +172,7 @@
     const e = { id: S.nextId++, type, owner, kind: d.kind, cls: d.cls, x, y, px: x, py: y, r: d.r, hp: d.hp, maxhp: d.hp, hd: 0, aim: 0,
       cds: d.weapons.map(() => 0), order: null, path: null, needPath: false, stuck: 0, done: true, prog: 1, nano: 0, dead: false,
       fire: FIRE_WILL, stance: d.kind === 'unit' ? STANCE_MANEUVER : STANCE_HOLD, xp: 0, rank: 0 };
-    if (d.kind === 'building') { e.queue = []; e.qp = 0; e.rally = null; e.rep = 0; if (d.stock) { e.stock = 0; e.sp = 0; } }
+    if (d.kind === 'building') { e.queue = []; e.qp = 0; e.rally = null; e.rep = 0; if (d.makes) e.form = (S.players[owner] && S.players[owner].form) || 0; if (d.stock) { e.stock = 0; e.sp = 0; } }
     if (d.carry) e.cargo = 0;
     S.ents.push(e); S.byId.set(e.id, e);
     if (d.kind === 'building') markOcc(S, e, e.id);
@@ -262,7 +262,8 @@
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let s = k; if (l < heap.length && P.f[heap[l]] < P.f[heap[s]]) s = l; if (r < heap.length && P.f[heap[r]] < P.f[heap[s]]) s = r; if (s === k) break; [heap[s], heap[k]] = [heap[k], heap[s]]; k = s; } } return top; };
     P.g[start] = 0; P.f[start] = hf(start); P.seen[start] = gen; P.par[start] = -1; push(start);
     let best = start, bh = hf(start), found = false, exp = 0;
-    while (heap.length && exp < 6000) {
+    const expCap = Math.max(6000, Math.min(14000, Math.round(6000 * (N / 4900))));
+    while (heap.length && exp < expCap) {
       const c = pop(); if (P.closed[c] === gen) continue; P.closed[c] = gen; exp++;
       if (c === goal) { found = true; break; }
       const h = hf(c); if (h < bh) { bh = h; best = c; }
@@ -363,23 +364,118 @@
     S.fx.push({ k: 'capture', x: t.x, y: t.y, o: p, t: S.tick, id: t.id });
     for (const e of S.ents) if (e.order && e.order.t === 'capture' && e.order.id === t.id) setOrder(e, null);
   }
-  function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; if (e.landed && o && (PATHED[o.t] || o.t === 'attack')) e.landed = 0; }
+  function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; if (o) e.park = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; if (e.landed && o && (PATHED[o.t] || o.t === 'attack')) e.landed = 0; }
   // give an order now, or append it (shift-queue) when c.qd is set and the unit is busy
   function give(e, o, qd) { if (qd && (e.order || (e.q && e.q.length))) { if (!e.q) e.q = []; if (e.q.length < 24) e.q.push(o); } else { e.q = null; setOrder(e, o); } }
+  function formSpacing(us) {
+    let r = 12;
+    for (const e of us) if (e && e.r > r) r = e.r;
+    return Math.max(40, Math.round(r * 2.6));
+  }
+  function groupHeading(S, us, cx, cy) {
+    let hx = 0, hy = 0;
+    for (const e of us) { const a = e.hd || e.aim || 0; hx += Math.cos(a); hy += Math.sin(a); }
+    if (Math.hypot(hx, hy) < 0.25) { hx = (S.W / 2) - cx; hy = (S.H / 2) - cy; }
+    if (Math.hypot(hx, hy) < 0.25) { hx = 1; hy = 0; }
+    return [hx, hy];
+  }
+  function clampSlot(S, s) {
+    return { x: Math.max(20, Math.min(S.W - 20, s.x)), y: Math.max(20, Math.min(S.H - 20, s.y)) };
+  }
   function formSlots(n, form, x, y, hx, hy, sp) {
     sp = sp || 40;
     const d0 = Math.hypot(hx, hy) || 1; hx /= d0; hy /= d0;
     const rx = -hy, ry = hx, out = [];
     if (form === 1) { for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2; out.push({ x: x + rx * k * sp, y: y + ry * k * sp }); } }
     else if (form === 2) {
+      // Chevron: 1 tip at the front, then rows 2, 3, 4... A short last row spans the full
+      // width of that rank so the arms stay on the V, not bunched in the middle.
       out.push({ x, y }); let i = 1, row = 1;
-      while (i < n) { const rowN = row + 1; for (let j = 0; j < rowN && i < n; j++, i++) { const k = j - (rowN - 1) / 2; out.push({ x: x - hx * row * sp + rx * k * sp, y: y - hy * row * sp + ry * k * sp }); } row++; }
+      while (i < n) {
+        const full = row + 1, rowN = Math.min(full, n - i);
+        for (let j = 0; j < rowN; j++, i++) {
+          let k;
+          if (rowN === 1) k = 0;
+          else if (rowN === full) k = j - (full - 1) / 2;
+          else k = (j / (rowN - 1) - 0.5) * (full - 1);
+          out.push({ x: x - hx * row * sp + rx * k * sp, y: y - hy * row * sp + ry * k * sp });
+        }
+        row++;
+      }
     } else if (form === 3) { for (let i = 0; i < n; i++) out.push({ x: x - hx * i * sp, y: y - hy * i * sp }); }
     else {
-      const cols = Math.ceil(Math.sqrt(n));
-      for (let i = 0; i < n; i++) { const cx = (i % cols) - (cols - 1) / 2, cy = Math.floor(i / cols); out.push({ x: x + rx * cx * sp - hx * cy * sp, y: y + ry * cx * sp - hy * cy * sp }); }
+      // Square-ish lattice. Short back rows stay on the same column lines
+      // (e.g. 8 units = 3x3 minus the back-centre), never half-step off the grid.
+      const cols = Math.max(1, Math.ceil(Math.sqrt(n)));
+      const rows = Math.ceil(n / cols);
+      const rowIdx = (rowN) => {
+        if (rowN >= cols) return Array.from({ length: cols }, (_, j) => j);
+        if (rowN === cols - 1 && cols % 2 === 1) return Array.from({ length: cols }, (_, j) => j).filter(j => j !== (cols - 1) / 2);
+        const start = Math.floor((cols - rowN) / 2);
+        return Array.from({ length: rowN }, (_, j) => start + j);
+      };
+      let i = 0;
+      for (let row = 0; row < rows; row++) {
+        const rowN = row === rows - 1 ? n - i : cols;
+        const idx = rowIdx(rowN);
+        for (let j = 0; j < idx.length; j++, i++) {
+          const cx = idx[j] - (cols - 1) / 2;
+          out.push({ x: x + rx * cx * sp - hx * row * sp, y: y + ry * cx * sp - hy * row * sp });
+        }
+      }
     }
     return out;
+  }
+  // Shift every slot by the same offset so the shape stays intact while missing
+  // non-selected units (Commander, etc.) and buildings.
+  function offsetSlots(S, us, slots) {
+    const n = slots.length; if (!n) return slots;
+    const cx = slots.reduce((s, p) => s + p.x, 0) / n, cy = slots.reduce((s, p) => s + p.y, 0) / n;
+    const span = slots.reduce((m, p) => Math.max(m, hyp(p.x - cx, p.y - cy)), 0);
+    const pad = 28, ids = new Set(us.map(e => e.id));
+    const blockers = [];
+    for (const e of S.ents) {
+      if (e.dead || e.carried || ids.has(e.id)) continue;
+      if (hyp(e.x - cx, e.y - cy) < span + e.r + pad + 240) blockers.push(e);
+    }
+    const ok = (ox, oy) => {
+      for (const s of slots) {
+        const x = s.x + ox, y = s.y + oy;
+        if (x < 28 || y < 28 || x > S.W - 28 || y > S.H - 28) return false;
+        for (const b of blockers) if (hyp(x - b.x, y - b.y) < b.r + pad) return false;
+      }
+      return true;
+    };
+    if (ok(0, 0)) return slots;
+    const step = 36;
+    for (let r = 1; r <= 16; r++) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k + ((r & 1) ? 0.5 : 0)) * (Math.PI / 6);
+        const ox = Math.cos(a) * r * step, oy = Math.sin(a) * r * step;
+        if (ok(ox, oy)) return slots.map(s => ({ x: s.x + ox, y: s.y + oy }));
+      }
+    }
+    return slots;
+  }
+  function assignSlots(us, slots) {
+    const used = new Uint8Array(slots.length), out = new Array(us.length);
+    const order = us.map((e, i) => i).sort((a, b) => us[a].id - us[b].id);
+    for (const ui of order) {
+      let best = -1, bd = 1e15;
+      for (let i = 0; i < slots.length; i++) if (!used[i]) {
+        const d = hyp(us[ui].x - slots[i].x, us[ui].y - slots[i].y);
+        if (d < bd) { bd = d; best = i; }
+      }
+      used[best] = 1; out[ui] = slots[best];
+    }
+    return out;
+  }
+  function layoutForm(S, us, form, x, y, hx, hy) {
+    const raw = formSlots(us.length, form, x, y, hx, hy, formSpacing(us)).map(s => clampSlot(S, s));
+    // Only shift a real formation; a single unit must be allowed to walk onto the clicked point
+    // (builders and the Commander would otherwise get pushed off their build/rally target).
+    if (us.length < 2) return raw;
+    return assignSlots(us, offsetSlots(S, us, raw));
   }
   function apply(S, c) {
     const pl = S.players[c.p]; if (!pl || !pl.alive) return;
@@ -389,10 +485,11 @@
       case 'move': {
         const us = units(); const n = us.length; if (!n) return;
         const cx0 = us.reduce((s, e) => s + e.x, 0) / n, cy0 = us.reduce((s, e) => s + e.y, 0) / n;
-        const slots = formSlots(n, pl.form || 0, c.x, c.y, c.x - cx0, c.y - cy0, 40);
+        let hx = c.x - cx0, hy = c.y - cy0;
+        if (Math.hypot(hx, hy) < 8) { const h = groupHeading(S, us, cx0, cy0); hx = h[0]; hy = h[1]; }
+        const slots = layoutForm(S, us, pl.form || 0, c.x, c.y, hx, hy);
         us.forEach((e, i) => {
-          const s = slots[i];
-          give(e, { t: c.am ? 'amove' : 'move', x: Math.max(20, Math.min(S.W - 20, s.x)), y: Math.max(20, Math.min(S.H - 20, s.y)) }, c.qd);
+          give(e, { t: c.am ? 'amove' : 'move', x: slots[i].x, y: slots[i].y, form: 1 }, c.qd);
         });
         break;
       }
@@ -446,7 +543,18 @@
         else { for (const e of list) e.sd = S.tick + 150; }
         break;
       }
-      case 'patrol': { for (const e of units()) give(e, { t: 'patrol', x: c.x, y: c.y, ax: e.x, ay: e.y, bx: c.x, by: c.y, sb: 0, sf: 0 }, c.qd); break; }
+      case 'patrol': {
+        const us = units(); const n = us.length; if (!n) return;
+        const cx0 = us.reduce((s, e) => s + e.x, 0) / n, cy0 = us.reduce((s, e) => s + e.y, 0) / n;
+        let hx = c.x - cx0, hy = c.y - cy0;
+        if (Math.hypot(hx, hy) < 8) { const h = groupHeading(S, us, cx0, cy0); hx = h[0]; hy = h[1]; }
+        const slots = layoutForm(S, us, pl.form || 0, c.x, c.y, hx, hy);
+        us.forEach((e, i) => {
+          const s = slots[i];
+          give(e, { t: 'patrol', x: s.x, y: s.y, ax: e.x, ay: e.y, bx: s.x, by: s.y, sb: 0, sf: 0, form: 1 }, c.qd);
+        });
+        break;
+      }
       case 'queue': { const f = own(c.id); if (!f || !D[f.type].makes || !D[f.type].makes.includes(c.u)) return; for (let k = 0; k < (c.n || 1) && f.queue.length < 30; k++) f.queue.push(c.u); break; }
       case 'dequeue': {
         const f = own(c.id); if (!f || !f.queue) return;
@@ -492,7 +600,20 @@
         for (const e of units()) e.stance = v;
         break;
       }
-      case 'form': { pl.form = Math.max(0, Math.min(3, c.v | 0)); break; }
+      case 'form': {
+        const v = Math.max(0, Math.min(3, c.v | 0));
+        pl.form = v;
+        const facts = (c.ids || []).map(own).filter(e => e && e.kind === 'building' && D[e.type].makes);
+        for (const f of facts) f.form = v;
+        const us = units();
+        if (us.length >= 2) {
+          const n = us.length, cx0 = us.reduce((s, e) => s + e.x, 0) / n, cy0 = us.reduce((s, e) => s + e.y, 0) / n;
+          const h = groupHeading(S, us, cx0, cy0);
+          const slots = layoutForm(S, us, v, cx0, cy0, h[0], h[1]);
+          us.forEach((e, i) => { give(e, { t: 'move', x: slots[i].x, y: slots[i].y, form: 1 }, c.qd); });
+        }
+        break;
+      }
       case 'speed': { const v = c.v | 0; if (v === 1 || v === 2 || v === 4) S.speed = v; break; }
       case 'stop': for (const e of units()) { e.q = null; setOrder(e, null); } break;
       case 'load': { const t = own(c.target); if (!t || t.kind !== 'unit' || t.cls === 'air' || t.cls === 'ship' || t.cls === 'sub' || t.type === 'commander' && false) return; for (const e of units()) if (D[e.type].carry && !e.cargo) { setOrder(e, { t: 'load', id: t.id }); break; } break; }
@@ -825,11 +946,20 @@
           if (t) { engaged = true; forced = t; if (tryKamikaze(S, e, t)) { } else if (canChase(e, o) && (hyp(t.x - e.x, t.y - e.y) - t.r > (wp.range || 80) * 0.9 || d.move === 'air' || wp.type === 'bomb' || d.kamikaze)) moveStep(S, e, t.x, t.y, d.speed); }
         }
         if (!engaged) {
-          const rem = travel(S, e, o.x, o.y);
+          let rem = travel(S, e, o.x, o.y);
           if (rem < 90) o.near = (o.near || 0) + 1;
-          if (rem < (d.move === 'air' ? 30 : 10) || (rem < 70 && e.stuck > 20) || o.near > 60) {
+          const tight = o.form && S.players[e.owner] && !S.players[e.owner].ai;
+          const close = d.move === 'air' ? 30 : (tight ? 2 : 10);
+          if (rem < close || (rem < 70 && e.stuck > 20) || o.near > 60) {
             if (e.cargo) unload(S, e);
+            const reach = tight ? 24 : 4;
+            if (o.form && rem < reach && rem > 0 && (d.move === 'air' || terrainOk(S, d.move, o.x, o.y))) {
+              let free = true;
+              query(S, o.x, o.y, 40, q => { if (q !== e && !q.dead && !q.carried && q.kind === 'unit' && hyp(q.x - o.x, q.y - o.y) < (q.r + e.r) * 0.9) free = false; });
+              if (free) { e.x = e.px = o.x; e.y = e.py = o.y; rem = 0; }
+            }
             setOrder(e, null);
+            if (o.form && rem < close) e.park = { x: e.x, y: e.y };
           }
         }
       } else if (o.t === 'load') {
@@ -915,8 +1045,10 @@
       let best = null, bd = maxR; for (const s of S.spots) { const dd = hyp(s.x - cx, s.y - cy); if (dd < bd && canPlace(S, type, s.x, s.y)) { bd = dd; best = s; } }
       if (best) return best;
     } else if (d.spot) { const list = d.spot === 'metal' ? S.spots : S.vents; let best = null, bd = maxR; for (const s of list) { const dd = hyp(s.x - cx, s.y - cy); if (dd < bd && canPlace(S, type, s.x, s.y)) { bd = dd; best = s; } } return best; }
-    for (let k = startK || 0; k < 160; k++) {
-      const a = k * 2.399, r = 110 + k * 9; if (r > maxR) break;
+    const step = Math.max(9, maxR / 80);
+    const kMax = Math.min(280, Math.ceil((maxR - 110) / step) + 2);
+    for (let k = startK || 0; k < kMax; k++) {
+      const a = k * 2.399, r = 110 + k * step; if (r > maxR) break;
       const s = snapBuild(S, type, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
       if (canPlace(S, type, s.x, s.y)) return s;
     }
@@ -968,7 +1100,8 @@
       if (!canBuild(b, type)) continue;
       const costH = normDiff(pl.diff) === 'easy' ? 40 : normDiff(pl.diff) === 'hard' ? 130 : 80;
       if (D[type].cost[0] > pl.m + pl.im * costH) continue;
-      const maxR = D[type].spot === 'metal' ? (home ? 950 : 1600) : D[type].spot ? 1400 : 650;
+      const sc = (S.W || 2800) / 2800;
+      const maxR = (D[type].spot === 'metal' ? (home ? 950 : 1600) : D[type].spot ? 1400 : 650) * sc;
       let site = findSite(S, type, D[type].spot === 'metal' && !home ? b.x : cx, D[type].spot === 'metal' && !home ? b.y : cy, maxR, D[type].weapons.length ? 20 : 0);
       if (site) return { type, x: site.x, y: site.y };
     }
@@ -993,19 +1126,20 @@
       for (const k of Object.keys(D)) { C[k] = 0; C[k + '_n'] = 0; }
       for (const e of mine) C[e.type]++;
       for (const e of S.ents) if (e.owner !== pl.id) { if (e.cls === 'air' && D[e.type].weapons.length) C.enemyAir++; if (e.type === 'nuke') C.enemyNuke = true; }
-      C.shipyard_ok = !!findSite(S, 'shipyard', pl.sx, pl.sy, 650);
+      const sc = (S.W || 2800) / 2800;
+      C.shipyard_ok = !!findSite(S, 'shipyard', pl.sx, pl.sy, 650 * sc);
       const cons = mine.filter(e => e.kind === 'unit' && D[e.type].W);
       for (const b of cons) {
         if (b.order) continue;
         // help unfinished structures first
-        const unf = mine.find(x => x.kind === 'building' && !x.done && hyp(x.x - b.x, x.y - b.y) < 900);
+        const unf = mine.find(x => x.kind === 'building' && !x.done && hyp(x.x - b.x, x.y - b.y) < 900 * sc);
         if (unf && b.type !== 'commander' && (S.tick / 20 + b.id) % 3 < 1) { out.push({ t: 'assist', p: pl.id, ids: [b.id], target: unf.id }); continue; }
         const task = aiBuilderTask(S, pl, b, C);
         if (task) { out.push({ t: 'build', p: pl.id, id: b.id, b: task.type, x: task.x, y: task.y }); C[task.type]++; }
         else if (unf) out.push({ t: 'assist', p: pl.id, ids: [b.id], target: unf.id });
         else {
           const wf = pl.m < pl.capM * 0.35 ? nearestFeat(S, b.x, b.y, 650, null, true) : null;
-          const fac = mine.find(x => x.kind === 'building' && x.done && D[x.type].makes && x.queue.length && hyp(x.x - b.x, x.y - b.y) < 900);
+          const fac = mine.find(x => x.kind === 'building' && x.done && D[x.type].makes && x.queue.length && hyp(x.x - b.x, x.y - b.y) < 900 * sc);
           if (wf) out.push({ t: 'reclaim', p: pl.id, ids: [b.id], x: wf.x, y: wf.y, ar: 220, mo: 1, dur: 900 });
           else if (fac) out.push({ t: 'assist', p: pl.id, ids: [b.id], target: fac.id, dur: 600 });
         }
@@ -1167,23 +1301,28 @@
     }
     updateProj(S);
     // ---- separation ----
+    // Parked units (arrived on a formation slot) are not pushed by each other.
+    // If nothing else is overlapping, they snap exactly back onto the slot.
     for (const a of S.ents) {
       if (a.kind !== 'unit' || a.carried) continue;
       const ma = D[a.type].move;
+      let aPark = a.park && !a.order;
       query(S, a.x, a.y, 60, b => {
-        if (b === a || b.carried || b.id < a.id && b.kind === 'unit') return;
+        if (b === a || b.carried || (b.id < a.id && b.kind === 'unit')) return;
         if (b.kind === 'building') {
           if (ma === 'air') return;
           const dx = a.x - b.x, dy = a.y - b.y, m = a.r + b.r - 4, dd = hyp(dx, dy);
-          if (dd < m && dd > 0.01) { const k = m / dd; const nx = b.x + dx * k, ny = b.y + dy * k; if (terrainOk(S, ma, nx, ny)) { a.x = nx; a.y = ny; } }
+          if (dd < m && dd > 0.01) { const k = m / dd; const nx = b.x + dx * k, ny = b.y + dy * k; if (terrainOk(S, ma, nx, ny)) { a.x = nx; a.y = ny; aPark = false; } }
           return;
         }
         const mb = D[b.type].move; if ((ma === 'air') !== (mb === 'air')) return;
+        const bPark = b.park && !b.order;
+        if (aPark && bPark) return;
         const dx = b.x - a.x, dy = b.y - a.y, m = (a.r + b.r) * (ma === 'air' ? 0.6 : 0.95), dd = hyp(dx, dy);
         if (dd >= m) return;
         const k = dd < 0.01 ? 0 : (m - dd) / dd * 0.25, ox = dd < 0.01 ? 0.5 : dx * k, oy = dd < 0.01 ? 0 : dy * k;
-        if (terrainOk(S, ma, a.x - ox, a.y - oy)) { a.x -= ox; a.y -= oy; }
-        if (terrainOk(S, mb, b.x + ox, b.y + oy)) { b.x += ox; b.y += oy; }
+        if (!aPark && terrainOk(S, ma, a.x - ox, a.y - oy)) { a.x -= ox; a.y -= oy; }
+        if (!bPark && terrainOk(S, mb, b.x + ox, b.y + oy)) { b.x += ox; b.y += oy; }
       });
       a.x = Math.max(a.r, Math.min(S.W - a.r, a.x)); a.y = Math.max(a.r, Math.min(S.H - a.r, a.y));
     }
@@ -1278,6 +1417,30 @@
     f.outN = (k0 + 1) % N;
     return first || { x: cx, y: cy };
   }
+  function freeFormSlot(S, f, cls, cx, cy, hx, hy) {
+    const form = f.form != null ? f.form : ((S.players[f.owner] && S.players[f.owner].form) || 0);
+    const sp = 40, N = 36;
+    const slots = formSlots(N, form, cx, cy, hx || 1, hy || 0, sp).map((s, i) => ({ x: s.x, y: s.y, i }));
+    slots.sort((a, b) => hyp(a.x - cx, a.y - cy) - hyp(b.x - cx, b.y - cy) || a.i - b.i);
+    const mine = S.ents.filter(u => u.owner === f.owner && u.kind === 'unit' && !u.dead && hyp(u.x - cx, u.y - cy) < 420);
+    const k0 = f.outN || 0;
+    let first = null;
+    for (let j = 0; j < N; j++) {
+      const k = (k0 + j) % N, s0 = slots[k]; if (!s0) continue;
+      let s = clampSlot(S, s0);
+      if (!okAt(S, cls, s.x, s.y)) {
+        const i = nearestPassable(S, cls, tileAt(S, s.x, s.y), 6);
+        if (i < 0) continue;
+        const p = tileXY(S, i); s = { x: p.x, y: p.y };
+      }
+      if (!first) first = s;
+      if (!mine.some(u => hyp(u.x - s.x, u.y - s.y) < 26 || (u.order && (u.order.t === 'move' || u.order.t === 'amove') && hyp(u.order.x - s.x, u.order.y - s.y) < 26))) {
+        f.outN = (k + 1) % N; return s;
+      }
+    }
+    f.outN = (k0 + 1) % N;
+    return first || { x: cx, y: cy };
+  }
   function spawnUnit(S, f, type) {
     const d = D[type], cls = d.move; let x = f.x, y = f.y, dir = exitDirs(S, f)[0];
     if (cls !== 'air') {
@@ -1292,8 +1455,8 @@
     u.hd = u.aim = Math.atan2(dir[1], dir[0]);
     const g = f.rally || { x: f.x + dir[0] * (f.r + 110), y: f.y + dir[1] * (f.r + 110) };
     const fd = f.rally ? exitDirs(S, f)[0] : dir;
-    const slot = freeSlot(S, f, cls, g.x, g.y, fd);
-    setOrder(u, { t: 'move', x: slot.x, y: slot.y });
+    const slot = freeFormSlot(S, f, cls, g.x, g.y, fd[0], fd[1]);
+    setOrder(u, { t: 'move', x: slot.x, y: slot.y, form: 1 });
     S.fx.push({ k: 'unit', x, y, o: f.owner, t: S.tick, type });
   }
 
@@ -1309,7 +1472,9 @@
     return JSON.stringify(o);
   }
   function deserialize(str) {
-    const o = JSON.parse(str), S = createGame(o.cfg);
+    const o = JSON.parse(str);
+    if (o.cfg && o.cfg.world == null && o.cfg.map !== 'training') o.cfg.world = 2800;
+    const S = createGame(o.cfg);
     for (const k in o) S[k] = o[k];
     S.byId = new Map(); S.occ.fill(0); S.blk.fill(0);
     for (const e of S.ents) {
@@ -1321,6 +1486,7 @@
         if (e.rank) { const base = D[e.type].hp; e.maxhp = Math.round(base * (1 + VET_HP * e.rank)); if (e.hp > e.maxhp) e.hp = e.maxhp; }
       }
       if (D[e.type] && D[e.type].makes && e.rep == null) e.rep = 0;
+      if (D[e.type] && D[e.type].makes && e.form == null) e.form = 0;
     }
     if (!S.speed) S.speed = 1;
     if (S.endMode !== 'anni') S.endMode = 'commander';
@@ -1338,7 +1504,7 @@
   }
   function hash(S) {
     let h = 2166136261 >>> 0; const mix = v => { h = Math.imul(h ^ (Math.round(v * 16) | 0), 16777619) >>> 0; };
-    mix(S.tick); mix(S.rng); mix(S.speed || 1); mix(S.endMode === 'anni' ? 2 : 1); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); mix(e.xp || 0); mix(e.rank || 0); mix(e.fire == null ? 2 : e.fire); mix(e.stance == null ? 1 : e.stance); mix(e.rep || 0); } for (const p of S.players) { mix(p.m); mix(p.e); mix(p.form || 0); }
+    mix(S.tick); mix(S.rng); mix(S.speed || 1); mix(S.endMode === 'anni' ? 2 : 1); mix(S.W || 0); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); mix(e.xp || 0); mix(e.rank || 0); mix(e.fire == null ? 2 : e.fire); mix(e.stance == null ? 1 : e.stance); mix(e.rep || 0); mix(e.form || 0); } for (const p of S.players) { mix(p.m); mix(p.e); mix(p.form || 0); }
     return h;
   }
   function metalOf(S, e) {

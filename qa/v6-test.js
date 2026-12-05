@@ -105,7 +105,7 @@ const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   for (const e of S.ents) if (e.owner === 0) { e.x = Math.min(S.W - 60, e.x + 1200); e.y = Math.min(S.H - 60, e.y + 0); }
   F = Fog.update(S, 0, F);
   assert(F.explored[home] === 1 && F.vis[home] === 0, 'home stays explored after leaving');
-  assert(Fog.alphaAt(F, home) === 150 || Fog.alphaAt(F, home) === 110, 'explored but out of sight is dimmed, not black');
+  assert(Fog.alphaAt(F, home) === 0, 'explored but out of sight stays fully visible (not dimmed or black)');
   assert(nE() > e0, 'new area explored');
   const enemy = S.ents.find(e => e.owner === 1 && e.type === 'commander');
   const ei = Sim.tileAt(S, enemy.x, enemy.y);

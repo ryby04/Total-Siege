@@ -23,8 +23,8 @@
     for (let i = 0; i < F.N; i++) if (F.vis[i]) F.explored[i] = 1;
     return F;
   }
-  // alpha per tile: 255 unexplored (solid black), 150 explored but out of sight, 110 under radar, 0 in sight
-  function alphaAt(F, i) { return F.vis[i] ? 0 : !F.explored[i] ? 255 : F.radar[i] ? 110 : 150; }
+  // alpha per tile: 255 unexplored (solid black), 0 once explored (stays fully visible, even out of sight or under radar)
+  function alphaAt(F, i) { return (!F.vis[i] && !F.explored[i]) ? 255 : 0; }
   const pack = F => { let s = ''; for (let i = 0; i < F.N; i++) s += F.explored[i] ? '1' : '0'; return s.replace(/(.)\1*/g, r => r.length + r[0] + ','); };
   function unpack(F, str) { if (!str) return; let i = 0; for (const tok of str.split(',')) { if (!tok) continue; const n = parseInt(tok.slice(0, -1), 10), v = tok[tok.length - 1] === '1' ? 1 : 0; for (let k = 0; k < n && i < F.N; k++) F.explored[i++] = v; } }
   const api = { create, update, alphaAt, allied, pack, unpack };
