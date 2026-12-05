@@ -168,3 +168,11 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 - [x] Lockstep-safe game speed: a SPEED button cycles 1× / 2× / 4× in solo and online. Annihilation is an optional victory rule next to Commander death on the skirmish and lobby screens: the Commander exploding does not end the match; you lose when your last unit or building is gone.
 - [x] Bottom bar stays two rows and 48px (SPEED sits with the existing orders; REPEAT appears with a factory). World and map size are unchanged (2800). How to Play and the Field Guide cover the new systems.
 - [x] Tests in npm test: qa/v70-test.js (repeat, fire/move states, veterancy, walls, mines, pads, amphibious, kamikaze, formations, speed, annihilation, T2 rosters, determinism, docs). qa/v70-ui-test.js (Annihilation on the skirmish screen, SPEED and FIRE/FORM on the commander, REPEAT on a factory, 48px / two rows, world size 2800).
+
+## v7.0.1 (Dec 5 2026)
+
+- [x] Full iPhone 15 Pro QA (393×852 portrait and 852×393 landscape, DPR 3, safe-area insets) of title, skirmish (difficulty + Victory), How to Play, MP lobby, in-game HUD, STANCE, factories including T2, SELECT, Field Guide, menu, speed, and repeat. Screenshots in qa/v701-*.png. World size unchanged at 2800. Bottom bar stays two 48px rows.
+- [x] Fire, move, and formation are one compact STANCE popover on the selection panel (plain labels, 44px targets, Done or tap outside to close). Repeat stays on the factory bar only, so the side panel stays short.
+- [x] Fixes from the pass: mid-word wrapping on commander-bar labels (PATRO / L); landscape STANCE overlapping the bottom bar and clipping Column; a huge Done button; lobby Victory (Commander / Annihilation) sitting below the map grid, off the first screen.
+- [x] AI now uses the T2 tier: it builds a first metal/energy storage so it can afford advanced plants, then advanced factories and their rosters (Hard reaches Advanced Vehicle Works / Bot Lab in a longer skirmish). Existing T1 openers and lockstep are unchanged.
+- [x] Tests: qa/v701-test.js (STANCE docs, AI T2 placement and queues, Easy/Medium/Hard skirmish smokes, 20k Hard tech-up, speed/stance/form lockstep). qa/v701-ui-test.js (portrait + landscape screenshots, 48px / two rows, 44px STANCE targets, popover above the bottom bar, T2 factory list, no console errors).

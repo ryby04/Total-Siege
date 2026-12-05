@@ -930,6 +930,18 @@
     if (C.extractor < 2) want.push('extractor');
     const order = pl.naval ? ['hoverplant', 'airplant', 'shipyard', 'hoverplant', 'shipyard'] : ['vehfac', 'botlab', 'airplant', 'vehfac', C.shipyard_ok ? 'shipyard' : 'botlab'];
     if (facs === 0 && C.extractor >= 2) want.push(order[0]);
+    if (facs > 0 && C.mstore < 1 && (pl.m >= pl.capM * 0.8 || (pl.im > 6 && t > 3600))) want.push('mstore');
+    if (facs > 0 && C.estore < 1 && (pl.e >= pl.capE * 0.8 || (pl.ie > 80 && t > 3600))) want.push('estore');
+    if (adv && C.extractor >= 2 && facs > 0) {
+      const df = normDiff(pl.diff);
+      const t2at = df === 'hard' ? 8000 : df === 'easy' ? 18000 : 11000;
+      if (t > t2at && pl.im > 4 && pl.capM >= 2500) {
+        const t2order = pl.naval ? ['hoverplant2', 'airplant2', 'shipyard2'] : ['vehfac2', 'botlab2', 'airplant2'];
+        if (C.shipyard_ok && !t2order.includes('shipyard2')) t2order.push('shipyard2');
+        const t2have = (C.vehfac2 || 0) + (C.botlab2 || 0) + (C.airplant2 || 0) + (C.hoverplant2 || 0) + (C.shipyard2 || 0);
+        if (t2have < Math.min(3, 1 + Math.floor((t - t2at) / 8000))) want.push(t2order[Math.min(t2have, t2order.length - 1)]);
+      }
+    }
     if (pl.ie < pl.im * 22 + 40 || pl.e < pl.capE * 0.15) {
       if (adv && pl.im > 12 && C.fusion < 2 && pl.m > 1500 && pl.ie > 600) want.push('fusion');
       if (pl.ie > 150 && pl.e > 600) want.push('geo');
@@ -964,9 +976,11 @@
   }
   const PICK = {
     vehfac: [['dart', 1], ['bulwark', 4], ['titan', 2], ['howler', 1.5], ['flak', 1]], botlab: [['grunt', 4], ['lancer', 3]],
-    airplant: [['hawk', 3], ['thunder', 3], ['peregrine', 0.4]], hoverplant: [['skimmer', 3], ['riptide', 2]], shipyard: [['corsair', 3], ['eel', 2.5]]
+    airplant: [['hawk', 3], ['thunder', 3], ['peregrine', 0.4]], hoverplant: [['skimmer', 3], ['riptide', 2]], shipyard: [['corsair', 3], ['eel', 2.5]],
+    vehfac2: [['vanguard', 3], ['longhorn', 2], ['ward', 2], ['ford', 1]], botlab2: [['sentinel', 4], ['stormer', 3]],
+    airplant2: [['raptor', 3], ['hailstorm', 2]], hoverplant2: [['breaker', 3]], shipyard2: [['ironwake', 2], ['nightfin', 2]]
   };
-  const CONS = { vehfac: 'mason', botlab: 'rivet', airplant: 'kestrel', shipyard: 'tender', hoverplant: 'wader' };
+  const CONS = { vehfac: 'mason', botlab: 'rivet', airplant: 'kestrel', shipyard: 'tender', hoverplant: 'wader', vehfac2: 'foreman', botlab2: 'smith', airplant2: 'osprey', shipyard2: 'shipwright', hoverplant2: 'tidewright' };
   function aiCommands(S) {
     const out = [];
     for (const pl of S.players) {
@@ -1003,7 +1017,7 @@
       for (const f of mine) if (f.kind === 'building' && f.done && D[f.type].makes && f.queue.length < qMax) {
         let u = null;
         if (CONS[f.type] && (nCons < consCap || (nCons < consCap2 && rnd(S) < (df === 'easy' ? 0.2 : df === 'hard' ? 0.5 : 0.35)))) u = CONS[f.type];
-        else { const list = PICK[f.type].filter(([k]) => k !== 'flak' || C.enemyAir > 0); let tot = 0; for (const [, wgt] of list) tot += wgt; let r = rnd(S) * tot; for (const [k, wgt] of list) { r -= wgt; if (r <= 0) { u = k; break; } } }
+        else if (PICK[f.type]) { const list = PICK[f.type].filter(([k]) => k !== 'flak' || C.enemyAir > 0); let tot = 0; for (const [, wgt] of list) tot += wgt; let r = rnd(S) * tot; for (const [k, wgt] of list) { r -= wgt; if (r <= 0) { u = k; break; } } }
         if (u) out.push({ t: 'queue', p: pl.id, id: f.id, u });
       }
       // commander capture: modest, difficulty-scaled, only when the commander is idle

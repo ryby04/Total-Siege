@@ -163,10 +163,19 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 .gstats b{color:#e6e8dc}
 .gvs{margin:0 0 4px}.gvs b{color:var(--acc)}
 #sel{position:relative}
-#sel .stance{display:flex;flex-direction:column;gap:3px;margin-top:4px}
-#sel .st-row{display:flex;gap:3px;align-items:center}
-#sel .st-row b{font-size:8px;letter-spacing:.3px;opacity:.7;width:28px;flex:none}
-#sel .st-row .ob{flex:1;min-width:0;min-height:26px;font-size:8px;padding:0 2px;letter-spacing:0}
+#sel .stance{margin-top:4px}
+#sel .st-open{width:100%;min-height:44px;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;letter-spacing:.4px;padding:4px 4px 3px;line-height:1.1}
+#sel .st-open small{display:block;font-size:8px;letter-spacing:0;opacity:.75;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stancePop{display:none;position:fixed;left:calc(var(--side) + var(--sal));right:var(--sar);bottom:var(--hud-bot, var(--bot));z-index:8;padding:8px;pointer-events:none}
+#side.hide~#stancePop{left:0}
+#stancePop.show{display:block}
+#stancePop .stp-card{pointer-events:auto;background:#1c1f19f7;border:1px solid #000;box-shadow:0 0 0 1px #4a4f40 inset,0 -8px 18px #0006;padding:8px 8px 10px;max-height:calc(var(--vh) - var(--hud-top, 60px) - var(--hud-bot, 52px) - 16px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#stancePop .stp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+#stancePop .stp-hd b{font-size:13px;letter-spacing:.4px}
+#stancePop .stp-hd .ob{flex:none;min-height:44px;min-width:72px;padding:0 12px;font-size:13px}
+#stancePop .stp-lab{font-size:10px;letter-spacing:.8px;opacity:.55;text-transform:uppercase;margin:8px 0 4px}
+#stancePop .stp-row{display:flex;flex-wrap:wrap;gap:6px}
+#stancePop .stp-row .ob{flex:1 1 72px;min-height:44px;min-width:72px;font-size:12px;padding:0 8px;letter-spacing:.2px}
 #soloEnd,#lbEnd{width:100%;max-width:640px;justify-content:flex-start}
 #soloEnd span,#lbEnd span{opacity:.8;font-size:13px;min-width:64px}
 #sel .selhd{display:grid;grid-template-columns:28px 1fr 22px;grid-template-rows:auto auto;gap:2px 5px;align-items:center}
@@ -221,7 +230,7 @@ body.in-game #mapBadges{display:flex}
 #bot .ob span{display:block;max-width:100%;line-height:1.05}
 #bot.cap{left:0;z-index:4}
 #bot.cap .ob{flex:1 1 calc(10.5% - 4px);min-width:calc(10% - 4px)}
-#bot.cap .ob span{overflow-wrap:anywhere;word-break:break-word}
+#bot.cap .ob span{overflow-wrap:normal;word-break:normal;hyphens:manual}
 body:has(#bot.cap) #build{padding-bottom:var(--hud-bot, var(--bot))}
 }
 
@@ -309,6 +318,7 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <button type="button" id="idleBadge">IDLE BUILDER</button>
 </div>
 <div id="selPick" aria-label="Select units"></div>
+<div id="stancePop" aria-label="Stance"></div>
 <div id="hint"></div>
 <div id="toast"></div>
 <div id="sdAsk">
@@ -356,8 +366,8 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="sub" id="lbInfo" style="font-size:12px"></div>
   <div class="slots" id="lbSlots"></div>
   <div class="row2" id="lbCol"></div>
-  <div class="maps" id="lbMaps"></div>
   <div class="row2" id="lbEnd"></div>
+  <div class="maps" id="lbMaps"></div>
   <button class="ob bigb go" id="lbStart">START GAME</button>
   <button class="ob" style="min-height:40px" id="lbLeave">Leave</button>
 </div>

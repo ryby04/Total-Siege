@@ -72,9 +72,9 @@
       ['Cloak the Commander', 'Select your Commander and tap CLOAK. It stays hidden from enemies while energy lasts, and decloaks if energy runs out or if it fires, builds, captures, or reclaims', 'Same'],
       ['Deselect', 'Tap CLEAR', 'Tap CLEAR or click empty ground'],
       ['Pause (skirmish)', 'Tap PAUSE', 'Tap PAUSE'],
-      ['Fire orders', 'On the selection panel, tap FIRE to cycle Hold Fire, Return Fire, and Fire at Will', 'Same'],
-      ['Move orders', 'Tap MOVE to cycle Hold, Maneuver, and Roam. Hold stays put when shooting; Roam chases; Maneuver is the middle ground', 'Same'],
-      ['Formations', 'Tap FORM to cycle Box, Line, Wedge, and Column. The next move uses that shape', 'Same']]],
+      ['Stance', 'On the selection panel, tap STANCE to open Fire, Move, and Formation. Pick an option, then Done or tap outside to close', 'Same'],
+      ['Fire and move', 'Hold Fire, Return Fire, or Fire at Will; and Hold, Maneuver, or Roam. Hold stays put when shooting; Roam chases', 'Same'],
+      ['Formations', 'In STANCE, pick Box, Line, Wedge, or Column. The next move uses that shape', 'Same']]],
     ['Factories & Rally', [
       ['Train units', 'Select a factory, tap a unit card (tap again to add more)', 'Select a factory, click a unit card'],
       ['Cancel a building', 'Tap the same item again, or ✕ CANCEL, or CLEAR', 'Same, or right-click / Esc'],

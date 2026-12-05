@@ -56,29 +56,41 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   if (!bar.acts.includes('speed')) fail('SPEED should be on the bar: ' + bar.labels.join(', '), srv);
   console.log('ok commander bar', bar);
 
-  // fire / move / form in the selection panel
-  const stance = await p.evaluate(() => {
-    const fire = document.querySelector('#sel [data-a=fire]');
-    const move = document.querySelector('#sel [data-a=stance]');
-    const form = document.querySelector('#sel [data-a=form]');
-    return { fire: fire && fire.textContent.trim(), move: move && move.textContent.trim(), form: form && form.textContent.trim() };
+  // fire / move / form live in one STANCE popover
+  const stanceBtn = await p.evaluate(() => {
+    const b = document.querySelector('#sel [data-a=stancepop]');
+    return b && b.textContent.replace(/\s+/g, ' ').trim();
   });
-  if (!stance.fire || !stance.move || !stance.form) fail('selection panel should show FIRE, MOVE and FORM: ' + JSON.stringify(stance), srv);
-  await p.evaluate(() => document.querySelector('#sel [data-a=fire]').click());
+  if (!stanceBtn || !/STANCE/i.test(stanceBtn)) fail('selection panel should show a STANCE button: ' + stanceBtn, srv);
+  await p.evaluate(() => document.querySelector('#sel [data-a=stancepop]').click());
+  await p.waitForTimeout(200);
+  const open = await p.evaluate(() => {
+    const pop = document.getElementById('stancePop');
+    const labs = [...document.querySelectorAll('#stancePop [data-a]')].map(b => ({ a: b.dataset.a, v: b.dataset.v, t: b.textContent.trim() }));
+    const r = pop && pop.getBoundingClientRect();
+    return { show: !!(pop && pop.classList.contains('show')), labs, h: r && Math.round(r.height), minH: Math.min(0, ...[...document.querySelectorAll('#stancePop .ob')].map(b => Math.round(b.getBoundingClientRect().height))) || Math.min(...[...document.querySelectorAll('#stancePop .ob')].map(b => Math.round(b.getBoundingClientRect().height))) };
+  });
+  if (!open.show) fail('STANCE should open a popover', srv);
+  if (!open.labs.some(l => l.a === 'fire' && l.v === '0') || !open.labs.some(l => l.a === 'stance') || !open.labs.some(l => l.a === 'form')) fail('popover should list fire, move and formation: ' + JSON.stringify(open.labs), srv);
+  if (open.minH < 44) fail('STANCE options should be at least 44px tall: ' + JSON.stringify(open), srv);
+  console.log('ok stance popover', open);
+
+  await p.evaluate(() => document.querySelector('#stancePop [data-a=fire][data-v="0"]').click());
   await p.waitForTimeout(200);
   const fire2 = await p.evaluate(() => {
     const com = __ts.state().ents.find(e => e.type === 'commander' && e.owner === __ts.me());
-    const lab = (document.querySelector('#sel [data-a=fire]') || {}).textContent;
-    return { fire: com && com.fire, lab };
+    return { fire: com && com.fire, lab: (document.querySelector('#stancePop [data-a=fire].on') || {}).textContent };
   });
-  if (fire2.fire !== 0) fail('tapping FIRE should cycle to Hold Fire: ' + JSON.stringify(fire2), srv);
-  console.log('ok fire cycle', fire2);
+  if (fire2.fire !== 0) fail('picking Hold Fire should set fire to 0: ' + JSON.stringify(fire2), srv);
+  console.log('ok fire pick', fire2);
 
-  await p.evaluate(() => document.querySelector('#sel [data-a=form]').click());
+  await p.evaluate(() => document.querySelector('#stancePop [data-a=form][data-v="1"]').click());
   await p.waitForTimeout(150);
   const form2 = await p.evaluate(() => (__ts.state().players[__ts.me()] || {}).form);
-  if (form2 !== 1) fail('tapping FORM should cycle to Line, got ' + form2, srv);
-  console.log('ok form cycle', form2);
+  if (form2 !== 1) fail('picking Line should set formation to 1, got ' + form2, srv);
+  console.log('ok form pick', form2);
+  await p.evaluate(() => { const b = document.querySelector('#stancePop [data-a=stanceclose]'); if (b) b.click(); });
+  await p.waitForTimeout(100);
 
   // SPEED
   const sp0 = await p.evaluate(() => __ts.state().speed || 1);
