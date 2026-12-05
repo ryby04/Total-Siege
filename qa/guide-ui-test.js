@@ -36,20 +36,54 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     });
   }
 
-  // title screen must stay as v6 (no Field Guide button)
+  // title screen must stay as v6 (no Field Guide button), with the TUTORIAL / HOW TO PLAY
+  // row matching the other button widths and the block centred in portrait.
+  const titleLayout = () => {
+    const main = document.getElementById('sMain');
+    const r = el => { const b = el.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right), b: Math.round(b.bottom) }; };
+    const load = document.getElementById('loadGo');
+    const row = main.querySelector('.tworow');
+    const halves = [...row.querySelectorAll('.bigb')];
+    const overflow = halves.map(b => ({ t: b.textContent.trim(), client: b.clientWidth, scroll: b.scrollWidth, overflow: b.scrollWidth > b.clientWidth + 1 }));
+    const first = main.querySelector('h1'), last = main.lastElementChild;
+    const fr = first.getBoundingClientRect(), lr = last.getBoundingClientRect();
+    const cs = getComputedStyle(main);
+    const padT = parseFloat(cs.paddingTop), padB = parseFloat(cs.paddingBottom);
+    const boxTop = main.getBoundingClientRect().top + padT, boxBot = main.getBoundingClientRect().bottom - padB;
+    const midBox = (boxTop + boxBot) / 2, midBlock = (fr.top + lr.bottom) / 2;
+    return {
+      shown: main.classList.contains('show'),
+      labels: [...main.querySelectorAll('button')].map(b => b.textContent.trim()),
+      hasGuide: !!document.getElementById('mGuide') && !main.contains(document.getElementById('mGuide')),
+      load: r(load), row: r(row), halves: halves.map(r), overflow, midBox, midBlock, drift: Math.abs(midBlock - midBox)
+    };
+  };
+  async function checkTitle(p, name, shot) {
+    const title = await p.evaluate(titleLayout);
+    if (!title.shown) fail(name + ' title not shown', srv);
+    if (title.labels.some(l => /field guide/i.test(l))) fail(name + ' title gained a Field Guide button: ' + title.labels.join(', '), srv);
+    if (!title.labels.includes('TUTORIAL') || !title.labels.includes('HOW TO PLAY') || !title.labels.includes('SKIRMISH') || !title.labels.includes('MULTIPLAYER') || !title.labels.some(l => /CONTINUE/.test(l))) fail(name + ' v6 title buttons missing: ' + title.labels.join(', '), srv);
+    if (!title.hasGuide) fail('FIELD GUIDE button should exist in the in-game menu, not be missing from the document', srv);
+    if (Math.abs(title.row.w - title.load.w) > 1) fail(name + ' TUTORIAL row width ' + title.row.w + ' != CONTINUE width ' + title.load.w, srv);
+    if (Math.abs(title.halves[0].w - title.halves[1].w) > 1) fail(name + ' halves uneven: ' + title.halves[0].w + ' vs ' + title.halves[1].w, srv);
+    const ov = title.overflow.find(o => o.overflow);
+    if (ov) fail(name + ' text overflows ' + ov.t + ' (scroll ' + ov.scroll + ' > client ' + ov.client + ')', srv);
+    if (title.drift > 24) fail(name + ' title block not centred in the safe area (drift ' + Math.round(title.drift) + 'px)', srv);
+    await p.screenshot({ path: path.join(ROOT, 'qa', shot) });
+    console.log('ok title', name, JSON.stringify({ labels: title.labels, loadW: title.load.w, rowW: title.row.w, halves: title.halves.map(h => h.w), drift: Math.round(title.drift) }));
+  }
   {
-    const ctx = await b.newContext({ viewport: { width: 393, height: 852 } });
+    const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     const p = await ctx.newPage(); track(p);
     await p.goto(U + '&insets=59,0,34,0'); await p.waitForTimeout(400);
-    const title = await p.evaluate(() => {
-      const main = document.getElementById('sMain');
-      return { shown: main.classList.contains('show'), labels: [...main.querySelectorAll('button')].map(b => b.textContent.trim()), hasGuide: !!document.getElementById('mGuide') && !main.contains(document.getElementById('mGuide')) };
-    });
-    if (!title.shown) fail('title not shown', srv);
-    if (title.labels.some(l => /field guide|units/i.test(l) && !/TUTORIAL|HOW TO PLAY|SKIRMISH|MULTIPLAYER|CONTINUE/.test(l))) fail('title gained a guide button: ' + title.labels.join(', '), srv);
-    if (!title.labels.includes('TUTORIAL') || !title.labels.includes('HOW TO PLAY') || !title.labels.includes('SKIRMISH')) fail('v6 title buttons missing: ' + title.labels.join(', '), srv);
-    if (!title.hasGuide) fail('FIELD GUIDE button should exist in the in-game menu, not be missing from the document', srv);
-    console.log('ok title screen unchanged', title.labels.join(' | '));
+    await checkTitle(p, '393x852', 'title-portrait.png');
+    await ctx.close();
+  }
+  {
+    const ctx = await b.newContext({ viewport: { width: 320, height: 694 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const p = await ctx.newPage(); track(p);
+    await p.goto(U + '&insets=59,0,34,0'); await p.waitForTimeout(400);
+    await checkTitle(p, '320-wide', 'title-portrait-320.png');
     await ctx.close();
   }
 
