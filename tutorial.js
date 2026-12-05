@@ -10,7 +10,7 @@
     { id: 'queue', title: 'Train and assist', body: 'Select the finished factory and queue a few units (tap Dart or Grunt several times). New units roll out of the factory and line up in formation; tap RALLY and then the map to send them somewhere else. Then select your Commander and tap the factory to assist — two workers finish units much faster.' },
     { id: 'fight', title: 'Attack', body: 'Tap ARMY to grab every combat unit, or tap SELECT and pick Army (or hold SELECT). To drag a box, open SELECT and tap Box. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
     { id: 'reclaim', title: 'Reclaim a wreck', body: 'Wrecks hold leftover metal. Select your Commander, tap RECLAIM, then tap a wreck — there is one just beside your start. On a laptop you can also right-click a wreck.' },
-    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• Menu ☰ → FIELD GUIDE lists every unit and building with real stats. With one type selected, tap (i) on the selection panel.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or SELF-D a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
+    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• Menu ☰ → FIELD GUIDE lists every unit and building with real stats. With one type selected, tap (i) on the selection panel.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or DESTRUCT a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
   ];
   function owns(S, me, pred) { return S.ents.some(e => e.owner === me && !e.dead && pred(e)); }
   function check(i, ctx) {
@@ -66,16 +66,20 @@
       ['Attack-move', 'Tap FIGHT, then tap a spot', 'Press A, then click a spot'],
       ['Patrol', 'Tap PATROL, then tap a spot', 'Press P, then click a spot'],
       ['Stop', 'Tap STOP', 'Press S'],
-      ['Pause (skirmish)', 'Tap ❚❚', 'Tap ❚❚']]],
+      ['Assist or guard', 'Tap ASSIST, then a friendly: builders help construct or a factory, combat units follow and defend. Tapping an unfinished building with a builder selected does this automatically', 'Same'],
+      ['Deselect', 'Tap CLEAR', 'Tap CLEAR or click empty ground'],
+      ['Pause (skirmish)', 'Tap PAUSE', 'Tap PAUSE']]],
     ['Factories & Rally', [
       ['Train units', 'Select a factory, tap a unit card (tap again to add more)', 'Select a factory, click a unit card'],
+      ['Cancel a building', 'Tap the same item again, or ✕ CANCEL, or CLEAR', 'Same, or right-click / Esc'],
+      ['Remove from the factory queue', 'Tap the count or − to remove one; hold the card to clear that type. Metal and energy already spent on the unit in progress come back', 'Same'],
       ['Where new units go', 'They exit on the open side and line up in a tidy formation', 'Same'],
       ['Set a rally point', 'Select the factory, tap RALLY, then tap the map', 'Select the factory, right-click the map'],
       ['Speed up a factory', 'Select a builder, then tap the factory to assist', 'Select a builder, then click the factory']]],
     ['Self-Destruct & Reclaim', [
       ['Reclaim a wreck or tree', 'Select a builder, tap RECLAIM, then tap the wreck', 'Press R and click it, or right-click a wreck'],
       ['Recycle your own building', 'RECLAIM, then tap your building: metal back, no wreck', 'Press R, then click your building'],
-      ['Self-destruct', 'Select, tap SELF-D: blows after 5 s, tap again to cancel', 'Ctrl+D (again to cancel)'],
+      ['Self-destruct', 'Select, tap DESTRUCT: blows after 5 s, tap again to cancel', 'Ctrl+D (again to cancel)'],
       ['Commander self-destruct', 'Asks you to confirm first: it usually ends the match', 'Same']]],
     ['Saving', [
       ['Save a skirmish', 'Menu ☰ → SAVE & EXIT → pick one of 3 slots', 'Same'],

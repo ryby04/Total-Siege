@@ -39,7 +39,9 @@ canvas#c{position:fixed;top:0;left:0;width:100%;height:var(--vh,100%);touch-acti
 .ic img{width:100%;aspect-ratio:1.25;object-fit:cover;display:block;filter:saturate(.9)}
 .ic span{position:absolute;left:0;right:0;bottom:0;background:#000a;font-size:9.5px;font-weight:700;padding:1px 2px;line-height:1.15}
 .ic small{display:block;font-weight:500;color:#b8b08a;font-size:9px}
-.ic .q{position:absolute;right:2px;top:2px;background:var(--acc);color:#111;min-width:18px;height:18px;border-radius:2px;font-size:11px;display:flex;align-items:center;justify-content:center}
+.ic .qctl{position:absolute;right:2px;top:2px;display:flex;align-items:stretch;z-index:2;border-radius:3px;overflow:hidden;box-shadow:0 1px 2px #000a;border:1px solid #000}
+.ic .q{position:static;min-width:22px;height:26px;border-radius:0;background:var(--acc);color:#111;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.ic .qminus{min-width:26px;height:26px;background:#6a241c;color:#ffe8e0;font-size:18px;font-weight:800;line-height:26px;display:flex;align-items:center;justify-content:center;padding:0 6px}
 .ic.on{box-shadow:0 0 0 2px var(--acc) inset}
 .ic.dis{opacity:.35}
 #bot{position:fixed;right:0;bottom:0;left:calc(var(--side) + var(--sal));height:var(--bot);padding:5px 6px calc(var(--sab) + 5px);display:flex;gap:5px;align-items:stretch;border-top:1px solid #000;z-index:3;overflow-x:auto;opacity:1}
@@ -160,8 +162,12 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 .gstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:3px 12px;margin:0 0 8px;font-variant-numeric:tabular-nums}
 .gstats b{color:#e6e8dc}
 .gvs{margin:0 0 4px}.gvs b{color:var(--acc)}
-#sel .selhd{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
-#sel .ginfo{width:28px;min-width:28px;height:28px;padding:0;margin-left:auto;flex:none;font:700 13px/1 inherit;border-radius:3px}
+#sel{position:relative}
+#sel .selhd{display:grid;grid-template-columns:28px 1fr 22px;grid-template-rows:auto auto;gap:2px 5px;align-items:center}
+#sel .selico{width:28px;height:28px;grid-column:1;grid-row:1;object-fit:cover;background:#141611;border:1px solid #000;box-shadow:0 0 0 1px #3a3e33 inset}
+#sel .selhd > div{grid-column:1 / -1;grid-row:2;min-width:0}
+#sel .selhd b{display:block;font-size:11px;line-height:1.15}
+#sel .ginfo{position:static;width:22px;min-width:22px;height:22px;padding:0;margin:0;grid-column:3;grid-row:1;justify-self:end;font:700 11px/1 inherit;border-radius:3px}
 #sGuide{padding-left:calc(var(--sal) + 14px);padding-right:calc(var(--sar) + 14px);padding-bottom:calc(var(--sab) + 24px)}
 @media (orientation:landscape) and (max-height:500px){
 #sGuide{padding-top:calc(var(--sat) + 12px);gap:8px}#sGuide h2{margin:0}
@@ -170,8 +176,16 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 }
 
 /* v6.2 — phone HUD fit. Laptop layout is unchanged (its min-width/min-height query still wins there). */
-#sideTab{display:none;position:fixed;left:var(--sal);top:50%;transform:translateY(-50%);z-index:4;width:22px;height:52px;padding:0;margin:0;border:1px solid #000;border-left:0;border-radius:0 7px 7px 0;box-shadow:0 0 0 1px #4a4f40 inset,2px 0 8px #0006;color:#d9dccf;font:700 14px inherit;align-items:center;justify-content:center}
-#side.hide~#sideTab{display:flex}
+#sideTab{display:none;position:fixed;left:calc(var(--side) + var(--sal));top:calc(var(--hud-top, calc(var(--sat) + var(--top))) + 90px);transform:none;z-index:4;width:22px;height:52px;padding:0;margin:0;border:1px solid #000;border-left:0;border-radius:0 7px 7px 0;box-shadow:0 0 0 1px #4a4f40 inset,2px 0 8px #0006;color:#d9dccf;font:700 14px inherit;align-items:center;justify-content:center}
+body.in-game #sideTab{display:flex;top:calc(var(--hud-top, calc(var(--sat) + var(--top))) + 175px)}
+body.in-game #side.hide~#sideTab{left:var(--sal)}
+#mapBadges{position:fixed;top:calc(var(--hud-top, calc(var(--sat) + var(--top))) + 6px);left:calc(var(--side) + var(--sal) + 6px);z-index:5;display:none;flex-direction:column;align-items:stretch;gap:5px;pointer-events:none}
+body.in-game #mapBadges{display:flex}
+#side.hide~#mapBadges{left:calc(var(--sal) + 6px)}
+#mapBadges button{pointer-events:auto;display:none;min-height:36px;padding:5px 9px;border:1px solid #000;font:700 11px/1.2 inherit;font-family:inherit;color:#f4f5ec;text-align:left;box-shadow:0 0 0 1px #4a4f40 inset,0 2px 6px #0008;max-width:148px}
+#mapBadges button.show{display:block}
+#atkBadge{background:#6a241cf0}
+#idleBadge{background:#1c2a18f0}
 #tut{bottom:calc(var(--hud-bot, var(--bot)) + 8px)}
 #hk{bottom:calc(var(--hud-bot, var(--bot)) + 6px)}
 #over{justify-content:center}
@@ -188,21 +202,24 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 .gcats{flex-wrap:wrap;overflow:visible;justify-content:center;touch-action:auto;padding-bottom:0}
 
 @media (orientation:portrait) and (max-width:999px){
-:root{--top:48px}
-#top{top:calc(var(--sat) + 4px);height:auto;min-height:44px;padding:7px calc(var(--sar) + 6px) 7px calc(var(--sal) + 6px);gap:6px;background:#32362c;opacity:1;border-top:1px solid #6a6e62;box-shadow:0 2px 0 #000,0 3px 8px #0005}
-.tbtn{width:34px;height:32px;font-size:15px;border:1px solid #9aa08c;background:#3c4036;color:#f4f5ec;box-shadow:0 0 0 1px #000;opacity:1}
-.bar{height:8px}
-.rb{gap:2px;opacity:1}
-.rb .row{font-size:13px;color:#f4f5ec;letter-spacing:0;text-shadow:0 1px 2px #000,0 0 3px #000a;opacity:1}
+:root{--top:32px}
+#top{top:calc(var(--sat) + 4px);height:auto;min-height:32px;padding:2px calc(var(--sar) + 6px) 2px calc(var(--sal) + 6px);gap:5px;background:#32362c;opacity:1;border-top:1px solid #6a6e62;box-shadow:0 2px 0 #000,0 3px 8px #0005}
+.tbtn{width:30px;height:26px;font-size:13px;border:1px solid #9aa08c;background:#3c4036;color:#f4f5ec;box-shadow:0 0 0 1px #000;opacity:1}
+.bar{height:7px}
+.rb{gap:1px;opacity:1}
+.rb .row{font-size:10px;color:#f4f5ec;letter-spacing:0;text-shadow:0 1px 2px #000,0 0 3px #000a;opacity:1}
 .inc{color:#8eef8e}.exp{color:#ff7a6e}
 #bot{height:auto;flex-wrap:wrap;align-content:stretch;overflow-x:hidden;overflow-y:visible;padding:4px 4px calc(var(--sab) + 4px) 4px;gap:4px}
-#bot .ob{flex:1 1 calc(15.5% - 4px);min-width:calc(14% - 4px);min-height:48px;font-size:12px;padding:0 4px;letter-spacing:0}
+#bot .ob{flex:1 1 calc(15.5% - 4px);min-width:calc(14% - 4px);min-height:48px;font-size:9.5px;padding:3px 2px 2px;letter-spacing:0;white-space:normal;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;text-align:center}
+#bot .ob .bi{width:13px;height:13px;flex:none;display:block}
+#bot .ob span{display:block;max-width:100%;line-height:1.05}
 }
 
 /* Short landscape: hug the home indicator; don't double-count sab in a fixed height */
 @media (orientation:landscape) and (max-height:500px){
 #bot{height:auto;overflow-x:auto;padding:3px calc(var(--sar) + 4px) calc(var(--sab) + 3px) 4px;align-items:stretch}
-#bot .ob{min-height:44px;min-width:52px;font-size:11px}
+#bot .ob{min-height:44px;min-width:52px;font-size:9px;padding:2px;letter-spacing:0;white-space:normal;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05}
+#bot .ob .bi{width:12px;height:12px}
 }
 @media (orientation:landscape) and (max-height:500px){
 #sGuide .ghead{padding-top:calc(var(--sat) + 8px);padding-bottom:6px}
@@ -276,7 +293,11 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
 </div>
 <div id="side" class="metalbg"><canvas id="mini" width="200" height="200"></canvas><div id="sel"></div><div id="build"></div></div>
 <div id="bot" class="metalbg"></div>
-<button class="metalbg" id="sideTab" type="button" title="Build menu" aria-label="Open build menu">▸</button>
+<button class="metalbg" id="sideTab" type="button" title="Build menu" aria-label="Hide build menu">◂</button>
+<div id="mapBadges">
+  <button type="button" id="atkBadge">UNDER ATTACK</button>
+  <button type="button" id="idleBadge">IDLE BUILDER</button>
+</div>
 <div id="selPick" aria-label="Select units"></div>
 <div id="hint"></div>
 <div id="toast"></div>

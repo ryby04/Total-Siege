@@ -5,7 +5,30 @@ const Render = (() => {
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   function shade(hex, a) { const [r, g, b] = hexRgb(hex), f = a < 0 ? 0 : 255, t = Math.abs(a); return `rgb(${Math.round((f - r) * t + r)},${Math.round((f - g) * t + g)},${Math.round((f - b) * t + b)})`; }
-  function mute(hex) { const [r, g, b] = hexRgb(hex), m = (r + g + b) / 3; const k = 0.78; return '#' + [r, g, b].map(v => Math.round(m + (v - m) * k) * 0.92 | 0).map(v => v.toString(16).padStart(2, '0')).join(''); }
+  function mute(hex) {
+    const [r, g, b] = hexRgb(hex), m = (r + g + b) / 3, k = 1.12;
+    return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(m + (v - m) * k)))).map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  function addDarkOutline(c, pad) {
+    const w = c.width, h = c.height, src = mk(w, h), sil = mk(w, h);
+    src.getContext('2d').drawImage(c, 0, 0);
+    const sg = sil.getContext('2d');
+    sg.drawImage(src, 0, 0);
+    sg.globalCompositeOperation = 'source-in';
+    sg.fillStyle = '#0a0a0a';
+    sg.fillRect(0, 0, w, h);
+    const g = c.getContext('2d');
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'destination-over';
+    const p2 = pad * pad + 1;
+    for (let dy = -pad; dy <= pad; dy++) for (let dx = -pad; dx <= pad; dx++) {
+      if (!dx && !dy) continue;
+      if (dx * dx + dy * dy > p2) continue;
+      g.drawImage(sil, dx, dy);
+    }
+    g.restore();
+  }
   // ---------- drawing primitives (world units; facing +x; sun from top-left) ----------
   let seed = 1; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   function path(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
@@ -113,7 +136,10 @@ const Render = (() => {
     g.translate(size / 2, size / 2); g.scale(SPR, SPR);
     seed = 7 + type.length * 131 + (part === 'turret' ? 17 : 0);
     if (part === 'shadow') { const b = sprite(type, '#555555', 'body'); g.globalAlpha = 1; g.drawImage(b, -b.width / 2 / SPR, -b.height / 2 / SPR, b.width / SPR, b.height / SPR); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(-size, -size, size * 2, size * 2); }
-    else if (art[part]) art[part](g, s, team);
+    else if (art[part]) {
+      art[part](g, s, team);
+      if (part === 'body' || part === 'turret') addDarkOutline(c, 3);
+    }
     if (wreck) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(20,16,12,.7)'; g.fillRect(-size, -size, size * 2, size * 2); }
     c.s = s; cache.set(key, c); return c;
   }
@@ -354,7 +380,11 @@ const Render = (() => {
       if (moved && (art.treads || (!art.legs && !art.hover && !art.ship && e.type !== 'commander')) && S.tick % 3 === 0) bakeTread(x, y, hd, d.r * .8);
       if (art.ship && moved && Math.random() < .5) emit('water', x - Math.cos(hd) * d.r, y - Math.sin(hd) * d.r, { max: 30, size: d.r * .25, grow: .25, a: .5 });
       blit(c, sprite(e.type, team, 'body'), x, y, art.bot ? e.aim : hd);
-      if (cam.z < .65) { c.strokeStyle = mute(team); c.globalAlpha = .55; c.lineWidth = 2 / cam.z; c.beginPath(); c.arc(x, y, d.r * UV + 3, 0, 7); c.stroke(); c.globalAlpha = 1; }
+      if (cam.z < .7) {
+        const rr = d.r * UV + 3;
+        c.lineWidth = 3 / cam.z; c.strokeStyle = 'rgba(0,0,0,.85)'; c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke();
+        c.lineWidth = 2 / cam.z; c.strokeStyle = team; c.globalAlpha = .95; c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke(); c.globalAlpha = 1;
+      }
       if (art.turret) { const tx = (art.tx || 0) * d.r * UV; blit(c, sprite(e.type, team, 'turret'), x + Math.cos(hd) * tx, y + Math.sin(hd) * tx, e.aim); }
     }
     // reclaim streams (nanolathe running in reverse: particles flow back into the builder)
@@ -398,7 +428,7 @@ const Render = (() => {
     for (const arr of [L.b, L.g, L.a, L.s]) for (const [e, x, y, blip] of arr) {
       if (blip) continue; const sel = opt.sel.has(e.id);
       if (sel) { c.strokeStyle = 'rgba(160,255,190,.9)'; c.lineWidth = 1.4 / cam.z + .4; const r = e.r + 5; c.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.moveTo(x + Math.cos(a - .3) * r, y + Math.sin(a - .3) * r); c.arc(x, y, r, a - .3, a + .3); } c.stroke(); }
-      if ((sel || e.hp < e.maxhp * .98) && (e.done || e.kind === 'unit')) { const w = Math.max(20, e.r * 1.8), f = Math.max(0, e.hp / e.maxhp), yy = y - e.r - 9; c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - w / 2 - 1, yy - 1, w + 2, 5); c.fillStyle = f > .5 ? '#6fd47e' : f > .25 ? '#e0b030' : '#d9443a'; c.fillRect(x - w / 2, yy, w * f, 3); }
+      if ((sel || e.hp < e.maxhp * .98) && (e.done || e.kind === 'unit')) { const w = Math.max(24, e.r * 2), f = Math.max(0, e.hp / e.maxhp), yy = y - e.r - 11; c.fillStyle = 'rgba(0,0,0,.85)'; c.fillRect(x - w / 2 - 1.5, yy - 1.5, w + 3, 8); c.fillStyle = f > .5 ? '#5ee86a' : f > .25 ? '#f0c020' : '#ff3b30'; c.fillRect(x - w / 2, yy, w * f, 5); }
     }
     if (opt.fog) { c.imageSmoothingEnabled = true; c.drawImage(opt.fog, 0, 0, S.W, S.H); }
     for (const [e, x, y, blip] of L.a) if (blip) { c.fillStyle = opt.color(e.owner); c.globalAlpha = .7 + .3 * Math.sin(T / 6); c.fillRect(x - 4, y - 4, 8, 8); c.globalAlpha = 1; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeRect(x - 4, y - 4, 8, 8); }

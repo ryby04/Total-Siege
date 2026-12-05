@@ -5,8 +5,8 @@
   const Maps = (typeof module !== 'undefined' && module.exports) ? require('./maps.js') : root.Maps;
   const TPS = 30;
   const COLORS = [
-    { id: 'red', n: 'Red', c: '#c8392f' }, { id: 'yellow', n: 'Yellow', c: '#d9b12b' }, { id: 'purple', n: 'Purple', c: '#8a52c4' },
-    { id: 'blue', n: 'Blue', c: '#3a72d8' }, { id: 'green', n: 'Green', c: '#3f9e4a' }, { id: 'brown', n: 'Brown', c: '#8a5a32' }
+    { id: 'red', n: 'Red', c: '#ff2d22' }, { id: 'yellow', n: 'Yellow', c: '#ffc400' }, { id: 'purple', n: 'Purple', c: '#c24dff' },
+    { id: 'blue', n: 'Blue', c: '#2b7bff' }, { id: 'green', n: 'Green', c: '#12c24e' }, { id: 'brown', n: 'Brown', c: '#e07a22' }
   ];
   const GN = ['ground', 'naval'];
   const WT = { laser: { spd: 0, dom: GN }, cannon: { spd: 11, dom: GN }, rocket: { spd: 7, dom: GN, home: 1 }, plasma: { spd: 7, dom: GN },
@@ -313,7 +313,14 @@
         const b = addEnt(S, c.p, c.b, s.x, s.y); b.done = false; b.prog = 0; b.hp = 1; vacateFootprint(S, b);
         setOrder(e, { t: 'build', id: b.id }); break;
       }
-      case 'assist': { const b = own(c.target); if (!b) return; for (const e of units()) if (D[e.type].W && e !== b) give(e, { t: 'build', id: b.id, g: b.done && D[b.type].makes ? 1 : 0, until: c.dur ? S.tick + c.dur : 0 }, c.qd); break; }
+      case 'assist': {
+        const b = own(c.target); if (!b) return;
+        for (const e of units()) {
+          if (e === b) continue;
+          if (D[e.type].W || D[e.type].weapons.length) give(e, { t: 'assist', id: b.id, until: c.dur ? S.tick + c.dur : 0 }, c.qd);
+        }
+        break;
+      }
       case 'reclaim': {
         const bld = c.target ? own(c.target) : null;
         if (bld && bld.kind === 'building') {
@@ -333,7 +340,33 @@
       }
       case 'patrol': { for (const e of units()) give(e, { t: 'patrol', x: c.x, y: c.y, ax: e.x, ay: e.y, bx: c.x, by: c.y, sb: 0, sf: 0 }, c.qd); break; }
       case 'queue': { const f = own(c.id); if (!f || !D[f.type].makes || !D[f.type].makes.includes(c.u)) return; for (let k = 0; k < (c.n || 1) && f.queue.length < 30; k++) f.queue.push(c.u); break; }
-      case 'dequeue': { const f = own(c.id); if (!f || !f.queue) return; const i = f.queue.lastIndexOf(c.u); if (i >= 0) { f.queue.splice(i, 1); if (i === 0) f.qp = 0; } break; }
+      case 'dequeue': {
+        const f = own(c.id); if (!f || !f.queue) return;
+        const refundHead = () => {
+          if (f.qp > 0 && f.queue[0]) {
+            const u = D[f.queue[0]];
+            if (u) {
+              const pl = S.players[f.owner];
+              pl.m = Math.min(pl.capM, pl.m + u.cost[0] * f.qp);
+              pl.e = Math.min(pl.capE, pl.e + u.cost[1] * f.qp);
+            }
+          }
+          f.qp = 0;
+        };
+        if (c.all) {
+          for (let i = f.queue.length - 1; i >= 0; i--) if (f.queue[i] === c.u) {
+            if (i === 0) refundHead();
+            f.queue.splice(i, 1);
+          }
+        } else {
+          const i = f.queue.lastIndexOf(c.u);
+          if (i >= 0) {
+            if (i === 0) refundHead();
+            f.queue.splice(i, 1);
+          }
+        }
+        break;
+      }
       case 'rally': { const f = own(c.id); if (f && f.kind === 'building' && isFinite(c.x) && isFinite(c.y)) { f.rally = { x: Math.max(0, Math.min(S.W, Math.round(c.x))), y: Math.max(0, Math.min(S.H, Math.round(c.y))) }; f.outN = 0; } break; }
       case 'stop': for (const e of units()) { e.q = null; setOrder(e, null); } break;
       case 'load': { const t = own(c.target); if (!t || t.kind !== 'unit' || t.cls === 'air' || t.cls === 'ship' || t.cls === 'sub' || t.type === 'commander' && false) return; for (const e of units()) if (D[e.type].carry && !e.cargo) { setOrder(e, { t: 'load', id: t.id }); break; } break; }
@@ -462,6 +495,19 @@
     if (f.left <= 1e-4) { removeFeat(S, f); o.fid = 0; return !!o.ar || false; }
     return true;
   }
+  function assistJob(S, t, seen) {
+    if (!t || t.dead || (seen && seen.has(t.id))) return null;
+    if (!seen) seen = new Set();
+    seen.add(t.id);
+    if (t.kind === 'building') return t;
+    if (t.nano) { const j = S.byId.get(t.nano); if (j && !j.dead) return j; }
+    if (t.order && (t.order.t === 'build' || t.order.t === 'assist') && t.order.id) {
+      const j = S.byId.get(t.order.id);
+      if (j && j.kind === 'building' && !j.dead) return j;
+      if (j && j.kind === 'unit') return assistJob(S, j, seen);
+    }
+    return null;
+  }
   function updateUnit(S, e, reqs) {
     const d = D[e.type]; const o = e.order; e.nano = 0; e.rcx = 0;
     if (e.carried) { const tr = S.byId.get(e.carriedBy); if (tr) { e.x = tr.x; e.y = tr.y; } return; }
@@ -469,6 +515,24 @@
     if (o) {
       if (o.t === 'build') {
         if ((o.until && S.tick > o.until) || !doBuild(S, e, S.byId.get(o.id), reqs, !!o.g)) setOrder(e, null);
+      } else if (o.t === 'assist') {
+        const t = S.byId.get(o.id);
+        if ((o.until && S.tick > o.until) || !t || t.dead || t.carried) setOrder(e, null);
+        else if (d.W) {
+          const job = assistJob(S, t);
+          const guardFac = job && job.kind === 'building' && job.done && D[job.type].makes;
+          if (!(job && job !== e && doBuild(S, e, job, reqs, !!guardFac))) {
+            const want = (t.r || 20) + 72;
+            if (hyp(t.x - e.x, t.y - e.y) > want) travel(S, e, t.x, t.y);
+          }
+        } else if (d.weapons.length) {
+          const wp = d.weapons[0], enemy = findTarget(S, e, wp, wp.range + 200);
+          if (enemy) {
+            forced = enemy;
+            const r = maxRangeVs(S, e, enemy);
+            if (hyp(enemy.x - e.x, enemy.y - e.y) - enemy.r > r * 0.9) travel(S, e, enemy.x, enemy.y);
+          } else if (hyp(t.x - e.x, t.y - e.y) > 90) travel(S, e, t.x, t.y);
+        } else if (hyp(t.x - e.x, t.y - e.y) > 90) travel(S, e, t.x, t.y);
       } else if (o.t === 'reclaim') {
         if ((o.until && S.tick > o.until) || !doReclaim(S, e, o)) setOrder(e, null);
       } else if (o.t === 'site') {
@@ -900,7 +964,11 @@
     S.byId = new Map(); S.occ.fill(0); S.blk.fill(0);
     for (const e of S.ents) { S.byId.set(e.id, e); if (e.kind === 'building') markOcc(S, e, e.id); }
     S.fmap = null; S.fx = [];
-    for (const p of S.players) p.diff = normDiff(p.diff);
+    for (const p of S.players) {
+      p.diff = normDiff(p.diff);
+      const col = COLORS.find(k => k.id === p.colorId) || COLORS.find(k => k.id === p.color);
+      if (col) { p.color = col.c; p.colorId = col.id; }
+    }
     return S;
   }
   function hash(S) {

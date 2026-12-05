@@ -133,7 +133,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     console.log('ok', L.name, JSON.stringify({ z: Math.round(m.z * 1000) / 1000, zMin: Math.round(m.zMin * 1000) / 1000, play: m.play && { l: Math.round(m.play.l), t: Math.round(m.play.t), b: Math.round(m.play.b), w: Math.round(m.play.w), h: Math.round(m.play.h) }, bot: m.bot && { t: Math.round(m.bot.t), b: Math.round(m.bot.b), h: Math.round(m.bot.h) }, topH: m.top && Math.round(m.top.h), sab: m.sab }));
 
     if (L.name === 'game-portrait') {
-      if (m.contrast.fontSize < 12.5) fail('portrait top bar font too small: ' + m.contrast.fontSize, srv);
+      if (m.contrast.fontSize > 11.5) fail('portrait top bar font should stay compact (v6.3 size), got ' + m.contrast.fontSize, srv);
       // exactly one left-edge handle when the side panel is collapsed
       const handles = await p.evaluate(() => {
         document.getElementById('side').classList.add('hide');

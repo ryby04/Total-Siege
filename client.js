@@ -9,7 +9,7 @@
   const iconCache = {};
   const icon = (type, team) => iconCache[type + team] || (iconCache[type + team] = Render.icon(type, team));
   function toast(m) { const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
-  const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('show', s.id === id)); if (id) closeSelPick(); };
+  const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('show', s.id === id)); if (id) closeSelPick(); document.body.classList.toggle('in-game', !id && !!S); };
   const sideW = () => $('side').classList.contains('hide') ? 0 : $('side').offsetWidth;
   const topH = () => { const el = $('top'); if (!el) return 44; return Math.max(1, Math.round(el.getBoundingClientRect().bottom)); };
   const botH = () => { const el = $('bot'); if (!el) return 52; return Math.max(1, Math.round(vh - el.getBoundingClientRect().top)); };
@@ -86,7 +86,11 @@
     return best;
   }
   function featAt(w, R) { let best = null, bd = R; for (const f of S.feats) { const d = Math.hypot(f.x - w.x, f.y - w.y); if (d < bd && (visAt(f.x, f.y) || f.k !== 'wreck' || !f.t)) { bd = d; best = f; } } return best; }
-  function selectIds(ids) { sel = ids; if (ids.length) A.ui('select'); sideSig = ''; botSig = ''; }
+  function selectIds(ids) {
+    sel = ids; if (ids.length) A.ui('select');
+    if (place && !selEnts().some(e => D[e.type].W && Sim.canBuild(e, place.type))) place = null;
+    sideSig = ''; botSig = '';
+  }
   function tap(sx, sy) {
     const w = s2w(sx, sy);
     if (place) { place.x = w.x; place.y = w.y; botSig = ''; if (lastPtr === 'mouse') confirmPlace(); return; }
@@ -99,6 +103,16 @@
       else if (hit && hit.owner === ME && hit.kind === 'building') { send({ t: 'reclaim', ids: bs.map(u => u.id), target: hit.id }); toast('Deconstructing · metal is refunded'); }
       else { const f = featAt(w, 34 / Math.min(1, cam.z)); if (f) send({ t: 'reclaim', ids: bs.map(u => u.id), fid: f.id }); else { send({ t: 'reclaim', ids: bs.map(u => u.id), x: w.x, y: w.y, ar: 220 }); toast('Area reclaim'); } }
       A.ui('ack'); markers.push({ x: w.x, y: w.y, t: S.tick, rc: cmdMode === 'reclaim' ? 1 : 0, r: cmdMode === 'reclaim' ? 220 : 0 }); if (!qMode) cmdMode = null; botSig = ''; return;
+    }
+    if (cmdMode === 'assist') {
+      const us = selEnts().filter(e => e.kind === 'unit');
+      if (hit && hit.owner === ME && !us.includes(hit)) {
+        send({ t: 'assist', ids: us.map(u => u.id), target: hit.id });
+        toast(D[hit.type] && D[hit.type].W || hit.kind === 'building' ? 'Assisting' : 'Guarding');
+        A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick });
+        if (!qMode) cmdMode = null; botSig = ''; return;
+      }
+      toast('Tap a friendly unit or building'); botSig = ''; return;
     }
     if (hit && hit.owner === ME) {
       if (hit.kind === 'building' && (!hit.done || hit.hp < hit.maxhp || D[hit.type].makes) && units.some(u => D[u.type].W) && !(units.length === 1 && units[0] === hit) && !(lastTap.id === hit.id && performance.now() - lastTap.t < 450)) { lastTap = { t: performance.now(), id: hit.id }; if (hit.done && D[hit.type].makes && hit.hp >= hit.maxhp) toast('Assisting factory · double-tap it to select'); send({ t: 'assist', ids: units.map(u => u.id), target: hit.id }); A.ui('ack'); markers.push({ x: hit.x, y: hit.y, t: S.tick }); return; }
@@ -239,21 +253,25 @@
     if (sig !== sideSig) {
       sideSig = sig;
       if (!o) el.innerHTML = `<div style="font-size:11px;opacity:.6;padding:6px;line-height:1.4">Select your Commander or a builder to construct. Select a factory to build units.</div>`;
-      else el.innerHTML = o.list.map(t => { const d = D[t]; const q = o.kind === 'fac' ? o.who.queue.filter(x => x === t).length : 0; return `<button class="ic${place && place.type === t ? ' on' : ''}" data-t="${t}"><img src="${icon(t, myColor(ME))}"><span>${d.name}<small>${d.cost[0]}m ${d.cost[1]}e</small></span>${q ? `<b class="q">${q}</b>` : ''}</button>`; }).join('');
+      else el.innerHTML = o.list.map(t => { const d = D[t]; const q = o.kind === 'fac' ? o.who.queue.filter(x => x === t).length : 0; return `<button class="ic${place && place.type === t ? ' on' : ''}" data-t="${t}"><img src="${icon(t, myColor(ME))}"><span>${d.name}<small>${d.cost[0]}m ${d.cost[1]}e</small></span>${q ? `<span class="qctl" data-deq="${t}" title="Tap to remove one · hold to clear this type"><b class="q">${q}</b><b class="qminus" aria-label="Remove one">−</b></span>` : ''}</button>`; }).join('');
     }
     const es = selEnts(); const s = $('sel');
-    if (!es.length) s.innerHTML = '<span style="opacity:.5">Nothing selected</span>';
-    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; s.innerHTML = `<div class="selhd"><div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${same ? (d.role || (d.kind === 'unit' ? 'Battle commander · builds' : e.done ? 'Structure' : 'Under construction')) : ''}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
+    if (!es.length) { s.innerHTML = '<span style="opacity:.5">Nothing selected</span>'; s.dataset.k = ''; }
+    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; const pic = same ? `<img class="selico" alt="" src="${icon(e.type, myColor(e.owner))}">` : ''; const role = same ? (d.role || (d.kind === 'unit' ? 'Battle unit' : e.done ? 'Structure' : 'Under construction')) : ''; s.innerHTML = `<div class="selhd">${pic}<div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${role}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
   }
   let pressT = null, pressed = null;
-  $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac') { send({ t: 'dequeue', id: o.who.id, u: b.dataset.t }); A.ui('click'); } pressed = null; }, 450); });
+  $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac' && b.dataset.t) { send({ t: 'dequeue', id: o.who.id, u: b.dataset.t, all: 1 }); A.ui('click'); toast('Cleared ' + ((D[b.dataset.t] || {}).name || b.dataset.t) + ' from the queue'); } pressed = null; }, 450); });
   $('build').addEventListener('pointerup', ev => {
     clearTimeout(pressT); const b = ev.target.closest('.ic'); if (!b || b !== pressed) return; pressed = null; A.init();
     const o = buildOptions(); if (!o) return; const t = b.dataset.t; A.ui('click');
-    if (o.kind === 'fac') { send({ t: 'queue', id: o.who.id, u: t, n: 1 }); sideSig = ''; return; }
+    if (o.kind === 'fac') {
+      if (ev.target.closest('[data-deq]')) { send({ t: 'dequeue', id: o.who.id, u: t }); sideSig = ''; return; }
+      send({ t: 'queue', id: o.who.id, u: t, n: 1 }); sideSig = ''; return;
+    }
+    if (place && place.type === t) { place = null; sideSig = ''; botSig = ''; toast('Placement cancelled'); return; }
     place = { type: t, x: null, y: null }; const pr = play(); const w = s2w(pr.cx, pr.cy); place.x = w.x; place.y = w.y; sideSig = ''; botSig = '';
-    if (ev.pointerType === 'mouse') { lastPtr = 'mouse'; toast(S && S.map.metalGround && D[t].spot === 'metal' ? 'Click to place · richer deposits give more metal' : D[t].spot === 'metal' ? 'Click a metal deposit' : D[t].spot === 'vent' ? 'Click a geothermal vent' : D[t].water ? 'Click on water to build' : 'Click to place · Shift to queue · right-click cancels'); }
-    else toast(S && S.map.metalGround && D[t].spot === 'metal' ? 'Tap a spot, then Build · deposits give more metal' : D[t].spot === 'metal' ? 'Tap a metal deposit, then Build' : D[t].spot === 'vent' ? 'Tap a geothermal vent, then Build' : D[t].water ? 'Tap water, then Build' : 'Tap where to build, then Build');
+    if (ev.pointerType === 'mouse') { lastPtr = 'mouse'; toast(S && S.map.metalGround && D[t].spot === 'metal' ? 'Click to place · Cancel, the same item, or right-click to back out' : D[t].spot === 'metal' ? 'Click a metal deposit · Cancel or the same item to back out' : D[t].spot === 'vent' ? 'Click a geothermal vent · Cancel or the same item to back out' : D[t].water ? 'Click on water to build · Cancel or the same item to back out' : 'Click to place · Cancel, the same item, or right-click to back out'); }
+    else toast(S && S.map.metalGround && D[t].spot === 'metal' ? 'Tap a spot, then Build · CANCEL or the same item to back out' : D[t].spot === 'metal' ? 'Tap a metal deposit, then Build · CANCEL or the same item to back out' : D[t].spot === 'vent' ? 'Tap a geothermal vent, then Build · CANCEL or the same item to back out' : D[t].water ? 'Tap water, then Build · CANCEL or the same item to back out' : 'Tap where to build, then Build · CANCEL or the same item to back out');
   });
   $('build').addEventListener('pointercancel', () => { clearTimeout(pressT); pressed = null; });
   function placeSite() {
@@ -369,25 +387,95 @@
   }
 
   // ---------- bottom orders bar ----------
+  const ico = d => `<svg class="bi" viewBox="0 0 14 14" aria-hidden="true">${d}</svg>`;
+  const BI = {
+    stop: ico('<rect x="3" y="3" width="8" height="8" fill="currentColor"/>'),
+    fight: ico('<circle cx="7" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7 1.5v3M7 9.5v3M1.5 7h3M9.5 7h3" stroke="currentColor" stroke-width="1.4"/>'),
+    patrol: ico('<path d="M2 7h10M9 4l3 3-3 3M5 4L2 7l3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
+    assist: ico('<circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7 4v6M4 7h6" stroke="currentColor" stroke-width="1.4"/>'),
+    reclaim: ico('<path d="M3 6a4 4 0 0 1 7-2l1-2v5H6l1.4-1.4A2.6 2.6 0 1 0 9.6 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
+    queue: ico('<path d="M3 3h8M3 7h8M3 11h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'),
+    unload: ico('<path d="M3 2h8v5H3zM7 7v5M4.5 9.5L7 12l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
+    nuke: ico('<path d="M7 12V5M4 7l3-4 3 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M3 12h8" stroke="currentColor" stroke-width="1.4"/>'),
+    rally: ico('<path d="M4 12V3l7 2.2-7 2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
+    sd: ico('<path d="M7 1.5 13 12.5H1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M7 5.5v4M7 11v.5" stroke="currentColor" stroke-width="1.4"/>'),
+    clear: ico('<path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
+    select: ico('<rect x="2" y="2" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 1.5"/>'),
+    cmdr: ico('<path d="M2 10.5h10L11 5 7 8 3 5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
+    army: ico('<circle cx="4" cy="8" r="2" fill="currentColor"/><circle cx="10" cy="8" r="2" fill="currentColor"/><circle cx="7" cy="5" r="2" fill="currentColor"/>'),
+    pan: ico('<path d="M7 1.5v11M1.5 7h11M3.5 3.5 7 1.5 10.5 3.5M3.5 10.5 7 12.5 10.5 10.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>'),
+    pause: ico('<rect x="3" y="2.5" width="3" height="9" fill="currentColor"/><rect x="8" y="2.5" width="3" height="9" fill="currentColor"/>'),
+    resume: ico('<path d="M4 2.5l8 4.5-8 4.5z" fill="currentColor"/>'),
+    confirm: ico('<path d="M2.5 7.2 5.7 10.5 11.5 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'),
+    cancel: ico('<path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>')
+  };
+  const bbtn = (a, lab, cls, title) => `<button class="ob${cls || ''}" data-a="${a}"${a === 'select' ? ' id="selBtn"' : ''} title="${title || lab}">${BI[a === 'pause' && paused ? 'resume' : a] || ''}<span>${lab}</span></button>`;
   function updateBot() {
     const es = selEnts(), units = es.filter(e => e.kind === 'unit');
     const sig = [place ? 'P' : '', cmdMode, qMode, units.length > 0, units.some(u => u.cargo), es.some(e => e.type === 'nuke' && e.stock >= 1), panMode, paused, es.some(e => e.sd), es.length, selMode, selPickOn, touchUI(), es.some(e => D[e.type].makes)].join();
     if (sig === botSig) return; botSig = sig; let h = '';
-    if (place) h = `<button class="ob go" data-a="confirm">✓ BUILD</button><button class="ob red" data-a="cancel">✕ CANCEL</button><span style="align-self:center;font-size:11px;opacity:.7">${D[place.type].name} · drag to pan</span>`;
-    else if (cmdMode === 'nuke') h = `<button class="ob red on" data-a="cancel">✕ CANCEL LAUNCH</button><span style="align-self:center;font-size:11px">Tap the target</span>`;
+    if (place) h = bbtn('confirm', 'BUILD', ' go', 'Place building') + bbtn('cancel', 'CANCEL', ' red', 'Cancel placement') + `<span style="align-self:center;font-size:11px;opacity:.7">${D[place.type].name} · drag to pan</span>`;
+    else if (cmdMode === 'nuke') h = bbtn('cancel', 'CANCEL', ' red on', 'Cancel launch') + `<span style="align-self:center;font-size:11px">Tap the target</span>`;
     else {
-      if (units.length) h += `<button class="ob" data-a="stop">STOP</button><button class="ob${cmdMode === 'fight' ? ' on' : ''}" data-a="fight">FIGHT</button><button class="ob${cmdMode === 'patrol' ? ' on' : ''}" data-a="patrol">PATROL</button>`;
-      if (units.some(u => D[u.type].W)) h += `<button class="ob${cmdMode === 'reclaim' ? ' on' : ''}" data-a="reclaim">RECLAIM</button>`;
-      if (units.length) h += `<button class="ob${qMode ? ' on' : ''}" data-a="queue" title="Queue orders (Shift)">${qMode ? '⇢ QUEUE ON' : '⇢ QUEUE'}</button>`;
-      if (units.some(u => u.cargo)) h += `<button class="ob" data-a="unload">UNLOAD</button>`;
-      if (es.some(e => e.type === 'nuke' && e.stock >= 1)) h += `<button class="ob red" data-a="nuke">☢ LAUNCH</button>`;
-      if (es.some(e => e.kind === 'building' && e.done && D[e.type].makes)) h += `<button class="ob${cmdMode === 'rally' ? ' on' : ''}" data-a="rally">⚑ RALLY</button>`;
-      if (es.length) h += `<button class="ob red${es.some(e => e.sd) ? ' on' : ''}" data-a="sd">${es.some(e => e.sd) ? 'CANCEL SD' : 'SELF-D'}</button>`;
-      h += `<button class="ob${selPickOn || selMode ? ' on' : ''}" data-a="select" id="selBtn">SELECT</button><button class="ob" data-a="cmdr">CMDR</button><button class="ob" data-a="army">ARMY</button>${touchUI() ? '' : `<button class="ob${panMode ? ' on' : ''}" data-a="pan">PAN</button>`}<button class="ob" data-a="side">◧</button>`;
-      if (mode === 'solo') h += `<button class="ob${paused ? ' on' : ''}" data-a="pause">${paused ? '▶' : '❚❚'}</button>`;
+      if (units.length) h += bbtn('stop', 'STOP') + bbtn('fight', 'FIGHT', cmdMode === 'fight' ? ' on' : '', 'Attack-move') + bbtn('patrol', 'PATROL', cmdMode === 'patrol' ? ' on' : '');
+      if (units.some(u => D[u.type].W) || units.some(u => D[u.type].weapons.length)) h += bbtn('assist', 'ASSIST', cmdMode === 'assist' ? ' on' : '', 'Assist or guard');
+      if (units.some(u => D[u.type].W)) h += bbtn('reclaim', 'RECLAIM', cmdMode === 'reclaim' ? ' on' : '');
+      if (units.length) h += bbtn('queue', qMode ? 'Q-ON' : 'QUEUE', qMode ? ' on' : '', 'Queue orders (Shift)');
+      if (units.some(u => u.cargo)) h += bbtn('unload', 'UNLOAD');
+      if (es.some(e => e.type === 'nuke' && e.stock >= 1)) h += bbtn('nuke', 'LAUNCH', ' red');
+      if (es.some(e => e.kind === 'building' && e.done && D[e.type].makes)) h += bbtn('rally', 'RALLY', cmdMode === 'rally' ? ' on' : '');
+      if (es.length) h += bbtn('sd', es.some(e => e.sd) ? 'CANCEL' : 'SELF-<br>DESTRUCT', ' red' + (es.some(e => e.sd) ? ' on' : ''), 'Self-destruct');
+      if (es.length) h += bbtn('clear', 'CLEAR', '', 'Deselect');
+      h += bbtn('select', 'SELECT', (selPickOn || selMode) ? ' on' : '', 'Select group') + bbtn('cmdr', 'CMDR', '', 'Commander / base') + bbtn('army', 'ARMY', '', 'Select army');
+      if (!touchUI()) h += bbtn('pan', 'PAN', panMode ? ' on' : '');
+      if (mode === 'solo') h += bbtn('pause', paused ? 'RESUME' : 'PAUSE', paused ? ' on' : '');
     }
     $('bot').innerHTML = h;
+    fitBotLabels();
   }
+  function fitBotLabels() {
+    const bot = $('bot'); if (!bot) return;
+    for (const b of bot.querySelectorAll('.ob')) {
+      const lab = b.querySelector('span') || b;
+      lab.style.fontSize = '';
+      let fs = parseFloat(getComputedStyle(lab).fontSize) || 9.5;
+      while (fs > 7 && (b.scrollWidth > b.clientWidth + 0.5 || b.scrollHeight > b.clientHeight + 1 || lab.scrollWidth > lab.clientWidth + 0.5)) {
+        fs -= 0.5; lab.style.fontSize = fs + 'px';
+      }
+    }
+  }
+  let idleCycle = 0;
+  const isIdleBuilder = e => e && !e.dead && e.owner === ME && e.kind === 'unit' && D[e.type].W && !e.order && !e.carried && !e.nano && !(e.q && e.q.length);
+  const idleBuilders = () => S ? mine().filter(isIdleBuilder) : [];
+  const jumpTo = e => { if (!e) return; cam.x = e.x; cam.y = e.y; clampCam(); };
+  function updateMapBadges() {
+    const atk = $('atkBadge'), idle = $('idleBadge');
+    if (!atk || !idle) return;
+    if (!S) { atk.classList.remove('show'); idle.classList.remove('show'); return; }
+    let hit = null;
+    for (const e of mine()) if (e.lastHit && S.tick - e.lastHit < 150 && e.lastFrom !== ME && e.lastFrom != null) {
+      if (!hit || e.lastHit > hit.lastHit) hit = e;
+    }
+    if (hit) { atk.dataset.id = String(hit.id); atk.textContent = hit.type === 'commander' ? 'COMMANDER UNDER ATTACK' : 'UNDER ATTACK'; atk.classList.add('show'); }
+    else { atk.classList.remove('show'); delete atk.dataset.id; }
+    const ibs = idleBuilders();
+    if (ibs.length) { idle.textContent = ibs.length === 1 ? 'IDLE BUILDER' : 'IDLE BUILDERS ' + ibs.length; idle.classList.add('show'); }
+    else idle.classList.remove('show');
+  }
+  $('atkBadge').addEventListener('click', () => {
+    if (!S) return; A.init(); A.ui('click');
+    const id = +($('atkBadge').dataset.id || 0);
+    const e = (id && S.byId.get(id)) || mine().filter(x => x.lastHit && S.tick - x.lastHit < 150 && x.lastFrom !== ME).sort((a, b) => b.lastHit - a.lastHit)[0];
+    if (e) { selectIds([e.id]); jumpTo(e); }
+  });
+  $('idleBadge').addEventListener('click', () => {
+    if (!S) return; A.init(); A.ui('click');
+    const ibs = idleBuilders(); if (!ibs.length) return;
+    const e = ibs[idleCycle % ibs.length];
+    idleCycle = (idleCycle + 1) % Math.max(1, ibs.length);
+    selectIds([e.id]); jumpTo(e);
+  });
+
   $('bot').addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b || !S) return; const a = b.dataset.a; A.init(); A.ui('click');
     if (a === 'confirm') confirmPlace();
@@ -396,6 +484,8 @@
     if (a === 'fight') cmdMode = cmdMode === 'fight' ? null : 'fight';
     if (a === 'patrol') { cmdMode = cmdMode === 'patrol' ? null : 'patrol'; if (cmdMode) toast('Tap where to patrol'); }
     if (a === 'reclaim') { cmdMode = cmdMode === 'reclaim' ? null : 'reclaim'; if (cmdMode) toast('Tap a wreck, tree, or your own building · tap ground for an area'); }
+    if (a === 'assist') { cmdMode = cmdMode === 'assist' ? null : 'assist'; if (cmdMode) toast('Tap a friendly unit or building to assist or guard'); }
+    if (a === 'clear') { selectIds([]); closeSelPick(); place = null; cmdMode = null; }
     if (a === 'sd') requestSd();
     if (a === 'queue') { qMode = !qMode; toast(qMode ? 'Queue ON: orders line up one after another' : 'Queue off'); }
     if (a === 'unload') send({ t: 'unload', ids: sel });
@@ -417,7 +507,7 @@
     if (a === 'selbox') { selMode = !selMode; closeSelPick(); toast(selMode ? 'Box select ON: drag a box · two fingers pan/zoom' : 'Box select off: drag pans the map'); }
     if (a === 'selcat' || a === 'seltype') { /* handled on #selPick */ }
     if (a === 'rally') { cmdMode = cmdMode === 'rally' ? null : 'rally'; if (cmdMode) toast(lastPtr === 'mouse' ? 'Click where new units gather (or right-click the map)' : 'Tap where new units gather'); }
-    if (a === 'side') { $('side').classList.toggle('hide'); syncHud(); if (S) clampCam(); }
+    if (a === 'side') { $('side').classList.toggle('hide'); syncSideTab(); syncHud(); if (S) clampCam(); }
     if (a === 'pause') paused = !paused;
     botSig = '';
   });
@@ -452,12 +542,41 @@
     if (!miniBase) miniBase = Render.miniBase(S, 200);
     m.drawImage(miniBase, 0, 0, W, H);
     if (fogC) { m.imageSmoothingEnabled = true; m.drawImage(fogC, 0, 0, W, H); }
-    for (const e of S.ents) { if (e.carried) continue; const v = visible(e); if (!v) continue; m.fillStyle = myColor(e.owner); const z = e.kind === 'building' ? 4 : 2.5; m.fillRect(e.x * sx - z / 2, e.y * sy - z / 2, z, z); if (e.owner === ME && e.lastHit && S.tick - e.lastHit < 20 && S.tick % 10 < 5) { m.strokeStyle = '#f33'; m.strokeRect(e.x * sx - 5, e.y * sy - 5, 10, 10); } }
-    const pr = play(), a = s2w(pr.l, pr.t), b = s2w(pr.r, pr.b); m.strokeStyle = '#fff'; m.lineWidth = 1.2; m.strokeRect(a.x * sx, a.y * sy, (b.x - a.x) * sx, (b.y - a.y) * sy);
+    for (const e of S.ents) {
+      if (e.carried) continue; const v = visible(e); if (!v) continue;
+      const x = e.x * sx, y = e.y * sy;
+      m.fillStyle = myColor(e.owner);
+      if (e.type === 'commander') {
+        const z = 5.5;
+        m.beginPath(); m.moveTo(x, y - z); m.lineTo(x + z, y); m.lineTo(x, y + z); m.lineTo(x - z, y); m.closePath(); m.fill();
+        m.strokeStyle = '#0a0a0a'; m.lineWidth = 1.4; m.stroke();
+      } else {
+        const z = e.kind === 'building' ? 4 : 2.8;
+        m.fillRect(x - z / 2, y - z / 2, z, z);
+      }
+      if (e.owner === ME && e.lastHit && S.tick - e.lastHit < 20 && S.tick % 10 < 5) { m.strokeStyle = '#f33'; m.lineWidth = 1.4; m.strokeRect(x - 6, y - 6, 12, 12); }
+    }
+    const pr = play(), a = s2w(pr.l, pr.t), b = s2w(pr.r, pr.b);
+    const vx = a.x * sx, vy = a.y * sy, vw2 = (b.x - a.x) * sx, vh2 = (b.y - a.y) * sy, len = Math.max(4, Math.min(10, Math.min(vw2, vh2) * 0.35));
+    const viewCorners = g => { g.beginPath(); g.moveTo(vx, vy + len); g.lineTo(vx, vy); g.lineTo(vx + len, vy); g.moveTo(vx + vw2 - len, vy); g.lineTo(vx + vw2, vy); g.lineTo(vx + vw2, vy + len); g.moveTo(vx + vw2, vy + vh2 - len); g.lineTo(vx + vw2, vy + vh2); g.lineTo(vx + vw2 - len, vy + vh2); g.moveTo(vx + len, vy + vh2); g.lineTo(vx, vy + vh2); g.lineTo(vx, vy + vh2 - len); g.stroke(); };
+    m.strokeStyle = 'rgba(0,0,0,.85)'; m.lineWidth = 2.6; viewCorners(m);
+    m.strokeStyle = '#ffe9a0'; m.lineWidth = 1.2; viewCorners(m);
   }
   function afterDraw(c, T) {
-    for (const mk of markers) { const k = 1 - (S.tick - mk.t) / 25; if (k <= 0) continue; c.strokeStyle = mk.atk ? `rgba(255,90,70,${k})` : `rgba(140,255,170,${k})`; c.lineWidth = 2; c.beginPath(); c.arc(mk.x, mk.y, 8 + (1 - k) * 22, 0, 7); c.stroke(); }
-    markers = markers.filter(mk => S.tick - mk.t < 25);
+    for (const mk of markers) {
+      const k = 1 - (S.tick - mk.t) / 28; if (k <= 0) continue;
+      const r = 8 + (1 - k) * 22, col = mk.atk ? `rgba(255,80,55,${k})` : `rgba(130,255,170,${k})`;
+      c.lineWidth = 3.2; c.strokeStyle = `rgba(0,0,0,${0.75 * k})`; c.beginPath(); c.arc(mk.x, mk.y, r, 0, 7); c.stroke();
+      c.lineWidth = 2; c.strokeStyle = col; c.beginPath(); c.arc(mk.x, mk.y, r, 0, 7); c.stroke();
+      if (mk.atk) {
+        c.strokeStyle = `rgba(0,0,0,${0.85 * k})`; c.lineWidth = 3.4; c.beginPath(); c.moveTo(mk.x - 7, mk.y - 7); c.lineTo(mk.x + 7, mk.y + 7); c.moveTo(mk.x + 7, mk.y - 7); c.lineTo(mk.x - 7, mk.y + 7); c.stroke();
+        c.strokeStyle = `rgba(255,210,200,${k})`; c.lineWidth = 2; c.beginPath(); c.moveTo(mk.x - 7, mk.y - 7); c.lineTo(mk.x + 7, mk.y + 7); c.moveTo(mk.x + 7, mk.y - 7); c.lineTo(mk.x - 7, mk.y + 7); c.stroke();
+      } else {
+        c.fillStyle = `rgba(0,0,0,${0.7 * k})`; c.beginPath(); c.moveTo(mk.x, mk.y - 9); c.lineTo(mk.x + 7, mk.y + 5); c.lineTo(mk.x - 7, mk.y + 5); c.closePath(); c.fill();
+        c.fillStyle = `rgba(160,255,190,${k})`; c.beginPath(); c.moveTo(mk.x, mk.y - 8); c.lineTo(mk.x + 6, mk.y + 4); c.lineTo(mk.x - 6, mk.y + 4); c.closePath(); c.fill();
+      }
+    }
+    markers = markers.filter(mk => S.tick - mk.t < 28);
     for (const mk of markers) if (mk.r) { const k = 1 - (S.tick - mk.t) / 25; c.strokeStyle = `rgba(255,190,80,${k * .7})`; c.setLineDash([6, 6]); c.beginPath(); c.arc(mk.x, mk.y, mk.r, 0, 7); c.stroke(); c.setLineDash([]); }
     // order queue preview for the selection (TA shift-queue lines)
     const ss = selEnts(); if (ss.length && ss.length <= 30) {
@@ -478,7 +597,21 @@
       if (d.weapons.length) { c.strokeStyle = 'rgba(255,255,255,.25)'; c.setLineDash([6, 6]); c.beginPath(); c.arc(p.x, p.y, d.weapons[0].range, 0, 7); c.stroke(); c.setLineDash([]); }
     }
     for (const e of selEnts()) if (e.kind === 'building' && e.rally) { c.strokeStyle = 'rgba(140,255,170,.4)'; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.rally.x, e.rally.y); c.stroke(); c.setLineDash([]); const rx = e.rally.x, ry = e.rally.y; c.strokeStyle = '#d8dccf'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx, ry - 22); c.stroke(); c.fillStyle = myColor(e.owner); c.beginPath(); c.moveTo(rx, ry - 22); c.lineTo(rx + 14, ry - 17); c.lineTo(rx, ry - 12); c.fill(); c.strokeStyle = 'rgba(140,255,170,.5)'; c.beginPath(); c.ellipse(rx, ry, 10, 5, 0, 0, 7); c.stroke(); }
-    for (const e of selEnts()) if (e.order && (e.order.t === 'move' || e.order.t === 'amove')) { c.strokeStyle = e.order.t === 'amove' ? 'rgba(255,120,90,.35)' : 'rgba(140,255,170,.35)'; c.beginPath(); c.moveTo(e.x, e.y); if (e.path) for (const p of e.path) c.lineTo(p.x, p.y); c.lineTo(e.order.x, e.order.y); c.stroke(); }
+    for (const e of selEnts()) if (e.order && (e.order.t === 'move' || e.order.t === 'amove')) {
+      const atk = e.order.t === 'amove', ox = e.order.x, oy = e.order.y, lw = 2.4 / Math.max(.45, cam.z);
+      c.lineWidth = lw + 1.4; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.moveTo(e.x, e.y); if (e.path) for (const p of e.path) c.lineTo(p.x, p.y); c.lineTo(ox, oy); c.stroke();
+      c.lineWidth = lw; c.strokeStyle = atk ? 'rgba(255,110,80,.85)' : 'rgba(140,255,170,.85)'; c.beginPath(); c.moveTo(e.x, e.y); if (e.path) for (const p of e.path) c.lineTo(p.x, p.y); c.lineTo(ox, oy); c.stroke();
+      if (atk) { c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineWidth = 3; c.beginPath(); c.moveTo(ox - 6, oy - 6); c.lineTo(ox + 6, oy + 6); c.moveTo(ox + 6, oy - 6); c.lineTo(ox - 6, oy + 6); c.stroke(); c.strokeStyle = '#ffd0c8'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(ox - 6, oy - 6); c.lineTo(ox + 6, oy + 6); c.moveTo(ox + 6, oy - 6); c.lineTo(ox - 6, oy + 6); c.stroke(); }
+      else { c.fillStyle = 'rgba(0,0,0,.8)'; c.beginPath(); c.moveTo(ox, oy - 8); c.lineTo(ox + 6, oy + 4); c.lineTo(ox - 6, oy + 4); c.closePath(); c.fill(); c.fillStyle = '#b6ffc8'; c.beginPath(); c.moveTo(ox, oy - 7); c.lineTo(ox + 5, oy + 3); c.lineTo(ox - 5, oy + 3); c.closePath(); c.fill(); }
+    }
+    // idle builders: a small pulsing chevron so they are easy to spot
+    for (const e of S.ents) {
+      if (e.owner !== ME || e.kind !== 'unit' || !D[e.type].W || e.order || e.carried || e.nano || (e.q && e.q.length)) continue;
+      if (visible(e) !== true) continue;
+      const pulse = 0.55 + 0.45 * Math.sin(T / 6), y = e.y - e.r - 8;
+      c.fillStyle = `rgba(0,0,0,.7)`; c.beginPath(); c.moveTo(e.x, y - 6); c.lineTo(e.x + 5, y + 2); c.lineTo(e.x - 5, y + 2); c.closePath(); c.fill();
+      c.fillStyle = `rgba(255,220,80,${pulse})`; c.beginPath(); c.moveTo(e.x, y - 5); c.lineTo(e.x + 4, y + 1); c.lineTo(e.x - 4, y + 1); c.closePath(); c.fill();
+    }
     const sdAny = S.ents.some(e => e.sd && !e.dead);
     if (box || sdAny) {
       c.restore(); c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -504,7 +637,7 @@
     dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
     cv.width = vw * dpr; cv.height = vh * dpr; cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
   }
-  function resize() { syncViewport(); sideSig = ''; botSig = ''; layout(); syncHud(); if (S) clampCam(); }
+  function resize() { syncViewport(); sideSig = ''; botSig = ''; layout(); syncSideTab(); syncHud(); if (S) clampCam(); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
   function beginGame(state, me, m) {
     S = state; ME = me; mode = m; groups = {}; pending = []; sel = []; place = null; cmdMode = null; markers = []; walk = {}; seenB = new Set(); miniBase = null; vis = null; FOG = null; fogTick = -99; sideSig = botSig = ''; paused = false;
@@ -519,6 +652,9 @@
     show(null); lastT = performance.now(); acc = 0; overShown = false; inertia.vx = inertia.vy = 0; panRef = null; miniGoal = null; hideSdAsk();
     if (S.practice) Tut.start(); else Tut.hide();
     closeSelPick();
+    idleCycle = 0;
+    syncSideTab();
+    updateMapBadges();
     maybeHints();
   }
   let overShown = false;
@@ -567,7 +703,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0c0d0a'; ctx.fillRect(0, 0, vw, vh);
     const origin = play();
     Render.draw(ctx, S, cam, vw, vh, alpha, { me: ME, color: myColor, visible, sel: new Set(sel), walk, fog: spectator() ? null : fogC, after: afterDraw, ox: origin.cx, oy: origin.cy });
-    updateTop(); updateSide(); updateBot(); syncHud(); if (S.tick % 3 === 0) drawMini(); Tut.tick();
+    updateTop(); updateSide(); updateBot(); updateMapBadges(); syncHud(); if (S.tick % 3 === 0) drawMini(); Tut.tick();
     if (S.over && !overShown) { overShown = true; const won = S.winner === ME; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? 'Every enemy Commander has fallen.' : 'Your Commander has been destroyed.'; show('over'); }
   }
   $('again').addEventListener('click', () => { Tut.hide(); hideSdAsk(); S = null; if (mode === 'net') Net.leave(); show('sMain'); });
@@ -609,7 +745,8 @@
     beginGame(Sim.createGame({ map: solo.map, seed: (Date.now() & 0xffff) || 1, players }), 0, 'solo');
   });
   document.querySelector('[data-go="sSolo"]').addEventListener('click', renderSolo);
-  $('sideTab').addEventListener('click', () => { $('side').classList.remove('hide'); syncHud(); if (S) clampCam(); A.init(); A.ui('click'); botSig = ''; });
+  const syncSideTab = () => { const hide = $('side').classList.contains('hide'), el = $('sideTab'); if (!el) return; el.textContent = hide ? '▸' : '◂'; el.setAttribute('aria-label', hide ? 'Open build menu' : 'Hide build menu'); el.title = hide ? 'Open build menu' : 'Hide build menu'; };
+  $('sideTab').addEventListener('click', () => { $('side').classList.toggle('hide'); syncSideTab(); syncHud(); if (S) clampCam(); A.init(); A.ui('click'); botSig = ''; });
   $('menuB').addEventListener('click', () => { A.init(); if (mode === 'solo') paused = true; $('vol').value = A.vol; show('sMenu'); });
   $('mResume').addEventListener('click', () => { paused = false; show(null); });
   // ---------- Save & Exit / Continue ----------
