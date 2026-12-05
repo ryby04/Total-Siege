@@ -152,7 +152,7 @@
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const k = e.key.toLowerCase(); keys[k] = 1; if (e.shiftKey) keys.shift = 1;
     if (!S || document.querySelector('.scr.show')) return;
-    if (k === 'escape') { place = null; cmdMode = null; botSig = ''; sideSig = ''; hideSdAsk(); return; }
+    if (k === 'escape') { if ($('sGuide').classList.contains('show')) { closeGuide(); return; } place = null; cmdMode = null; botSig = ''; sideSig = ''; hideSdAsk(); return; }
     if (k.startsWith('arrow')) { e.preventDefault(); return; }
     const num = /^Digit[0-9]$/.test(e.code || '') ? +e.code[5] : /^[0-9]$/.test(e.key) ? +e.key : -1;
     if (num >= 0) {
@@ -207,7 +207,7 @@
     }
     const es = selEnts(); const s = $('sel');
     if (!es.length) s.innerHTML = '<span style="opacity:.5">Nothing selected</span>';
-    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}`; if (s.dataset.k !== k) { s.dataset.k = k; s.innerHTML = `<b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${same ? (d.role || (d.kind === 'unit' ? 'Battle commander · builds' : e.done ? 'Structure' : 'Under construction')) : ''}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
+    else { const e = es[0], d = D[e.type]; const same = es.every(x => x.type === e.type); const hp = es.reduce((a, x) => a + x.hp, 0) / es.reduce((a, x) => a + x.maxhp, 0); const k = `${same ? d.name : 'Mixed'}${es.length > 1 ? ' ×' + es.length : ''}|${Math.round(hp * 50)}|${e.stock || 0}|i`; if (s.dataset.k !== k) { s.dataset.k = k; const info = same ? `<button class="ob ginfo" data-a="guide" title="Open Field Guide" aria-label="Field Guide">i</button>` : ''; s.innerHTML = `<div class="selhd"><div><b>${same ? d.name : 'Mixed group'}${es.length > 1 ? ' ×' + es.length : ''}</b><br><span style="opacity:.6">${same ? (d.role || (d.kind === 'unit' ? 'Battle commander · builds' : e.done ? 'Structure' : 'Under construction')) : ''}${d.stock ? ' · stock ' + (e.stock || 0) : ''}</span></div>${info}</div><div class="hp"><i style="width:${hp * 100}%"></i></div>`; } }
   }
   let pressT = null, pressed = null;
   $('build').addEventListener('pointerdown', ev => { const b = ev.target.closest('.ic'); if (!b) return; pressed = b; pressT = setTimeout(() => { const o = buildOptions(); if (o && o.kind === 'fac') { send({ t: 'dequeue', id: o.who.id, u: b.dataset.t }); A.ui('click'); } pressed = null; }, 450); });
@@ -643,6 +643,92 @@
     beginGame(state, 0, 'solo');
   }
   $('tutGo').addEventListener('click', startTutorial);
+  // ---------- Field Guide (in-game only: ☰ menu + (i) on a single selected type) ----------
+  const CodexAPI = typeof Codex !== 'undefined' ? Codex : null;
+  let guideFrom = 'menu', guideGroup = 'units', guideCat = '', guideQ = '', guideOpen = null, guideEntries = null;
+  const esc = x => String(x).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+  const fmtN = n => { const a = Math.abs(n); if (a >= 100) return String(Math.round(n)); if (Number.isInteger(n)) return String(n); return String(Math.round(n * 10) / 10); };
+  const fmtTime = bt => { const s = bt / Sim.TPS; if (s >= 60) return Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's'; return fmtN(s) + 's'; };
+  // build-time in seconds at the worker rate of the thing that actually trains/builds it (factory W, or a typical builder W)
+  function buildSeconds(e) {
+    let w = 0;
+    if (e.builtBy.list.length && D[e.builtBy.list[0].id] && D[e.builtBy.list[0].id].makes) w = D[e.builtBy.list[0].id].W;
+    else if (e.kind === 'building') w = D.commander.W;
+    return w ? e.bt / w : e.bt / Sim.TPS;
+  }
+  function guideColor() { try { return S && S.players[ME] ? myColor(ME) : Sim.COLORS[3].c; } catch (err) { return '#3a72d8'; } }
+  function renderGuide(scrollTo) {
+    if (!CodexAPI) return;
+    if (!guideEntries) guideEntries = CodexAPI.all();
+    const g = guideGroup;
+    const cats = Object.values(CodexAPI.CATS).filter(c => c.group === g);
+    $('gGroups').innerHTML = [['units', 'Units'], ['buildings', 'Buildings']].map(([id, lab]) => `<button class="ob${g === id ? ' on' : ''}" data-g="${id}">${lab}</button>`).join('');
+    $('gCats').innerHTML = `<button class="ob${!guideCat ? ' on' : ''}" data-c="">All</button>` + cats.map(c => `<button class="ob${guideCat === c.id ? ' on' : ''}" data-c="${c.id}">${esc(c.label)}</button>`).join('');
+    const q = guideQ.trim().toLowerCase();
+    const rows = guideEntries.filter(e => {
+      if (e.group !== g) return false;
+      if (guideCat && e.cat !== guideCat) return false;
+      if (!q) return true;
+      const blob = [e.name, e.role, e.desc, e.catLabel, e.classLabel, e.id, e.abilities.map(a => a.label).join(' '), e.makes.join(' ')].join(' ').toLowerCase();
+      return blob.includes(q);
+    });
+    const col = guideColor();
+    $('gList').innerHTML = rows.length ? rows.map(e => {
+      const on = guideOpen === e.id ? ' on' : '';
+      const wpn = e.weapons.map(w => `${esc(w.name)} ${w.dmg} dmg · range ${w.range} · every ${fmtN(w.interval)}s${w.aoe ? ' · blast ' + w.aoe : ''}${w.home ? ' · homing' : ''}`).join('<br>');
+      const stats = [];
+      stats.push(`<span>Cost <b>${e.costM}m / ${e.costE}e</b></span>`);
+      if (e.cls !== 'cmdr') stats.push(`<span>Build time <b>${fmtN(buildSeconds(e))}s</b></span>`);
+      stats.push(`<span>HP <b>${e.hp}</b></span>`);
+      if (e.speed) stats.push(`<span>Speed <b>${fmtN(e.speedPerSec)}/s</b></span>`);
+      stats.push(`<span>Sight <b>${e.sight}</b></span>`);
+      if (e.range) stats.push(`<span>Range <b>${e.range}</b></span>`);
+      if (e.radar) stats.push(`<span>Radar <b>${e.radar}</b></span>`);
+      if (e.sonar) stats.push(`<span>Sonar <b>${e.sonar}</b></span>`);
+      if (e.jam) stats.push(`<span>Jam radius <b>${e.jam}</b></span>`);
+      if (e.worker) stats.push(`<span>Build power <b>${e.worker}</b></span>`);
+      if (e.fp) stats.push(`<span>Footprint <b>${e.fp}×${e.fp}</b></span>`);
+      if (e.stock) stats.push(`<span>Stock <b>${e.stock.max} × ${e.stock.costM}m / ${e.stock.costE}e</b> (${fmtN(e.stock.bt / Sim.STOCK_W)}s each)</span>`);
+      const makes = e.makes.length ? `<p><b>Trains</b> ${e.makes.map(id => esc((D[id] || {}).name || id)).join(', ')}</p>` : '';
+      const vsS = e.vs.strong.length ? `<div class="gvs"><b>Strong against</b> ${e.vs.strong.map(esc).join('; ')}</div>` : '';
+      const vsW = e.vs.weak.length ? `<div class="gvs"><b>Weak against</b> ${e.vs.weak.map(esc).join('; ')}</div>` : '';
+      return `<button class="gcard${on}" data-id="${e.id}" type="button"><img alt="" src="${icon(e.id, col)}"><div class="gn">${esc(e.name)}</div><div class="gm">${esc(e.catLabel)}${e.role ? ' · ' + esc(e.role) : ''} · ${e.costM}m / ${e.costE}e</div><div class="gdet"><p>${esc(e.desc)}</p><div class="gabil">${e.abilities.map(a => `<i>${esc(a.label)}</i>`).join('')}</div><div class="gstats">${stats.join('')}</div>${wpn ? `<p><b>Weapon</b><br>${wpn}</p>` : ''}${makes}<p>${esc(e.builtBy.text)}</p>${vsS}${vsW}<p style="opacity:.55;font-size:11px;margin:8px 0 0">Every unit and building can self-destruct (SELF-D or Ctrl+D).</p></div></button>`;
+    }).join('') : `<div class="sub" style="font-size:12px">Nothing matches that search.</div>`;
+    $('gGroups').querySelectorAll('[data-g]').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); guideGroup = b.dataset.g; guideCat = ''; guideOpen = null; renderGuide(); });
+    $('gCats').querySelectorAll('[data-c]').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); guideCat = b.dataset.c; guideOpen = null; renderGuide(); });
+    $('gList').querySelectorAll('.gcard').forEach(b => b.onclick = () => { guideOpen = guideOpen === b.dataset.id ? null : b.dataset.id; renderGuide(guideOpen); });
+    if (scrollTo) {
+      const el = $('gList').querySelector('.gcard.on');
+      if (el) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'instant' }), 30);
+    }
+  }
+  function openGuide(opts) {
+    opts = opts || {};
+    guideFrom = opts.from || 'menu';
+    if (mode === 'solo') paused = true;
+    guideEntries = CodexAPI ? CodexAPI.all() : [];
+    const typ = opts.type;
+    if (typ && CodexAPI) {
+      const e = CodexAPI.entry(typ);
+      if (e) { guideGroup = e.group; guideCat = ''; guideOpen = typ; guideQ = ''; $('gSearch').value = ''; }
+    } else if (!opts.keep) { guideOpen = null; }
+    renderGuide(typ || null);
+    show('sGuide');
+  }
+  function closeGuide() {
+    if (guideFrom === 'menu') show('sMenu');
+    else { if (mode === 'solo') paused = false; show(null); }
+  }
+  $('gSearch').addEventListener('input', ev => { guideQ = ev.target.value; guideOpen = null; renderGuide(); });
+  $('gBack').addEventListener('click', closeGuide);
+  $('mGuide').addEventListener('click', () => { A.init(); openGuide({ from: 'menu' }); });
+  $('sel').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-a=guide]'); if (!b || !S) return;
+    const es = selEnts(); if (!es.length) return;
+    const typ = es[0].type; if (!es.every(e => e.type === typ)) return;
+    A.init(); A.ui('click'); openGuide({ from: 'sel', type: typ });
+  });
+
   function renderHelp() {
     const esc = x => String(x).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
     const H = (typeof Tutorial !== 'undefined' && Tutorial.HELP) || [];
@@ -653,5 +739,5 @@
   resize(); requestAnimationFrame(frame);
   const rq = new URLSearchParams(location.search).get('room');
   if (rq) { show('sMp'); $('mpCode').value = rq; } else show('sMain');
-  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot };
+  window.__ts = { state: () => S, cam: () => cam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); $('soloGo').click(); }, net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused };
 })();

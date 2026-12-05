@@ -10,7 +10,7 @@
     { id: 'queue', title: 'Train and assist', body: 'Select the finished factory and queue a few units (tap Dart or Grunt several times). New units roll out of the factory and line up in formation; tap RALLY and then the map to send them somewhere else. Then select your Commander and tap the factory to assist — two workers finish units much faster.' },
     { id: 'fight', title: 'Attack', body: 'Tap ARMY to grab every combat unit, or turn on the SELECT button and drag a box around them (on a laptop just drag a box). Tap SELECT again to go back to panning. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
     { id: 'reclaim', title: 'Reclaim a wreck', body: 'Wrecks hold leftover metal. Select your Commander, tap RECLAIM, then tap a wreck — there is one just beside your start. On a laptop you can also right-click a wreck.' },
-    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or SELF-D a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
+    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• Menu ☰ → FIELD GUIDE lists every unit and building with real stats. With one type selected, tap (i) on the selection panel.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or SELF-D a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
   ];
   function owns(S, me, pred) { return S.ents.some(e => e.owner === me && !e.dead && pred(e)); }
   function check(i, ctx) {
@@ -81,7 +81,11 @@
       ['Continue later', 'Title → CONTINUE / LOAD → LOAD', 'Same'],
       ['Save an online game', 'Host: Menu ☰ → SAVE & EXIT. Everyone drops to a lobby with the same code', 'Same'],
       ['Resume an online game', 'Host: CONTINUE / LOAD → HOST. Others JOIN with the code and get their old colour', 'Same'],
-      ['Server restarted?', 'The host\'s device keeps a copy and uploads it when you tap HOST', 'Same; ⬇ downloads a backup file']]]
+      ['Server restarted?', 'The host\'s device keeps a copy and uploads it when you tap HOST', 'Same; ⬇ downloads a backup file']]],
+    ['Field Guide', [
+      ['Open the guide', 'In a match, Menu ☰ → FIELD GUIDE (it is not on the title screen)', 'Same'],
+      ['Look up the selected type', 'Select one unit or building type, then tap (i) on the selection panel', 'Same'],
+      ['Find something', 'Use the Units or Buildings tab, the category filters, or the search box. Tap an entry for full stats', 'Same']]]
   ];
   const api = { STEPS, check, FACS, HELP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tutorial = api;

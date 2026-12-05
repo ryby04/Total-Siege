@@ -130,6 +130,34 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 #sLoad,#sHelp{padding-left:calc(var(--sal) + 14px);padding-right:calc(var(--sar) + 14px);padding-bottom:calc(var(--sab) + 24px)}
 @media (orientation:landscape) and (max-height:500px){#sHelp,#sLoad{padding-top:calc(var(--sat) + 12px);gap:8px}#sHelp h2,#sLoad h2{margin:0}
 .scr{gap:8px;padding-top:calc(var(--sat) + 14px)}.scr .ob{flex:none;font-size:12px;padding:0 10px;letter-spacing:.3px}.scr .bigb{min-width:250px;min-height:42px;font-size:14px;letter-spacing:2px}.scr .tworow .bigb{min-width:0;width:120px;flex:none;letter-spacing:1px;font-size:13px}.svs .ob{font-size:11px}}
+
+/* v6.1 Field Guide */
+#gSearch{width:min(520px,100%);min-height:40px;background:#1a1d18;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;color:#d9dccf;padding:0 10px;font:15px inherit}
+.gtop,.gcats{width:min(760px,100%);flex-wrap:wrap;justify-content:center;gap:6px}
+.gcats{gap:5px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;justify-content:flex-start;padding:0 2px 4px;touch-action:pan-x}
+@media (min-width:700px){.gcats{flex-wrap:wrap;justify-content:center;overflow:visible;touch-action:auto}}
+#gList{width:min(760px,100%);display:flex;flex-direction:column;gap:6px;text-align:left;padding-bottom:8px}
+.gcard{display:grid;grid-template-columns:56px 1fr;grid-template-rows:auto auto;gap:0 10px;align-items:center;background:#1a1d18;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;padding:8px 10px;text-align:left;color:#d9dccf;font:inherit;width:100%}
+.gcard img{width:56px;height:56px;object-fit:cover;background:#20231f;border:1px solid #000;grid-row:1/3;align-self:start}
+.gcard .gn{font-weight:700;font-size:14px;letter-spacing:.3px}
+.gcard .gm{font-size:11px;color:#9aa08c;line-height:1.3}
+.gcard.on{box-shadow:0 0 0 2px var(--acc) inset}
+.gdet{grid-column:1/-1;display:none;padding:8px 0 2px;border-top:1px solid #2a2e25;margin-top:8px;font-size:12.5px;line-height:1.4;color:#c9cdbd}
+.gcard.on .gdet{display:block}
+.gdet p{margin:0 0 8px}
+.gabil{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.gabil i{font-style:normal;background:#262a22;border:1px solid #3d4236;padding:2px 7px;font-size:11px;letter-spacing:.3px}
+.gstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:3px 12px;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.gstats b{color:#e6e8dc}
+.gvs{margin:0 0 4px}.gvs b{color:var(--acc)}
+#sel .selhd{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+#sel .ginfo{width:28px;min-width:28px;height:28px;padding:0;margin-left:auto;flex:none;font:700 13px/1 inherit;border-radius:3px}
+#sGuide{padding-left:calc(var(--sal) + 14px);padding-right:calc(var(--sar) + 14px);padding-bottom:calc(var(--sab) + 24px)}
+@media (orientation:landscape) and (max-height:500px){
+#sGuide{padding-top:calc(var(--sat) + 12px);gap:8px}#sGuide h2{margin:0}
+#gSearch{min-height:34px}#gList{gap:4px}.gcard{padding:6px 8px;grid-template-columns:44px 1fr}.gcard img{width:44px;height:44px}
+#sel .ginfo{width:26px;min-width:26px;height:26px}
+}
 </style>
 <script>(function(){var m=/[?&]insets=([\d,]+)/.exec(location.search);if(!m)return;var v=m[1].split(','),k=['--sat','--sar','--sab','--sal'];for(var i=0;i<4;i++)document.documentElement.style.setProperty(k[i],(+v[i]||0)+'px');})();</script>
 </head>
@@ -195,8 +223,18 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
   <button class="ob bigb" id="mResume">RESUME</button>
   <div class="row2"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" style="width:180px"></div>
   <button class="ob bigb" id="mMusic">MUSIC: ON</button>
+  <button class="ob bigb" id="mGuide">FIELD GUIDE</button>
   <button class="ob bigb go" id="mSave">SAVE &amp; EXIT</button>
   <button class="ob bigb red" id="mQuit">QUIT TO TITLE</button>
+</div>
+<div class="scr" id="sGuide">
+  <h2>FIELD GUIDE</h2>
+  <div class="sub" style="font-size:12px">Every unit and building, with stats taken from the game itself.</div>
+  <button class="ob" style="min-height:40px" id="gBack">Back</button>
+  <div class="row2 gtop" id="gGroups"></div>
+  <input id="gSearch" type="search" placeholder="Search name, role, ability…" autocomplete="off">
+  <div class="row2 gcats" id="gCats"></div>
+  <div id="gList"></div>
 </div>
 <div class="scr" id="sLoad">
   <h2 id="ldT">CONTINUE / LOAD</h2>
@@ -219,6 +257,7 @@ input{background:#0e0f0c;border:1px solid var(--edge);color:#e6e6d8;padding:10px
 <script src="render.js"></script>
 <script src="fog.js"></script>
 <script src="tutorial.js"></script>
+<script src="codex.js"></script>
 <script src="client.js"></script>
 </body>
 </html>
