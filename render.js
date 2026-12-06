@@ -195,7 +195,8 @@ const Render = (() => {
     let n = Math.imul((wx * 8) | 0, 374761 + salt) ^ Math.imul((wy * 8) | 0, 668265 + salt * 13);
     n = Math.imul(n ^ (n >>> 15), 2246822519);
     return (n >>> 0) / 4294967296;
-  }  const TSC_HI = 1, TILE_WORLD = 512, HI_MAX = 16;
+  }  const TSC_HI = 0.5, TILE_WORLD = 512, HI_MAX = 16;
+  let hiBudget = 0;
   let hiTiles = new Map(), hiOrder = [], paintW = null, paintH = null, paintType = null, paintTheme = null, paintSea = 0;
   function releaseTerrain() {
     const drop = c => { if (!c) return; try { c.width = 0; c.height = 0; } catch (e) {} };
@@ -218,7 +219,7 @@ const Render = (() => {
     lavaMask = mk(cw / 2, ch / 2); const lm = lavaMask.getContext('2d'), limg = lm.createImageData(lavaMask.width, lavaMask.height);
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
       const wx = x / TSC, wy = y / TSC, fx = wx / ts - .5, fy = wy / ts - .5;
-      const n1 = nWorld(wx, wy, 1), n2 = nWorld(wx * 0.5, wy * 0.5, 2), n3 = nWorld(wx * 1.7, wy * 1.7, 3);
+      const n1 = nz[(((wy)|0)&255)*256+(((wx)|0)&255)], n2 = nz[(((wy*0.5+41)|0)&255)*256+(((wx*0.5+19)|0)&255)], n3 = nz[(((wy*2+3)|0)&255)*256+(((wx*2+7)|0)&255)];
       let h = bil(m.height, fx, fy) + (n2 - .5) * .08 + (n1 - .5) * .03;
       const hx = bil(m.height, fx + .25, fy) - bil(m.height, fx - .25, fy), hy = bil(m.height, fx, fy + .25) - bil(m.height, fx, fy - .25);
       const cw_ = bil(ct, fx, fy), wtv = bil(wt, fx, fy), lv = bil(lt, fx, fy);
@@ -285,8 +286,8 @@ const Render = (() => {
     bakeStaticFeats(S);
     paintW = wt; paintH = m.height; paintType = { wt, ct, lt }; paintTheme = th; paintSea = sea;
     const starts = (S.players && S.players.map(p => ({ x: p.sx, y: p.sy }))) || (S.map && S.map.starts) || [];
-    for (const s of starts) prefetchHi(S, s.x, s.y, 0);
-    if (starts[0]) prefetchHi(S, starts[0].x, starts[0].y, 1);
+    hiBudget = 4;
+    if (starts[0]) prefetchHi(S, starts[0].x, starts[0].y, 0);
   }
   function rasterPatch(img, tsc, ox, oy, cw, ch, limg) {
     const m = curMap, th = paintTheme || THEMES[(m && m.theme) || 'temperate'], sea = paintSea;
@@ -295,7 +296,7 @@ const Render = (() => {
     const bil = (arr, fx, fy) => { fx = Math.max(0, Math.min(tw - 1.001, fx)); fy = Math.max(0, Math.min(thh - 1.001, fy)); const x0 = fx | 0, y0 = fy | 0, u = fx - x0, v = fy - y0, i = y0 * tw + x0; return arr[i] * (1 - u) * (1 - v) + arr[i + 1] * u * (1 - v) + arr[i + tw] * (1 - u) * v + arr[i + tw + 1] * u * v; };
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
       const wx = (ox + x) / tsc, wy = (oy + y) / tsc, fx = wx / ts - .5, fy = wy / ts - .5;
-      const n1 = nWorld(wx, wy, 1), n2 = nWorld(wx * 0.5, wy * 0.5, 2), n3 = nWorld(wx * 1.7, wy * 1.7, 3);
+      const n1 = nz[(((wy)|0)&255)*256+(((wx)|0)&255)], n2 = nz[(((wy*0.5+41)|0)&255)*256+(((wx*0.5+19)|0)&255)], n3 = nz[(((wy*2+3)|0)&255)*256+(((wx*2+7)|0)&255)];
       let h = bil(m.height, fx, fy) + (n2 - .5) * .08 + (n1 - .5) * .03;
       const hx = bil(m.height, fx + .25, fy) - bil(m.height, fx - .25, fy), hy = bil(m.height, fx, fy + .25) - bil(m.height, fx, fy - .25);
       const cw_ = bil(ct, fx, fy), wtv = bil(wt, fx, fy), lv = bil(lt, fx, fy);
@@ -360,6 +361,8 @@ const Render = (() => {
   function bakeHiTile(S, tx, ty) {
     const key = tx + ',' + ty;
     if (hiTiles.has(key) || !curMap || !paintType) return hiTiles.get(key);
+    if (hiBudget <= 0) return null;
+    hiBudget--;
     const px = Math.round(TILE_WORLD * TSC_HI), wx = tx * TILE_WORLD, wy = ty * TILE_WORLD;
     const c = mk(px, px), g = c.getContext('2d');
     const img = g.createImageData(px, px);
@@ -533,6 +536,7 @@ const Render = (() => {
   function resetFx() { lastFx = 0; P.length = 0; }
 
   // ---------- world ----------
+  const _drawL = { b: [], g: [], s: [], a: [] };
   function draw(c, S, cam, vw, vh, alpha, opt) {
     const T = S.tick + alpha, me = opt.me;
     const ox = opt.ox != null ? opt.ox : vw / 2, oy = opt.oy != null ? opt.oy : vh / 2;
@@ -540,8 +544,7 @@ const Render = (() => {
     const x0 = cam.x - ox / cam.z - 120, x1 = cam.x + (vw - ox) / cam.z + 120, y0 = cam.y - oy / cam.z - 120, y1 = cam.y + (vh - oy) / cam.z + 120;
     c.imageSmoothingEnabled = true;
     if (terrain) c.drawImage(terrain, 0, 0, S.W, S.H);
-    if (cam.z > TSC * 1.2 && paintType) {
-      ensureHiTiles(S, x0, y0, x1, y1);
+    if (cam.z > Math.max(0.55, TSC * 1.35) && paintType) {
       c.imageSmoothingEnabled = cam.z < 0.95;
       for (const t of hiTiles.values()) {
         if (t.wx > x1 || t.wy > y1 || t.wx + TILE_WORLD < x0 || t.wy + TILE_WORLD < y0) continue;
@@ -553,7 +556,7 @@ const Render = (() => {
     const inView = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
     const pos = e => [e.px + (e.x - e.px) * alpha, e.py + (e.y - e.py) * alpha];
     drawFeats(c, S, inView, cam.z);
-    const L = { b: [], g: [], s: [], a: [] };
+    const L = _drawL; L.b.length = 0; L.g.length = 0; L.s.length = 0; L.a.length = 0;
     for (const e of S.ents) {
       if (e.carried) continue; const [x, y] = pos(e); if (!inView(x, y)) continue;
       const v = opt.visible(e); if (!v) continue; if (v === 'blip') { L.a.push([e, x, y, 'blip']); continue; }
@@ -686,6 +689,14 @@ const Render = (() => {
     if (flash > 0) { c.fillStyle = `rgba(255,250,235,${flash})`; c.fillRect(0, 0, vw, vh); flash = Math.max(0, flash - .02); }
   }
   function miniBase(S, size) { const c = mk(size, size), g = c.getContext('2d'); g.drawImage(terrain, 0, 0, size, size); return c; }
+  function pumpHiTiles(S, x0, y0, x1, y1) {
+    if (!S || !paintType || !curMap) return 0;
+    hiBudget = 1;
+    const before = hiTiles.size;
+    ensureHiTiles(S, x0, y0, x1, y1);
+    return hiTiles.size - before;
+  }
+  function needHiTiles(z) { return z > Math.max(0.55, TSC * 1.35); }
   function cacheStats() { return { sprites: cache.size, feats: fcache.size, terrainW: terrain ? terrain.width : 0, terrainH: terrain ? terrain.height : 0, baked: bakedIds.size, tsc: TSC, tscHi: TSC_HI, hiTiles: hiTiles.size }; }
-  return { buildTerrain, releaseTerrain, draw, processFx, resetFx, icon, sprite, blit, ART, miniBase, get terrain() { return terrain; }, mute, cacheStats };
+  return { buildTerrain, releaseTerrain, draw, processFx, resetFx, icon, sprite, blit, ART, miniBase, get terrain() { return terrain; }, mute, cacheStats, pumpHiTiles, needHiTiles };
 })();

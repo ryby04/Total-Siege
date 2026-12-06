@@ -97,6 +97,7 @@
       ['Passes and fords', 'Mountains and rivers funnel movement through passes, ramps, and fords — use them, or hold them', 'Same']]],
     ['Victory', [
       ['Pick a rule', 'Choose Commander or Annihilation on the skirmish or lobby screen before you start', 'Same'],
+      ['Teams and allies', 'Set T1–T6 in setup so a CPU can be your teammate. Allies do not attack each other, and victory is by team. They do not share vision — you only see what your own units have found. Allied units in your sight get an ALLY mark', 'Same'],
       ['Commander (default)', 'You lose when your Commander is destroyed', 'Same'],
       ['Annihilation', 'The Commander exploding does not end it. You lose only when your last unit or building is gone', 'Same']]],
     ['Self-Destruct & Reclaim', [

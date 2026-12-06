@@ -75,7 +75,7 @@ assert(vehBlocked('riveted', 2).veh > 0, 'Riveted Heights should keep designed r
   assert(cols[0] === 'blue', 'first player keeps blue');
 }
 
-// alliances: no targeting, shared vis, team victory
+// alliances: no targeting, no shared vision, team victory
 {
   const S = Sim.createGame({
     map: 'training', seed: 1, world: 1600,
@@ -99,12 +99,13 @@ assert(vehBlocked('riveted', 2).veh > 0, 'Riveted Heights should keep designed r
   Sim.step(S, [{ t: 'attack', p: 0, ids: [you.id], target: foe.id }]);
   assert(you.order && you.order.t === 'attack' && you.order.id === foe.id, 'attack-enemy command should stick');
 
-  // shared vision: markSight from the ally should explore for the player
-  const N = S.map.tw * S.map.th;
+  // no shared vision: the ally's start is not in your current sight
   const F = Fog.update(S, 0, null);
   const allyI = Sim.tileAt(S, ally.x, ally.y);
-  assert(F.vis[allyI], 'allied commander should share vision with you');
-  assert(Fog.allied(S, 0, 1) && !Fog.allied(S, 0, 2), 'Fog.allied matches Sim.allied');
+  const youI = Sim.tileAt(S, you.x, you.y);
+  assert(F.vis[youI], 'you should see your own commander');
+  assert(!F.vis[allyI], 'allied commander should not share vision with you');
+  assert(Fog.allied(S, 0, 1) && !Fog.allied(S, 0, 2), 'Fog.allied still matches Sim.allied (teams)');
 
   // team victory: kill the enemy commander, ally still up, you still up
   foe.hp = 0;

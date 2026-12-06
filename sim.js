@@ -924,16 +924,20 @@
   }
   function packEx(arr) { let s = ''; for (let i = 0; i < arr.length; i++) s += arr[i] ? '1' : '0'; return s.replace(/(.)\1*/g, r => r.length + r[0] + ','); }
   function unpackEx(arr, str) { if (!str || !arr) return; let i = 0; for (const tok of str.split(',')) { if (!tok) continue; const n = parseInt(tok.slice(0, -1), 10), v = tok[tok.length - 1] === '1' ? 1 : 0; for (let k = 0; k < n && i < arr.length; k++) arr[i++] = v; } }
-  function alliedVis(S, me, o) { return allied(S, me, o); }
+  function alliedVis(S, me, o) { return o === me; }
   function explore(S) {
-    const m = S.map, N = m.tw * m.th;
+    const m = S.map, N = m.tw * m.th, ts = m.ts;
     for (const p of S.players) {
       if (!p.explored || p.explored.length !== N) p.explored = new Uint8Array(N);
       if (!p.alive) continue;
       for (const e of S.ents) {
-        if (e.dead || e.carried || !alliedVis(S, p.id, e.owner)) continue;
+        if (e.dead || e.carried || e.owner !== p.id) continue;
         const air = e.cls === 'air' || (D[e.type] && D[e.type].move === 'air');
-        markSight(p.explored, S, e.x, e.y, sightOf(S, e), air);
+        const sg = sightOf(S, e);
+        const tx = (e.x / ts) | 0, ty = (e.y / ts) | 0, sr = (sg + 0.5) | 0;
+        if (e._exTx === tx && e._exTy === ty && e._exR === sr && e._exAir === (air ? 1 : 0)) continue;
+        e._exTx = tx; e._exTy = ty; e._exR = sr; e._exAir = air ? 1 : 0;
+        markSight(p.explored, S, e.x, e.y, sg, air);
       }
     }
   }

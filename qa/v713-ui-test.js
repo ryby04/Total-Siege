@@ -152,24 +152,37 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     const tree = you && S.feats.filter(f => f.k === 'tree').sort((a, b) => Math.hypot(a.x - you.x, a.y - you.y) - Math.hypot(b.x - you.x, b.y - you.y))[0];
     if (you && tree && __ts.send) __ts.send({ t: 'move', ids: [you.id], x: tree.x, y: tree.y });
   });
-  // let the match run a few seconds, then frame the allied CPU up close (terrain, trees, ALLY tag)
+  // Confirm the ally's own start is not in your sight (no shared vision).
+  await p.evaluate(() => { if (__ts.syncFog) __ts.syncFog(); });
+  const noShare = await p.evaluate(() => {
+    const S = __ts.state();
+    const you = S.ents.find(e => e.owner === 0 && e.type === 'commander');
+    const ally = S.ents.find(e => e.owner === 1 && e.type === 'commander');
+    const F = __ts.fog();
+    return {
+      allied: Sim.allied(S, 0, 1),
+      youVis: !!(F && you && F.vis[Sim.tileAt(S, you.x, you.y)]),
+      allyVis: !!(F && ally && F.vis[Sim.tileAt(S, ally.x, ally.y)])
+    };
+  });
+  if (!noShare.allied || !noShare.youVis) fail('expected to be allied and see yourself: ' + JSON.stringify(noShare), srv);
+  if (noShare.allyVis) fail('allied CPU should not share vision at their own start', srv);
+
+  // let the match run a few seconds, then walk the ally into YOUR sight so the ALLY tag is visible
   await p.waitForTimeout(2800);
   await parkMouse(p);
   await p.evaluate(() => {
     const S = __ts.state();
     const cam = __ts.cam();
     __ts.sel([]);
+    const you = S.ents.find(e => e.owner === 0 && e.type === 'commander');
     const ally = S.ents.find(e => e.owner === 1 && e.type === 'commander');
-    const near = (list, e, max) => list.filter(f => Math.hypot(f.x - e.x, f.y - e.y) < max).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
-    const tree = ally && near(S.feats.filter(f => f.k === 'tree' || f.kind === 'tree' || f.type === 'tree'), ally, 900);
-    if (ally) {
-      if (tree) {
-        const d = Math.hypot(tree.x - ally.x, tree.y - ally.y) || 1;
-        const k = Math.min(140, d * 0.35);
-        cam.x = ally.x + (tree.x - ally.x) / d * k;
-        cam.y = ally.y + (tree.y - ally.y) / d * k;
-      } else { cam.x = ally.x; cam.y = ally.y + 20; }
-      cam.z = 0.42;
+    const tree = you && S.feats.filter(f => f.k === 'tree').sort((a, b) => Math.hypot(a.x - you.x, a.y - you.y) - Math.hypot(b.x - you.x, b.y - you.y))[0];
+    if (you && ally) {
+      ally.x = you.x + 80; ally.y = you.y - 50; ally.px = ally.x; ally.py = ally.y;
+    }
+    if (you) {
+      cam.x = you.x + 30; cam.y = you.y - 10; cam.z = 0.7;
     }
     if (__ts.clampCam) __ts.clampCam();
     if (__ts.syncFog) __ts.syncFog();
@@ -182,7 +195,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     const i = Sim.tileAt(S, ally.x, ally.y);
     return { vis: !!(F && F.vis && F.vis[i]), allied: Sim.allied(S, 0, 1), z: __ts.cam().z };
   });
-  if (!vis.allied || !vis.vis) fail('allied CPU should share vision', srv);
+  if (!vis.allied || !vis.vis) fail('ally walked into your sight should be visible, got ' + JSON.stringify(vis), srv);
   const field0 = await playfieldSample();
   if (!field0.ok) fail('allied highlands playfield looks black (avg ' + field0.avg + ')', srv);
   await shot(p, 'allied');
