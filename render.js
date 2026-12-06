@@ -203,7 +203,7 @@ const Render = (() => {
     drop(terrain); drop(terrainBase); drop(lavaMask);
     for (const t of hiTiles.values()) drop(t.c);
     terrain = tctx = terrainBase = lavaMask = curMap = null; bakedIds.clear();
-    hiTiles.clear(); hiOrder = []; paintW = paintH = paintType = paintTheme = null;
+    hiTiles.clear(); hiOrder = []; hiJob = null; paintW = paintH = paintType = paintTheme = null;
   }
   function buildTerrain(S) {
     const m = S.map; curMap = m; const th = THEMES[m.theme] || THEMES.temperate, W = m.W, H = m.H;
@@ -289,12 +289,13 @@ const Render = (() => {
     hiBudget = 4;
     if (starts[0]) prefetchHi(S, starts[0].x, starts[0].y, 0);
   }
-  function rasterPatch(img, tsc, ox, oy, cw, ch, limg) {
+  function rasterPatch(img, tsc, ox, oy, cw, ch, limg, y0, y1) {
     const m = curMap, th = paintTheme || THEMES[(m && m.theme) || 'temperate'], sea = paintSea;
     const px = img.data, nz = noise256(), tw = m.tw, thh = m.th, ts = m.ts;
     const wt = paintType.wt, ct = paintType.ct, lt = paintType.lt;
     const bil = (arr, fx, fy) => { fx = Math.max(0, Math.min(tw - 1.001, fx)); fy = Math.max(0, Math.min(thh - 1.001, fy)); const x0 = fx | 0, y0 = fy | 0, u = fx - x0, v = fy - y0, i = y0 * tw + x0; return arr[i] * (1 - u) * (1 - v) + arr[i + 1] * u * (1 - v) + arr[i + tw] * (1 - u) * v + arr[i + tw + 1] * u * v; };
-    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const yStart = y0 == null ? 0 : y0, yEnd = y1 == null ? ch : y1;
+    for (let y = yStart; y < yEnd; y++) for (let x = 0; x < cw; x++) {
       const wx = (ox + x) / tsc, wy = (oy + y) / tsc, fx = wx / ts - .5, fy = wy / ts - .5;
       const n1 = nz[(((wy)|0)&255)*256+(((wx)|0)&255)], n2 = nz[(((wy*0.5+41)|0)&255)*256+(((wx*0.5+19)|0)&255)], n3 = nz[(((wy*2+3)|0)&255)*256+(((wx*2+7)|0)&255)];
       let h = bil(m.height, fx, fy) + (n2 - .5) * .08 + (n1 - .5) * .03;
@@ -358,6 +359,38 @@ const Render = (() => {
       const t = hiTiles.get(k); if (t) { try { t.c.width = 0; t.c.height = 0; } catch (e) {} hiTiles.delete(k); }
     }
   }
+  let hiJob = null;
+  function stampHiFeats(g, S, wx, wy) {
+    if (!S || !S.feats) return;
+    const theme = S.map.theme;
+    for (const f of S.feats) {
+      if (f.t && D[f.t]) continue;
+      if ((f.left != null && f.left < 0.999) || (f.id && !bakedIds.has(f.id) && bakedIds.size)) continue;
+      if (f.x < wx - 40 || f.x > wx + TILE_WORLD + 40 || f.y < wy - 40 || f.y > wy + TILE_WORLD + 40) continue;
+      const sp = featSprite(f, theme); g.drawImage(sp, f.x - 40, f.y - 40, 80, 80);
+    }
+  }
+  function commitHiJob(job) {
+    const { g, img, wx, wy, S, key, tx, ty, c } = job;
+    g.putImageData(img, 0, 0);
+    g.save(); g.scale(TSC_HI, TSC_HI); g.translate(-wx, -wy);
+    stampHiFeats(g, S, wx, wy);
+    g.restore();
+    hiTiles.set(key, { c, tx, ty, wx, wy }); hiOrder.push(key); evictHi();
+    hiJob = null;
+  }
+  function continueHiJob(job, deadline) {
+    const { img, px, wx, wy } = job;
+    const ox = Math.round(wx * TSC_HI), oy = Math.round(wy * TSC_HI);
+    while (job.row < px) {
+      const y1 = Math.min(px, job.row + 8);
+      rasterPatch(img, TSC_HI, ox, oy, px, px, null, job.row, y1);
+      job.row = y1;
+      if (performance.now() >= deadline) break;
+    }
+    if (job.row >= px) { commitHiJob(job); return true; }
+    return false;
+  }
   function bakeHiTile(S, tx, ty) {
     const key = tx + ',' + ty;
     if (hiTiles.has(key) || !curMap || !paintType) return hiTiles.get(key);
@@ -369,15 +402,7 @@ const Render = (() => {
     rasterPatch(img, TSC_HI, Math.round(wx * TSC_HI), Math.round(wy * TSC_HI), px, px, null);
     g.putImageData(img, 0, 0);
     g.save(); g.scale(TSC_HI, TSC_HI); g.translate(-wx, -wy);
-    if (S && S.feats) {
-      const theme = S.map.theme;
-      for (const f of S.feats) {
-        if (f.t && D[f.t]) continue;
-        if ((f.left != null && f.left < 0.999) || (f.id && !bakedIds.has(f.id) && bakedIds.size)) continue;
-        if (f.x < wx - 40 || f.x > wx + TILE_WORLD + 40 || f.y < wy - 40 || f.y > wy + TILE_WORLD + 40) continue;
-        const sp = featSprite(f, theme); g.drawImage(sp, f.x - 40, f.y - 40, 80, 80);
-      }
-    }
+    stampHiFeats(g, S, wx, wy);
     g.restore();
     const tile = { c, tx, ty, wx, wy };
     hiTiles.set(key, tile); hiOrder.push(key); evictHi();
@@ -563,7 +588,7 @@ const Render = (() => {
       (e.kind === 'building' ? L.b : e.cls === 'air' ? L.a : e.cls === 'sub' ? L.s : L.g).push([e, x, y]);
     }
     // vents steam
-    if (Math.random() < .3) for (const v of S.vents) if (inView(v.x, v.y) && Math.random() < .08) emit('steam', v.x, v.y, { vx: .2, vy: -.3, max: 80, size: 8, grow: .3, a: .6 });
+    if (!opt.loQual && Math.random() < .3) for (const v of S.vents) if (inView(v.x, v.y) && Math.random() < .08) emit('steam', v.x, v.y, { vx: .2, vy: -.3, max: 80, size: 8, grow: .3, a: .6 });
     // subs (under water)
     for (const [e, x, y] of L.s) blit(c, sprite(e.type, opt.color(e.owner), 'body'), x, y, e.hd, .45);
     // buildings
@@ -689,12 +714,27 @@ const Render = (() => {
     if (flash > 0) { c.fillStyle = `rgba(255,250,235,${flash})`; c.fillRect(0, 0, vw, vh); flash = Math.max(0, flash - .02); }
   }
   function miniBase(S, size) { const c = mk(size, size), g = c.getContext('2d'); g.drawImage(terrain, 0, 0, size, size); return c; }
-  function pumpHiTiles(S, x0, y0, x1, y1) {
+  function pumpHiTiles(S, x0, y0, x1, y1, opts) {
     if (!S || !paintType || !curMap) return 0;
-    hiBudget = 1;
-    const before = hiTiles.size;
-    ensureHiTiles(S, x0, y0, x1, y1);
-    return hiTiles.size - before;
+    opts = opts || {};
+    if (opts.skip) return 0;
+    const budget = opts.budgetMs == null ? 5 : opts.budgetMs;
+    const deadline = performance.now() + Math.max(1, budget);
+    if (hiJob) {
+      if (hiTiles.has(hiJob.key)) { hiJob = null; }
+      else return continueHiJob(hiJob, deadline) ? 1 : 0;
+    }
+    const tx0 = Math.floor(x0 / TILE_WORLD), ty0 = Math.floor(y0 / TILE_WORLD);
+    const tx1 = Math.floor(x1 / TILE_WORLD), ty1 = Math.floor(y1 / TILE_WORLD);
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const key = tx + ',' + ty;
+      if (hiTiles.has(key)) continue;
+      const px = Math.round(TILE_WORLD * TSC_HI), wx = tx * TILE_WORLD, wy = ty * TILE_WORLD;
+      const c = mk(px, px), g = c.getContext('2d');
+      hiJob = { key, tx, ty, wx, wy, c, g, img: g.createImageData(px, px), row: 0, px, S };
+      return continueHiJob(hiJob, deadline) ? 1 : 0;
+    }
+    return 0;
   }
   function needHiTiles(z) { return z > Math.max(0.55, TSC * 1.35); }
   function cacheStats() { return { sprites: cache.size, feats: fcache.size, terrainW: terrain ? terrain.width : 0, terrainH: terrain ? terrain.height : 0, baked: bakedIds.size, tsc: TSC, tscHi: TSC_HI, hiTiles: hiTiles.size }; }

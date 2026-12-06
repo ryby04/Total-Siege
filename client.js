@@ -5,7 +5,7 @@
   const cv = $('c'), ctx = cv.getContext('2d'), mini = $('mini'), mctx = mini.getContext('2d');
   let S = null, ME = 0, mode = 'solo', pending = [], sel = [], cam = { x: 0, y: 0, z: 1 }, vw = 0, vh = 0, dpr = 1;
   let queuedGhosts = [], qMode = false, place = null, cmdMode = null, panMode = false, selMode = false, selPickOn = false, box = null, markers = [], lastTap = { t: 0, id: 0 }, paused = false;
-  let acc = 0, lastT = 0, sideSig = '', botSig = '', walk = {}, seenB = new Set(), selSet = new Set(), hiTO = 0, miniBase = null, fogC = null, fogG = null, vis = null, radar = null, sonar = null, fogTick = -99;
+  let acc = 0, lastT = 0, sideSig = '', botSig = '', walk = {}, seenB = new Set(), selSet = new Set(), hiTO = 0, hiCam = { x: 0, y: 0, z: 0 }, hiStill = 0, looseQual = 0, miniBase = null, fogC = null, fogG = null, vis = null, radar = null, sonar = null, fogTick = -99;
   const iconCache = {};
   const icon = (type, team) => iconCache[type + team] || (iconCache[type + team] = Render.icon(type, team));
   function toast(m) { const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
@@ -770,6 +770,7 @@
     if (!loopOn) return;
     rafId = requestAnimationFrame(frame);
     if (!S) return;
+    const frameT0 = performance.now();
     const dt = Math.min(100, now - lastT); lastT = now;
     if (ptrs.size >= 2 && gest) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -811,13 +812,19 @@
     if (S.tick - atkT > 270) for (const e of S.ents) if (e.owner === ME && e.lastHit && S.tick - e.lastHit < 3 && e.lastFrom !== ME) { A.alert('attack'); atkT = S.tick; break; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0c0d0a'; ctx.fillRect(0, 0, vw, vh);
     const origin = play();
-    selSet.clear(); for (let i = 0; i < sel.length; i++) selSet.add(sel[i]); Render.draw(ctx, S, cam, vw, vh, alpha, { me: ME, color: myColor, visible, allied: o => Sim.allied(S, ME, o), sel: selSet, walk, fog: spectator() ? null : fogC, after: afterDraw, ox: origin.cx, oy: origin.cy });
-    if (Render.needHiTiles && Render.needHiTiles(cam.z) && !hiTO) {
+    selSet.clear(); for (let i = 0; i < sel.length; i++) selSet.add(sel[i]); Render.draw(ctx, S, cam, vw, vh, alpha, { me: ME, color: myColor, visible, allied: o => Sim.allied(S, ME, o), sel: selSet, walk, fog: spectator() ? null : fogC, after: afterDraw, ox: origin.cx, oy: origin.cy, loQual: looseQual > 20 });
+    const frameMs = performance.now() - frameT0;
+    if (frameMs > 18) looseQual = Math.min(90, looseQual + 16);
+    else if (frameMs < 14) looseQual = Math.max(0, looseQual - 4);
+    const camMoved = Math.hypot(cam.x - hiCam.x, cam.y - hiCam.y) > 28 || Math.abs(cam.z - hiCam.z) > 0.04;
+    hiCam = { x: cam.x, y: cam.y, z: cam.z };
+    if (camMoved) hiStill = 0; else hiStill++;
+    if (Render.needHiTiles && Render.needHiTiles(cam.z) && !hiTO && !camMoved && hiStill >= 3 && looseQual < 40) {
       const zx0 = cam.x - origin.cx / cam.z - 120, zx1 = cam.x + (vw - origin.cx) / cam.z + 120, zy0 = cam.y - origin.cy / cam.z - 120, zy1 = cam.y + (vh - origin.cy) / cam.z + 120;
-      const zs = S;
-      hiTO = setTimeout(() => { hiTO = 0; if (S === zs && Render.pumpHiTiles) Render.pumpHiTiles(S, zx0, zy0, zx1, zy1); }, 0);
+      const zs = S, budget = looseQual > 20 ? 3 : 5;
+      hiTO = setTimeout(() => { hiTO = 0; if (S === zs && Render.pumpHiTiles) Render.pumpHiTiles(S, zx0, zy0, zx1, zy1, { budgetMs: budget }); }, 0);
     }
-    updateTop(); updateSide(); updateBot(); updateMapBadges(); syncHud(); if (S.tick % 6 === 0) drawMini(); Tut.tick();
+    updateTop(); updateSide(); updateBot(); updateMapBadges(); syncHud(); if (S.tick % (looseQual > 20 ? 10 : 6) === 0) drawMini(); Tut.tick();
     if (S.over && !overShown) { overShown = true; const won = S.winner === ME || (S.winner >= 0 && Sim.allied(S, ME, S.winner)); const anni = S.endMode === 'anni'; const teamWin = won && S.winner !== ME; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? (teamWin ? 'Your team stands victorious.' : (anni ? 'The enemy force has been wiped out.' : 'Every enemy Commander has fallen.')) : (anni ? 'Your last unit has fallen.' : 'Your Commander has been destroyed.'); show('over'); }
   }
   function endSession() { Tut.hide(); hideSdAsk(); S = null; vis = null; FOG = null; fogImg = null; fogC = null; if (Render.releaseTerrain) Render.releaseTerrain(); }
