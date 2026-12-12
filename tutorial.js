@@ -7,10 +7,10 @@
     { id: 'mex', title: 'Build a Metal Extractor', body: 'With the Commander selected, open Metal Extractor in the build menu and place it on a metal deposit — the dark patch with ore near your start. That is your metal income.' },
     { id: 'energy', title: 'Power your base', body: 'Build a Solar Collector or a Wind Turbine. The top bars are Metal (silver) and Energy (gold). Green numbers are income; red is what you are spending. If energy hits zero, building and firing slow to a crawl.' },
     { id: 'factory', title: 'Build a factory', body: 'Build a Vehicle Factory or a Bot Lab near your Commander. Factories are where your army is trained.' },
-    { id: 'queue', title: 'Train and assist', body: 'Select the finished factory and queue a few units (tap Dart or Grunt several times). New units roll out of the factory and line up in formation; tap RALLY and then the map to send them somewhere else. Then select your Commander and tap the factory to assist — two workers finish units much faster.' },
-    { id: 'fight', title: 'Attack', body: 'Tap ARMY to grab land combat units (vehicles and bots, not aircraft), or tap SELECT and pick a group — VEHICLES, BOTS, or AIR — or hold SELECT for the land army. To drag a box, open SELECT and tap Box. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
+    { id: 'queue', title: 'Train and assist', body: 'Select the finished factory and queue a few units (tap Light Scout Car or Light Laser Bot several times). New units roll out of the factory and line up in formation; tap RALLY and then the map to send them somewhere else. Then select your Commander and tap the factory to assist — two workers finish units much faster.' },
+    { id: 'fight', title: 'Attack', body: 'Tap ARMY to grab land combat units (vehicles and bots, not aircraft, and not builders or ships), or tap SELECT and pick a group. Drag a box to grab the same ground units. FIGHTERS, AIR, and BUILDERS are separate buttons above the command bar. On a laptop, F selects fighters, G selects air, and B selects builders. Then tap FIGHT and tap toward the red units, or just tap an enemy to attack.' },
     { id: 'reclaim', title: 'Reclaim a wreck', body: 'Wrecks hold leftover metal. Select your Commander, tap RECLAIM, then tap a wreck — there is one just beside your start. On a laptop you can also right-click a wreck.' },
-    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• Menu ☰ → FIELD GUIDE lists every unit and building with real stats. With one type selected, tap (i) on the selection panel.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, C commander, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or DESTRUCT a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
+    { id: 'tips', title: 'You are ready', body: 'A few extra tips:\n• PATROL — combat units fight along a route; builders repair and reclaim as they go.\n• QUEUE (or hold Shift) — stack move and build orders.\n• SELECT — on a phone, turn it on to drag a selection box; two fingers still pan and pinch zooms.\n• RALLY — pick a factory, tap RALLY, then tap the map (laptop: right-click the map).\n• Menu ☰ → SAVE & EXIT keeps your game; CONTINUE / LOAD on the title screen brings it back.\n• Menu ☰ → FIELD GUIDE lists every unit and building with real stats. With one type selected, tap (i) on the selection panel.\n• On a laptop: S stop, A attack-move, P patrol, R reclaim, F fighters, G air, B builders, C commander, Space jumps to the last attack alert, Ctrl+D self-destruct, wheel to zoom, right-click to move.\n• Boxed in? Reclaim your own buildings, or DESTRUCT a unit to blow it up after 5 seconds.\n\nFull controls are under HOW TO PLAY on the title screen. Try a Skirmish when you are ready, or stay and practice here.' }
   ];
   function owns(S, me, pred) { return S.ents.some(e => e.owner === me && !e.dead && pred(e)); }
   function check(i, ctx) {
@@ -48,9 +48,11 @@
 
     ['Selecting', [
       ['Pick one unit or building', 'Tap it', 'Click it'],
-      ['Box-select a group', 'Tap SELECT, then Box, then drag a box. Drag still pans when Box is off', 'Left-drag a box'],
+      ['Box-select a group', 'Tap SELECT, then Box, then drag a box. The box grabs ground combat units only: vehicles and bots, not builders, aircraft, or ships. Drag still pans when Box is off', 'Left-drag a box. Same filter: ground combat only'],
       ['Vehicles, bots, air, or a type', 'Tap SELECT and pick VEHICLES, BOTS, or AIR (plus HOVER or NAVAL if you have them), then a type listed under that group. Aircraft stay under AIR and are not mixed into vehicles, bots, or the ARMY button. Hold SELECT or tap ARMY for the land combat army', 'Same, or tap ARMY'],
-      ['Land combat army (quick)', 'Tap ARMY, or hold SELECT — vehicles and bots only, not aircraft', 'Tap ARMY'],
+      ['Fighters, air, and builders', 'Tap FIGHTERS, AIR, or BUILDERS above the command bar. Fighters are the anti-air aircraft. Air is every aircraft. Builders are construction units', 'Same buttons, or press F, G, and B'],
+      ['Land combat army (quick)', 'Tap ARMY, or hold SELECT — vehicles and bots only, not builders, aircraft, or ships', 'Tap ARMY'],
+      ['Jump to an attack', 'Tap BASE UNDER ATTACK or UNIT UNDER ATTACK', 'Press Space, or tap the banner'],
       ['Control groups', 'Not on phone: use ARMY or SELECT', 'Ctrl/Alt + 1-9 sets a group, 1-9 picks it'],
       ['Cancel an order mode', 'Tap the lit button again', 'Esc or right-click']]],
     ['Building', [
@@ -97,7 +99,8 @@
       ['Passes and fords', 'Mountains and rivers funnel movement through passes, ramps, and fords — use them, or hold them', 'Same']]],
     ['Victory', [
       ['Pick a rule', 'Choose Commander or Annihilation on the skirmish or lobby screen before you start', 'Same'],
-      ['Teams and allies', 'Set T1–T6 in setup so a CPU can be your teammate. Allies do not attack each other, and victory is by team. They do not share vision — you only see what your own units have found. Allied units in your sight get an ALLY mark', 'Same'],
+      ['Teams and allies', 'Pick FFA, 2v2, or 3v3, or set T1–T6 yourself. Allies do not attack each other, share sight and radar, and can send metal or energy with SEND. Victory is by team. Allied units show an ALLY mark', 'Same'],
+      ['Map size', 'Medium, Large, or Huge on the skirmish and lobby screens. Larger maps spread 4–6 players out and add metal deposits with the extra ground', 'Same'],
       ['Commander (default)', 'You lose when your Commander is destroyed', 'Same'],
       ['Annihilation', 'The Commander exploding does not end it. You lose only when your last unit or building is gone', 'Same']]],
     ['Self-Destruct & Reclaim', [

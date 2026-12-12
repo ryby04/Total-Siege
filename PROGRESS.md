@@ -1,25 +1,33 @@
 # Total Siege progress
+
+## v8 (Dec 12 2026)
+- Stable canvas sizing (no per-frame resize) and a command bar that wraps inside the viewport on laptops and iPads. The build list scrolls inside the side panel.
+- Stalled orders retry, repath, then skip to the next queued order.
+- Box select and ARMY take ground combat units only. FIGHTERS, AIR, and BUILDERS are separate, with F / G / B on a laptop.
+- Unit and building names are plain descriptions. Commander deaths explode outward and broadcast an elimination. Under-attack alarms are loud and throttled. Maps have Medium, Large, and Huge. Teammates share sight and can send metal or energy. The scoreboard has a rematch.
+- Cosmetic Armory (paint, skins, blasts, trails, announcers, map themes) with store-ready purchase hooks. Original privacy policy and terms. Support: support@totalsiege.game
+
 ## Done
 - v1 solo prototype (backup in v1-backup/, before-*.png screenshots)
 ## In progress (v2)
-1. maps.js (5 maps) + sim.js v2 (full roster, TA economy, pathfinding, fog data, nukes, AI)
-2. render.js/client.js v2 (gritty art, TA layout: top bars, side build menu), audio.js
+1. maps.js (5 maps) + sim.js v2 (full roster, RTS economy, pathfinding, fog data, nukes, AI)
+2. render.js/client.js v2 (gritty art, RTS layout: top bars, side build menu), audio.js
 3. server.js lockstep multiplayer + lobby + test-mp.js
 4. Vercel static prep + HOSTING.md
 ## Next steps
 (see above order)
-- [x] maps.js 5 maps + sim.js v2 (roster, TA drain economy, A*, nukes, AI) - node simtest.js passes, deterministic
-- [x] render.js (procedural terrain, 23 distinct unit silhouettes, 24 structures, particles, wrecks/scorch/treads baked), audio.js (all procedural + music), client.js (TA layout, fog/radar/sonar, build menus, lobby UI), qa/shots.js screenshots
+- [x] maps.js 5 maps + sim.js v2 (roster, RTS drain economy, A*, nukes, AI) - node simtest.js passes, deterministic
+- [x] render.js (procedural terrain, 23 distinct unit silhouettes, 24 structures, particles, wrecks/scorch/treads baked), audio.js (all procedural + music), client.js (RTS layout, fog/radar/sonar, build menus, lobby UI), qa/shots.js screenshots
 - [x] server.js + test-mp.js (4 clients+AI, 0 desyncs, reconnect snapshot); vercel.json, .vercelignore, HOSTING.md, LICENSES.md, package.json start
 - [x] qa/mech-test.js: nuke vs anti-nuke intercept, sub immune to non-torpedo, transport load/unload, cost drain, spot-only extractors, canyon pathing — all pass
 - [x] qa/ui-flow.js: phone taps build extractor + aircraft plant + queue planes; placement auto-nudges to nearest valid tile; 0 page errors
 
 ## Status (v2 done, Dec 4 2026)
-Left / next: real iPhone test; tune unit numbers vs TA feel; reclaim, patrol, shift-queued build orders; stronger AI on island maps;
+Left / next: real iPhone test; tune unit numbers vs RTS feel; reclaim, patrol, shift-queued build orders; stronger AI on island maps;
 public link needs Ryan: GitHub repo + Render sign-in (free web service) + new separate Vercel project (see HOSTING.md).
 
 ## v3 (Dec 4 2026, late)
-- [x] TA research (research/TUNING.md, ta-stats.json): all costs/build times/worker times retuned; Commander +1 m/+25 e
+- [x] RTS research (research/TUNING.md, the pacing notes): all costs/build times/worker times retuned; Commander +1 m/+25 e
 - [x] Reclaim: trees (energy), rocks + old wrecks + every destroyed unit/structure wreck (60% metal); single or area reclaim; live shrinking features; reverse nano stream
 - [x] Patrol (combat units engage; builders auto-repair, assist and reclaim along the route)
 - [x] Shift-style order queue: phone "⇢ QUEUE" toggle (or Shift); queued builds wait as ghost sites; queue lines drawn for selection
@@ -112,12 +120,12 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 ## v6.5 (Dec 5 2026)
 
 - [x] Top bar and left build sidebar back to compact pre-v6.4 sizes (10px resource numbers, 30×26 top buttons, 7px resource bars). The top strip still starts fully below the notch (`env(safe-area-inset-top)` plus a few px) with an opaque background and text-shadow. Bottom-bar buttons stay at the v6.4 size (48px portrait / 44px short landscape). Map / world size unchanged.
-- [x] Assist / Guard (TA-style): select builders, tap ASSIST, then a friendly builder or a building under construction — they combine build power, keep helping that builder’s later jobs, and help factories produce faster. Combat units ASSIST a friendly to follow and defend. Tapping an unfinished friendly building with a builder selected assists automatically. Orders are lockstep-safe and saved. Old `{ t: 'build', id, g: 1 }` factory-guard still works after load.
+- [x] Assist / Guard (RTS-style): select builders, tap ASSIST, then a friendly builder or a building under construction — they combine build power, keep helping that builder’s later jobs, and help factories produce faster. Combat units ASSIST a friendly to follow and defend. Tapping an unfinished friendly building with a builder selected assists automatically. Orders are lockstep-safe and saved. Old `{ t: 'build', id, g: 1 }` factory-guard still works after load.
 - [x] CLEAR (deselect) in the bottom bar when something is selected, one tap.
 - [x] Bottom-bar labels shortened (RCLM, QUEUE/Q-ON, SD/SD-OFF, ASSIST, CLEAR, …) with nowrap + auto-fit font so words stay inside the buttons at 393×852 and 430×932.
 - [x] Team colors are bolder and more saturated (especially red, `#ff2d22`) so they read on grass and canyon dirt. Units and turrets get a dark contrast outline; zoomed-out units also get a team-colored ring with a dark under-stroke. Old saves remap by colorId to the new palette.
 - [x] Cancel building placement without placing: tap the same build-list item again, tap ✕ CANCEL, or CLEAR / deselect. The phone toast spells this out. Selecting a factory (or anything that cannot place that building) also exits placement.
-- [x] Factory queues: a count badge plus a − button on each queued type. Tap the count or − to dequeue one; long-press the card to clear that type. If the unit in progress is removed, metal and energy already spent on it are refunded (TA-style; later queued units have not been paid yet).
+- [x] Factory queues: a count badge plus a − button on each queued type. Tap the count or − to dequeue one; long-press the card to clear that type. If the unit in progress is removed, metal and energy already spent on it are refunded (RTS-style; later queued units have not been paid yet).
 - [x] How to Play covers Assist, Deselect/CLEAR, cancelling a building, and removing from a factory queue. Existing saves still load.
 - [x] Small readability pass: thicker, higher-contrast health bars; selection label refreshes correctly after deselect + reselect.
 - [x] Tests in npm test: qa/v65-test.js (assist speeds construction and factory production, later-job follow-up, combat follow, determinism, old saves, bold team colors, dequeue refund / clear-type). qa/v65-ui-test.js (48px bottom buttons, labels fit, compact top bar below the inset, CLEAR, ASSIST, same-item / CANCEL placement, factory − and long-press, world size unchanged). qa/hud-fit-test.js still checks the compact top typography.
@@ -128,7 +136,7 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 
 ## v6.5.1 (Dec 5 2026)
 
-- [x] Factory queue bug: tapping a unit card (or the count badge) after the first queue was treated as dequeue, because `data-deq` sat on the whole `.qctl` (badge + −). Root cause: the pointerup handler used `closest('[data-deq]')`, so every later tap on the count toggled the unit off. Fix: only `.qminus` dequeues; the card and badge always add one more. Badge counts up (5 taps = 5 queued). Works with multiple selected factories (badge is the sum). −, long-press clear-type, and the TA-style refund are unchanged. Same-item tap still cancels building placement only, never unit production.
+- [x] Factory queue bug: tapping a unit card (or the count badge) after the first queue was treated as dequeue, because `data-deq` sat on the whole `.qctl` (badge + −). Root cause: the pointerup handler used `closest('[data-deq]')`, so every later tap on the count toggled the unit off. Fix: only `.qminus` dequeues; the card and badge always add one more. Badge counts up (5 taps = 5 queued). Works with multiple selected factories (badge is the sum). −, long-press clear-type, and the RTS-style refund are unchanged. Same-item tap still cancels building placement only, never unit production.
 - [x] Explored fog stays discovered: once a unit unfogs a tile it never returns to black shroud for that player. Per-player `explored` is marked in the sim each step (allied sight, lockstep-safe), packed in `Sim.serialize` (skirmish and multiplayer host saves), and merged by `Fog.update` so a fresh client fog (FOG=null after beginGame / MP resume) is rehydrated. Grey “explored but out of sight” is unchanged; live enemy units stay hidden outside current vision. Old saves without the field still serialize identically.
 - [x] ASSIST escorts every unit type in Sim.DEFS (infantry, tanks, artillery, hover, ships, subs, scouts, fighters, bombers, gunships, transports, builders — everything). Any selected units can attach to any friendly; they follow in formation (aircraft circle overhead) and keep up with the target’s speed. Armed escorts engage threats near the target or that just attacked it (fighters prefer air, bombers ground), then return; unarmed units just stay close; builders still help construct / repair / guard a factory. If the target dies, escorts idle near that spot. One ASSIST button; ASSIST then CMDR is the in-battle shortcut (jumps the camera, does not steal the selection). Link line, ring, and an “escorting” label while the escort or target is selected. How to Play and Field Guide updated. Layout sizes and world size unchanged.
 - [x] Tests in npm test: qa/v651-test.js (five queue adds, multi-factory, explored leave-and-return + save/load + lockstep, every unit type follows a moving commander, hawk/thunder/pelican escort and engage). qa/v651-ui-test.js (rapid card taps, badge-adds not toggles, − still dequeues, multi-factory badge sum, building item still toggles placement, ASSIST+CMDR on a transport, world size unchanged).
@@ -149,7 +157,7 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 
 ## v6.7 (Dec 5 2026)
 
-- [x] Total Annihilation gameplay-mechanics audit at research/ta-feature-audit.md (mechanics only — no TA names, art, sounds, text, or code copied into the game). After Capture, Overload, and Cloak: Has 35, Part 5, Missing 10. Planned later batches: v6.8 factory repeat + fire states; v6.9 move states or walls/mines; v6.10 air pads + repair bay; later optional annihilation end condition, game-speed, T2 factories only with a new original unit set, kamikaze, true amphibious if hover is not enough. Resurrect, bubble shields, and veterancy are marked n/a (not in original TA).
+- [x] an earlier mechanics list gameplay-mechanics audit at research/the mechanics notes (mechanics only — no RTS names, art, sounds, text, or code copied into the game). After Capture, Overload, and Cloak: Has 35, Part 5, Missing 10. Planned later batches: v6.8 factory repeat + fire states; v6.9 move states or walls/mines; v6.10 air pads + repair bay; later optional annihilation end condition, game-speed, T2 factories only with a new original unit set, kamikaze, true amphibious if hover is not enough. Resurrect, bubble shields, and veterancy are marked n/a (not in original RTS).
 - [x] Commander OVERLOAD: a short-range (140) high-energy blast, 4000 damage in a small 22 radius, 750 energy, 45-tick cooldown. The Commander walks in, spends the energy, hits enemies in the blast (friendly fire skipped so the Commander is not wrecked by its own shot), and clears the order. Cloak drops when the shot fires.
 - [x] Commander CLOAK: a toggle that hides the Commander from enemy sight, radar, and auto-acquire. Drain is 40 energy per second and drops if the full cost cannot be paid (Commander income alone is not enough — you need stored energy or extra generation). Firing, building, capturing, reclaiming, or Overload ends the cloak. Cloaked Commanders do not auto-fire, so they stay hidden until given an attack order.
 - [x] The bottom bar stays two rows and 48px with 15 Commander buttons; `#bot.cap` uses an 8-wide flex only while those tools are showing. World and map size are unchanged. Both abilities are lockstep-safe and survive save/load. How to Play and the Field Guide cover them.
@@ -157,7 +165,7 @@ public link needs Ryan: GitHub repo + Render sign-in (free web service) + new se
 
 ## v7.0 (Dec 5 2026)
 
-- [x] Ryan asked to copy the remaining Total Annihilation *mechanics* (not names, art, sounds, text, or code) in one go. v7.0 lands every leftover Missing and Part item from research/ta-feature-audit.md, plus Veterancy (not in original TA; added because Ryan wanted it). Audit now: Has 51, Part 0, Missing 0. Resurrect and bubble shields stay n/a.
+- [x] Ryan asked to copy the remaining an earlier mechanics list *mechanics* (not names, art, sounds, text, or code) in one go. v7.0 lands every leftover Missing and Part item from research/the mechanics notes, plus Veterancy (not in original RTS; added because Ryan wanted it). Audit now: Has 51, Part 0, Missing 0. Resurrect and bubble shields stay n/a.
 - [x] Factory REPEAT: a finished unit is added back to the end of the queue. Toggle from the factory bar or the selection panel. Survives save/load.
 - [x] Fire states (Hold Fire / Return Fire / Fire at Will) and move states (Hold / Maneuver / Roam) share one compact control on the selection panel. Explicit attack orders still close and shoot. Default is Fire at Will and Maneuver.
 - [x] Formation picker: FORM cycles Box, Line, Wedge, and Column; the next group move uses that shape.

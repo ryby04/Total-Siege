@@ -1,5 +1,5 @@
 'use strict';
-/* v7.1.4: no shared ally vision; explore() skip; teams/colors/victory still work; step budget. */
+/* v7.1.4 updated: teammates share vision; explore() still skips unchanged tiles; step budget. */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const Sim = require(path.join(ROOT, 'sim.js'));
@@ -23,10 +23,10 @@ function assert(cond, msg) { if (!cond) { console.error('FAIL:', msg); failed++;
   const F = Fog.update(S, 0, null);
   const youI = Sim.tileAt(S, you.x, you.y), allyI = Sim.tileAt(S, ally.x, ally.y);
   assert(F.vis[youI], 'local vis includes your commander');
-  assert(!F.vis[allyI], 'fog vis must not include the ally at their own start');
+  assert(F.vis[allyI], 'fog vis includes the ally at their own start');
   const p0 = S.players[0].explored, p1 = S.players[1].explored;
   assert(p0 && p0[youI], 'your explored includes your start');
-  assert(!(p0 && p0[allyI]), 'your explored must not include the ally start');
+  assert(p0 && p0[allyI], 'your explored includes the ally start');
   assert(p1 && p1[allyI], 'ally CPU still explores for itself');
   // ALLY is still allied; moving them into your sight makes them visible
   const ox = ally.x, oy = ally.y;

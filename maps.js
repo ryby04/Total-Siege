@@ -7,10 +7,18 @@
   const TS = 40;
   const BASE = 2800;
   // 2..6 players. All values are multiples of the 40px tile size. Never smaller than BASE.
-  const WORLD = [0, 0, 4200, 4920, 5600, 6320, 7000];
-  function worldSize(n) {
+  // Medium keeps the previous player-count scale. Large and Huge add room for 4–6 player games.
+  // Every value is a multiple of the 40px tile.
+  const WORLD = {
+    medium: [0, 0, 4200, 4920, 5600, 6320, 7000],
+    large: [0, 0, 5880, 6920, 7840, 8840, 9800],
+    huge: [0, 0, 7560, 8880, 10080, 11360, 12600]
+  };
+  function normSize(s) { return s === 'large' || s === 'huge' ? s : 'medium'; }
+  function worldSize(n, size) {
     const k = Math.max(2, Math.min(6, n | 0));
-    return WORLD[k];
+    const table = WORLD[normSize(size)] || WORLD.medium;
+    return table[k];
   }
   const MAPS = [
     { id: 'highlands', name: 'Greenmoor Highlands', theme: 'temperate', desc: 'Rolling hills, lakes and forests', wind: [6, 20], tidal: 14 },
@@ -125,7 +133,7 @@
     let W, H;
     if (def.size) W = H = def.size;
     else if (opt && opt.world > 0) W = H = opt.world;
-    else W = H = worldSize(n);
+    else W = H = worldSize(n, opt && opt.size);
     W = Math.round(W / TS) * TS; H = W;
     const sc = def.size ? 1 : W / BASE;
     const px = v => Math.round(v * sc);
@@ -523,6 +531,6 @@
     const tidal = sea > 0 ? def.tidal : 0;
     return { id: def.id, name: def.name, theme: def.theme, layout: def.layout || '', wind: def.wind, tidal, W, H, ts: TS, tw, th, height, type, starts, spots, vents, feats, metalGround: def.theme === 'metal' ? 1 : 0, groundMetal: def.theme === 'metal' ? 1 : 0 };
   }
-  const api = { MAPS, HIDDEN, resolve, genMap, worldSize, BASE, TS, hash2, fbm, vnoise };
+  const api = { MAPS, HIDDEN, resolve, genMap, worldSize, normSize, BASE, TS, hash2, fbm, vnoise };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Maps = api;
 })(typeof self !== 'undefined' ? self : this);

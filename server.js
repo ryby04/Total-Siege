@@ -7,7 +7,7 @@ const { WebSocketServer } = require('ws');
 const Sim = require('./sim.js');
 const PORT = +process.env.PORT || 8080, ROOT = __dirname, TICK_MS = 1000 / Sim.TPS;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
-const STATIC = new Set(['index.html', 'client.js', 'sim.js', 'maps.js', 'render.js', 'audio.js', 'tutorial.js', 'fog.js', 'codex.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png']);
+const STATIC = new Set(['index.html', 'client.js', 'sim.js', 'maps.js', 'render.js', 'audio.js', 'tutorial.js', 'fog.js', 'codex.js', 'cosmetics.js', 'config.js', 'privacy.html', 'terms.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png']);
 const server = http.createServer((req, res) => {
   let f = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '') || 'index.html';
   if (f === 'health') { res.writeHead(200); return res.end('ok'); }
@@ -30,12 +30,17 @@ function validSave(sv) {
 const log = (...a) => { if (!process.env.QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
 function code(want) { if (want && /^[A-Z0-9]{4,6}$/.test(want) && !rooms.has(want)) return want; const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = ''; for (let i = 0; i < 4; i++) c += A[crypto.randomInt(A.length)]; } while (rooms.has(c)); return c; }
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-function lobbyMsg(r) { return { t: 'lobby', room: r.code, host: r.host, map: r.map, endMode: r.endMode || 'commander', state: r.state, resume: r.resume ? { tick: r.resume.tick, map: r.resume.map, at: r.resume.at } : null, slots: r.slots.map((s, i) => ({ kind: s.kind, id: s.id, name: s.name, color: s.color, team: s.team || i + 1, diff: s.diff || 'medium', wasHuman: !!s.wasHuman, online: s.kind === 'human' ? !!(r.clients.get(s.id) || {}).ws : true })) }; }
+function cleanLook(l) {
+  if (!l || typeof l !== 'object') return null;
+  const pick = (k) => typeof l[k] === 'string' ? l[k].slice(0, 24) : '';
+  return { paint: pick('paint'), skin: pick('skin'), emblem: pick('emblem'), nuke: pick('nuke'), trail: pick('trail'), voice: pick('voice'), theme: pick('theme') };
+}
+function lobbyMsg(r) { return { t: 'lobby', room: r.code, host: r.host, map: r.map, size: r.size || 'medium', mapTheme: r.mapTheme || '', endMode: r.endMode || 'commander', state: r.state, resume: r.resume ? { tick: r.resume.tick, map: r.resume.map, at: r.resume.at } : null, slots: r.slots.map((s, i) => ({ kind: s.kind, id: s.id, name: s.name, color: s.color, team: s.team || i + 1, diff: s.diff || 'medium', look: s.look || null, wasHuman: !!s.wasHuman, online: s.kind === 'human' ? !!(r.clients.get(s.id) || {}).ws : true })) }; }
 const broadcast = (r, o) => { const s = JSON.stringify(o); for (const c of r.clients.values()) if (c.ws && c.ws.readyState === 1) c.ws.send(s); };
 const occupied = s => s.kind === 'human' || s.kind === 'ai' || s.kind === 'reserved';
 const freeColor = r => Sim.COLORS.map(c => c.id).find(id => !r.slots.some(s => occupied(s) && s.color === id));
 function newRoom(want) {
-  const r = { code: code(want), resume: null, host: null, clients: new Map(), slots: [], map: 'highlands', endMode: 'commander', state: 'lobby', S: null, cmds: [], hashes: new Map(), timer: null, empty: 0, playerOf: new Map() };
+  const r = { code: code(want), resume: null, host: null, clients: new Map(), slots: [], map: 'highlands', size: 'medium', mapTheme: '', endMode: 'commander', state: 'lobby', S: null, cmds: [], hashes: new Map(), timer: null, empty: 0, playerOf: new Map() };
   const defaults = ['red', 'blue', 'yellow', 'green', 'purple', 'brown'];
   for (let i = 0; i < 6; i++) r.slots.push({ kind: i < 2 ? 'open' : i < 4 ? 'open' : 'closed', id: null, name: '', color: defaults[i], team: i + 1 });
   rooms.set(r.code, r); return r;
@@ -92,13 +97,26 @@ function snap(r, c) { send(c.ws, { t: 'snap', state: Sim.serialize(r.S), tick: r
 function start(r) {
   const occ = r.slots.filter(s => s.kind === 'human' || s.kind === 'ai'); if (occ.length < 2) return 'Need at least 2 players';
   if (occ.some(s => s.kind === 'human' && !(r.clients.get(s.id) || {}).ws)) return 'A player is offline';
-  const cfg = { map: r.map, seed: crypto.randomInt(1, 65535), endMode: r.endMode || 'commander', players: occ.map((s, i) => ({ color: s.color, team: s.team || i + 1, ai: s.kind === 'ai', name: s.kind === 'ai' ? 'AI' : s.name, diff: s.kind === 'ai' ? Sim.normDiff(s.diff) : 'medium' })) };
+  const cfg = { map: r.map, size: r.size || 'medium', mapTheme: r.mapTheme || '', seed: crypto.randomInt(1, 65535), endMode: r.endMode || 'commander', players: occ.map((s, i) => ({ color: s.color, team: s.team || i + 1, ai: s.kind === 'ai', name: s.kind === 'ai' ? 'AI' : s.name, diff: s.kind === 'ai' ? Sim.normDiff(s.diff) : 'medium', look: s.look || null })) };
   r.S = Sim.createGame(cfg); r.order = occ.slice(); r.resume = null; r.state = 'game'; r.cmds = []; r.hashes.clear(); r.playerOf.clear();
   occ.forEach((s, i) => { if (s.kind === 'human') r.playerOf.set(s.id, i); });
   for (const c of r.clients.values()) send(c.ws, { t: 'start', cfg, you: r.playerOf.get(c.id) });
   runLoop(r);
-  log('room', r.code, 'started', cfg.map, occ.length, 'players');
+  log('room', r.code, 'started', cfg.map, cfg.size, occ.length, 'players');
   broadcast(r, lobbyMsg(r));
+}
+function applyPreset(r, mode) {
+  const seats = r.slots.filter(s => s.kind !== 'closed');
+  seats.forEach((s, i) => {
+    if (mode === '2v2') s.team = (Math.floor(i / 2) % 2) + 1;
+    else if (mode === '3v3') s.team = i < 3 ? 1 : 2;
+    else s.team = (i % 6) + 1;
+  });
+}
+function rematch(r) {
+  if (r.timer) { clearInterval(r.timer); r.timer = null; }
+  r.state = 'lobby'; r.S = null; r.cmds = []; r.hashes.clear();
+  return start(r);
 }
 wss.on('connection', ws => {
   let r = null, me = null;
@@ -145,6 +163,7 @@ wss.on('connection', ws => {
     else if (m.t === 'hash' && r.S) { const h = r.hashes.get(m.n); if (h != null && h !== m.h) { log('room', r.code, 'desync', me.name, 'tick', m.n, '-> snapshot'); snap(r, me); } }
     else if (m.t === 'resync' && r.S) snap(r, me);
     else if (m.t === 'save' && isHost && r.state === 'game' && r.S) { const sv = saveGame(r); send(ws, { t: 'savefile', data: sv }); broadcast(r, { t: 'saved', room: r.code, by: me.name, tick: sv.tick }); broadcast(r, lobbyMsg(r)); }
+    else if (m.t === 'rematch' && isHost && r.state === 'over') { const err = rematch(r); if (err) send(ws, { t: 'err', msg: err }); return; }
     else if (r.state === 'lobby' && r.resume) {
       const mine = r.slots.find(s => s.id === me.id);
       if (m.t === 'color' && mine) { const want = r.slots.find(s => s.kind === 'reserved' && s.color === m.color); if (want) { want.kind = 'human'; want.id = me.id; mine.kind = 'reserved'; mine.id = null; } }
@@ -159,6 +178,10 @@ wss.on('connection', ws => {
       else if (m.t === 'slot' && isHost) { const s = r.slots[m.i]; if (s && s.kind !== 'human') { s.kind = s.kind === 'open' ? 'ai' : s.kind === 'ai' ? 'closed' : 'open'; if (s.kind === 'ai') { s.diff = s.diff || 'medium'; if (r.slots.some(o => o !== s && (o.kind === 'human' || o.kind === 'ai') && o.color === s.color)) s.color = freeColor(r) || s.color; } } }
       else if (m.t === 'aidiff' && isHost) { const s = r.slots[m.i]; if (s && s.kind === 'ai') { const n = { easy: 'medium', medium: 'hard', hard: 'easy' }; s.diff = n[Sim.normDiff(s.diff)] || 'medium'; } }
       else if (m.t === 'team' && isHost) { const s = r.slots[m.i]; if (s) s.team = Sim.normTeam(m.team, m.i); }
+      else if (m.t === 'preset' && isHost && (m.v === 'ffa' || m.v === '2v2' || m.v === '3v3')) applyPreset(r, m.v);
+      else if (m.t === 'size' && isHost && (m.v === 'medium' || m.v === 'large' || m.v === 'huge')) r.size = m.v;
+      else if (m.t === 'theme' && isHost) { const t = typeof m.v === 'string' ? m.v.slice(0, 24) : ''; r.mapTheme = t; }
+      else if (m.t === 'look') { const mine = r.slots.find(s => s.id === me.id); if (mine) { mine.look = cleanLook(m.look); if (isHost && mine.look) r.mapTheme = mine.look.theme || ''; } }
       else if (m.t === 'aicolor' && isHost) { const s = r.slots[m.i]; if (s && s.kind === 'ai' && Sim.COLORS.some(c => c.id === m.color)) { const other = r.slots.find(o => o !== s && (o.kind === 'human' || o.kind === 'ai') && o.color === m.color); if (other) other.color = s.color; s.color = m.color; } }
       else if (m.t === 'start' && isHost) { const err = start(r); if (err) send(ws, { t: 'err', msg: err }); return; }
       broadcast(r, lobbyMsg(r));

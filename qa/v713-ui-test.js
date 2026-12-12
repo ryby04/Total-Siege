@@ -152,7 +152,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     const tree = you && S.feats.filter(f => f.k === 'tree').sort((a, b) => Math.hypot(a.x - you.x, a.y - you.y) - Math.hypot(b.x - you.x, b.y - you.y))[0];
     if (you && tree && __ts.send) __ts.send({ t: 'move', ids: [you.id], x: tree.x, y: tree.y });
   });
-  // Confirm the ally's own start is not in your sight (no shared vision).
+  // Confirm the ally's own start is in your sight (shared vision).
   await p.evaluate(() => { if (__ts.syncFog) __ts.syncFog(); });
   const noShare = await p.evaluate(() => {
     const S = __ts.state();
@@ -166,7 +166,7 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     };
   });
   if (!noShare.allied || !noShare.youVis) fail('expected to be allied and see yourself: ' + JSON.stringify(noShare), srv);
-  if (noShare.allyVis) fail('allied CPU should not share vision at their own start', srv);
+  if (!noShare.allyVis) fail('allied CPU should share vision at their own start', srv);
 
   // let the match run a few seconds, then walk the ally into YOUR sight so the ALLY tag is visible
   await p.waitForTimeout(2800);

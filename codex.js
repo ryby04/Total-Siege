@@ -111,7 +111,7 @@
     if (d.radar) strong.push('Spotting enemies beyond ordinary sight');
     if (d.carry) strong.push('Moving a land or hover unit quickly across the map');
     if (d.stock && d.shield) strong.push('Intercepting incoming nuclear missiles inside its shield radius');
-    if (d.stock && !d.shield) { strong.push('Wiping a wide area (blast radius ' + Sim.NUKE_R + ', damage ' + Sim.NUKE_DMG + ')'); weak.push('The Umbrella Shield, which can shoot the missile down'); }
+    if (d.stock && !d.shield) { strong.push('Wiping a wide area (blast radius ' + Sim.NUKE_R + ', damage ' + Sim.NUKE_DMG + ')'); weak.push('The ' + (D.antinuke ? D.antinuke.name : 'anti-missile shield') + ', which can shoot the missile down'); }
     return { strong, weak };
   }
   function describe(d, wps, built) {

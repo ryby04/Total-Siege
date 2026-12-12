@@ -182,7 +182,7 @@ const measure = () => {
   await p.waitForTimeout(300);
   await shot(p, 'factory-t2-portrait');
   const t2 = await p.evaluate(() => [...document.querySelectorAll('#build .ic span')].map(s => (s.childNodes[0] && s.childNodes[0].textContent) || '').filter(Boolean));
-  if (!t2.includes('Vanguard') || !t2.includes('Foreman') || !t2.includes('Ford')) fail('T2 factory should list Vanguard, Foreman, Ford: ' + t2.join(', '), srv);
+  if (!t2.includes('Advanced Heavy Tank') || !t2.includes('Heavy Construction Vehicle') || !t2.includes('Amphibious Vehicle')) fail('T2 factory should list Advanced Heavy Tank, Heavy Construction Vehicle, Amphibious Vehicle: ' + t2.join(', '), srv);
   console.log('ok T2 factory panel', t2);
 
   // SELECT groups
@@ -201,7 +201,7 @@ const measure = () => {
   await p.waitForTimeout(300);
   await shot(p, 'build-portrait');
   const basic = await p.evaluate(() => [...document.querySelectorAll('#build .ic span')].map(s => (s.childNodes[0] && s.childNodes[0].textContent) || '').filter(Boolean));
-  if (!basic.includes('Stakes') || !basic.includes('Proximity Charge') || !basic.includes('Repair Bay') || !basic.includes('Landing Pad')) fail('Commander should be able to build Stakes, Proximity Charge, Repair Bay, Landing Pad: ' + basic.join(', '), srv);
+  if (!basic.includes('Barrier Posts') || !basic.includes('Proximity Charge') || !basic.includes('Repair Bay') || !basic.includes('Landing Pad')) fail('Commander should be able to build Barrier Posts, Proximity Charge, Repair Bay, Landing Pad: ' + basic.join(', '), srv);
 
   // Field Guide
   await p.evaluate(() => { const b = document.querySelector('#sel [data-a=guide]'); if (b) b.click(); });

@@ -1,6 +1,6 @@
 'use strict';
 /* Total Siege - line of sight + permanent exploration (black shroud). Pure functions, no DOM.
-   vis: currently seen by the local player only (allies do not share vision); explored: ever seen (never cleared); radar/sonar: blips. */
+   vis: currently seen by the local player and teammates (shared sight, radar, and sonar); explored: ever seen (never cleared). */
 (function (root) {
   const SimApi = () => (typeof module !== 'undefined' && module.exports ? require('./sim.js') : root.Sim);
   const D = () => SimApi().DEFS;
@@ -18,7 +18,7 @@
     const mark = (arr, x, y, r, v) => { const R = r / ts, cx = x / ts, cy = y / ts; for (let ty = Math.max(0, Math.floor(cy - R)); ty <= Math.min(th - 1, Math.floor(cy + R)); ty++) for (let tx = Math.max(0, Math.floor(cx - R)); tx <= Math.min(tw - 1, Math.floor(cx + R)); tx++) { const dx = tx + .5 - cx, dy = ty + .5 - cy; if (dx * dx + dy * dy <= R * R) arr[ty * tw + tx] = v; } };
     const SIM = SimApi();
     for (const e of S.ents) {
-      if (e.dead || e.carried || e.owner !== me) continue;
+      if (e.dead || e.carried || !allied(S, me, e.owner)) continue;
       const d = DEF[e.type];
       const air = e.cls === 'air' || (d && d.move === 'air');
       const sg = SIM.sightOf ? SIM.sightOf(S, e) : (e.kind === 'building' && !e.done ? 120 : d.sight);
