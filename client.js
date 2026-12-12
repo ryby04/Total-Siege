@@ -501,7 +501,7 @@
       if (units.some(u => D[u.type].W)) h += bbtn('reclaim', 'RECLAIM', cmdMode === 'reclaim' ? ' on' : '');
       if (units.some(u => u.type === 'commander')) {
         h += bbtn('capture', 'CAPTURE', cmdMode === 'capture' ? ' on' : '', 'Capture an enemy');
-        h += bbtn('overload', 'OVERLOAD', cmdMode === 'overload' ? ' on' : '', 'Short-range high-energy blast');
+        h += bbtn('overload', 'OVER<br>LOAD', cmdMode === 'overload' ? ' on' : '', 'Short-range high-energy blast');
         const clk = units.some(u => u.type === 'commander' && u.cloak);
         h += bbtn('cloak', 'CLOAK', clk ? ' on' : '', clk ? 'Cloak is on · draining energy' : 'Cloak the Commander');
       }
@@ -815,6 +815,7 @@
     const dft = $('defeat'); if (dft) dft.classList.remove('show');
     const eb = $('elimBanner'); if (eb) eb.classList.remove('show');
     const ab = $('alertBanner'); if (ab) ab.classList.remove('show');
+    if ($('sharePop')) $('sharePop').classList.remove('show');
     if (S.practice) Tut.start(); else Tut.hide();
     closeSelPick();
     idleCycle = 0;
@@ -949,7 +950,7 @@
       hiTO = setTimeout(() => { hiTO = 0; if (S === zs && Render.pumpHiTiles) Render.pumpHiTiles(S, zx0, zy0, zx1, zy1, { budgetMs: budget }); }, 0);
     }
     updateTop(); updateSide(); updateBot(); updateMapBadges(); noteElims(); if (shake > 0) shake--; if (S.tick % (looseQual > 20 ? 10 : 6) === 0) drawMini(); Tut.tick();
-    if (S.over && !overShown) { overShown = true; const dft = $('defeat'); if (dft) dft.classList.remove('show'); const won = S.winner === ME || (S.winner >= 0 && Sim.allied(S, ME, S.winner)); const anni = S.endMode === 'anni'; const teamWin = won && S.winner !== ME; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? (teamWin ? 'Your team stands victorious.' : (anni ? 'The enemy force has been wiped out.' : 'Every enemy Commander has fallen.')) : (anni ? 'Your last unit has fallen.' : 'Your Commander has been destroyed.'); fillScore(); show('over'); }
+    if (S.over && !overShown) { overShown = true; const dft = $('defeat'); if (dft) dft.classList.remove('show'); if ($('sharePop')) $('sharePop').classList.remove('show'); if ($('alertBanner')) $('alertBanner').classList.remove('show'); const won = S.winner === ME || (S.winner >= 0 && Sim.allied(S, ME, S.winner)); const anni = S.endMode === 'anni'; const teamWin = won && S.winner !== ME; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? (teamWin ? 'Your team stands victorious.' : (anni ? 'The enemy force has been wiped out.' : 'Every enemy Commander has fallen.')) : (anni ? 'Your last unit has fallen.' : 'Your Commander has been destroyed.'); fillScore(); show('over'); }
   }
   function endSession() { Tut.hide(); hideSdAsk(); S = null; vis = null; FOG = null; fogImg = null; fogC = null; if (Render.releaseTerrain) Render.releaseTerrain(); }
   $('again').addEventListener('click', () => { endSession(); if (mode === 'net') Net.leave(); show('sMain'); });
@@ -1015,21 +1016,21 @@
     for (let i = 0; i < 6; i++) if (!solo.teams[i]) solo.teams[i] = i + 1;
     solo.color = solo.colors[0];
     mapPicker($('soloMaps'), solo.map, m => { solo.map = m; renderSolo(); });
-    $('soloN').innerHTML = '<span>Players</span>' + [2, 3, 4, 5, 6].map(n => `<button class="ob${n === solo.n ? ' on' : ''}" style="min-height:40px" data-n="${n}">${n}</button>`).join('');
+    $('soloN').innerHTML = '<span>Players</span>' + [2, 3, 4, 5, 6].map(n => `<button class="ob${n === solo.n ? ' on' : ''}" style="min-height:44px" data-n="${n}">${n}</button>`).join('');
     $('soloN').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { solo.n = +b.dataset.n; renderSolo(); });
     const sz = $('soloSize');
     if (sz) {
       const cur = solo.size || 'medium';
-      sz.innerHTML = '<span>Map size</span>' + [['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']].map(([k, lab]) => `<button class="ob${cur === k ? ' on' : ''}" style="min-height:40px" data-size="${k}">${lab}</button>`).join('');
+      sz.innerHTML = '<span>Map size</span>' + [['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']].map(([k, lab]) => `<button class="ob${cur === k ? ' on' : ''}" style="min-height:44px" data-size="${k}">${lab}</button>`).join('');
       sz.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { solo.size = b.dataset.size; renderSolo(); });
     }
     const pre = $('soloPreset');
     if (pre) {
-      pre.innerHTML = '<span>Teams</span>' + [['ffa', 'FFA'], ['2v2', '2v2'], ['3v3', '3v3']].map(([k, lab]) => `<button class="ob" style="min-height:40px" data-pre="${k}">${lab}</button>`).join('');
+      pre.innerHTML = '<span>Teams</span>' + [['ffa', 'FFA'], ['2v2', '2v2'], ['3v3', '3v3']].map(([k, lab]) => `<button class="ob" style="min-height:44px" data-pre="${k}">${lab}</button>`).join('');
       pre.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { applySoloPreset(b.dataset.pre); renderSolo(); });
     }
     const swatches = (i) => Sim.COLORS.map(c => `<button class="sw${c.id === solo.colors[i] ? ' on' : ''}" style="background:${c.c}" data-slot="${i}" data-c="${c.id}" title="${c.n}"></button>`).join('');
-    const teamBtns = (i) => '<span class="tl">Team</span>' + [1, 2, 3, 4, 5, 6].map(k => `<button class="ob${solo.teams[i] === k ? ' on' : ''}" data-slot="${i}" data-team="${k}" style="min-height:40px;min-width:40px">T${k}</button>`).join('');
+    const teamBtns = (i) => '<span class="tl">Team</span>' + [1, 2, 3, 4, 5, 6].map(k => `<button class="ob${solo.teams[i] === k ? ' on' : ''}" data-slot="${i}" data-team="${k}" style="min-height:44px;min-width:44px">T${k}</button>`).join('');
     $('soloCol').innerHTML = '<span>Your color</span>' + swatches(0);
     $('soloCol').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { setSoloColor(+b.dataset.slot, b.dataset.c); renderSolo(); });
     const teamEl = $('soloTeam');
@@ -1046,7 +1047,7 @@
     $('soloDiff').querySelectorAll('[data-team]').forEach(b => b.onclick = () => { solo.teams[+b.dataset.slot] = +b.dataset.team; renderSolo(); });
     const endEl = $('soloEnd');
     if (endEl) {
-      endEl.innerHTML = '<span>Victory</span>' + [['commander', 'Commander'], ['anni', 'Annihilation']].map(([v, lab]) => `<button class="ob${solo.endMode === v ? ' on' : ''}" style="min-height:40px" data-end="${v}">${lab}</button>`).join('');
+      endEl.innerHTML = '<span>Victory</span>' + [['commander', 'Commander'], ['anni', 'Annihilation']].map(([v, lab]) => `<button class="ob${solo.endMode === v ? ' on' : ''}" style="min-height:44px" data-end="${v}">${lab}</button>`).join('');
       endEl.querySelectorAll('[data-end]').forEach(b => b.onclick = () => { solo.endMode = b.dataset.end; renderSolo(); });
     }
   }
@@ -1172,7 +1173,7 @@
       if (L.resume) return renderResumeLobby(L, me, host);
       $('lbCode').textContent = L.room; $('lbInfo').textContent = `Share code ${L.room} or link ${location.origin + location.pathname}?room=${L.room}. ${host ? 'You are host.' : 'Waiting for host to start.'}`;
       const dlab = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-      $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); const nm = s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? ('AI · ' + (dlab[Sim.normDiff(s.diff)] || 'Medium')) : s.kind === 'open' ? 'Open' : 'Closed'; const extra = host && s.kind === 'ai' ? `<button class="ob" style="min-height:44px" data-aidiff="${i}">${dlab[Sim.normDiff(s.diff)]}</button>` : ''; const tm = s.team || i + 1; const team = (s.kind === 'human' || s.kind === 'ai') ? (host ? ('<span class="tl">Team</span>' + [1,2,3,4,5,6].map(k => `<button class="ob${tm===k?' on':''}" style="min-height:36px;min-width:36px" data-team="${i}" data-tv="${k}">T${k}</button>`).join('')) : `<span class="ty">Team ${tm}</span>`) : ''; const cols = host && s.kind === 'ai' ? Sim.COLORS.map(k => `<button class="sw${k.id===s.color?' on':''}" style="background:${k.c};width:22px;height:22px;min-width:22px" data-aicol="${i}" data-c="${k.id}"></button>`).join('') : ''; return `<div class="slot" style="flex-wrap:wrap"><span class="sw" style="width:26px;height:26px;background:${s.kind === 'closed' ? '#222' : c.c}"></span><span class="nm">${nm}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${cols}${team}${extra}${host && s.kind !== 'human' ? `<button class="ob" style="min-height:44px" data-slot="${i}">${s.kind === 'open' ? '+AI' : s.kind === 'ai' ? 'Close' : 'Open'}</button>` : ''}</div>`; }).join('');
+      $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); const nm = s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? ('AI · ' + (dlab[Sim.normDiff(s.diff)] || 'Medium')) : s.kind === 'open' ? 'Open' : 'Closed'; const extra = host && s.kind === 'ai' ? `<button class="ob" style="min-height:44px" data-aidiff="${i}">${dlab[Sim.normDiff(s.diff)]}</button>` : ''; const tm = s.team || i + 1; const team = (s.kind === 'human' || s.kind === 'ai') ? (host ? ('<span class="tl">Team</span>' + [1,2,3,4,5,6].map(k => `<button class="ob${tm===k?' on':''}" style="min-height:44px;min-width:44px" data-team="${i}" data-tv="${k}">T${k}</button>`).join('')) : `<span class="ty">Team ${tm}</span>`) : ''; const cols = host && s.kind === 'ai' ? Sim.COLORS.map(k => `<button class="sw${k.id===s.color?' on':''}" style="background:${k.c};width:40px;height:40px;min-width:40px" data-aicol="${i}" data-c="${k.id}"></button>`).join('') : ''; return `<div class="slot" style="flex-wrap:wrap"><span class="sw" style="width:26px;height:26px;background:${s.kind === 'closed' ? '#222' : c.c}"></span><span class="nm">${nm}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${cols}${team}${extra}${host && s.kind !== 'human' ? `<button class="ob" style="min-height:44px" data-slot="${i}">${s.kind === 'open' ? '+AI' : s.kind === 'ai' ? 'Close' : 'Open'}</button>` : ''}</div>`; }).join('');
       $('lbSlots').querySelectorAll('[data-slot]').forEach(b => b.onclick = () => send({ t: 'slot', i: +b.dataset.slot }));
       $('lbSlots').querySelectorAll('[data-aidiff]').forEach(b => b.onclick = () => send({ t: 'aidiff', i: +b.dataset.aidiff }));
       $('lbSlots').querySelectorAll('[data-team]').forEach(b => b.onclick = () => send({ t: 'team', i: +b.dataset.team, team: +b.dataset.tv }));
@@ -1184,18 +1185,18 @@
       const sizeEl = $('lbSize');
       if (sizeEl) {
         const cur = L.size || 'medium';
-        sizeEl.innerHTML = '<span>Map size</span>' + [['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']].map(([v, lab]) => `<button class="ob${cur === v ? ' on' : ''}" style="min-height:40px" data-size="${v}" ${host ? '' : 'disabled'}>${lab}</button>`).join('');
+        sizeEl.innerHTML = '<span>Map size</span>' + [['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']].map(([v, lab]) => `<button class="ob${cur === v ? ' on' : ''}" style="min-height:44px" data-size="${v}" ${host ? '' : 'disabled'}>${lab}</button>`).join('');
         sizeEl.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { if (host) send({ t: 'size', v: b.dataset.size }); });
       }
       const preEl = $('lbPreset');
       if (preEl) {
-        preEl.innerHTML = '<span>Teams</span>' + [['ffa', 'FFA'], ['2v2', '2v2'], ['3v3', '3v3']].map(([v, lab]) => `<button class="ob" style="min-height:40px" data-pre="${v}" ${host ? '' : 'disabled'}>${lab}</button>`).join('');
+        preEl.innerHTML = '<span>Teams</span>' + [['ffa', 'FFA'], ['2v2', '2v2'], ['3v3', '3v3']].map(([v, lab]) => `<button class="ob" style="min-height:44px" data-pre="${v}" ${host ? '' : 'disabled'}>${lab}</button>`).join('');
         preEl.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { if (host) send({ t: 'preset', v: b.dataset.pre }); });
       }
       const endEl = $('lbEnd');
       if (endEl) {
         const em = L.endMode === 'anni' ? 'anni' : 'commander';
-        endEl.innerHTML = '<span>Victory</span>' + [['commander', 'Commander'], ['anni', 'Annihilation']].map(([v, lab]) => `<button class="ob${em === v ? ' on' : ''}" style="min-height:40px" data-end="${v}" ${host ? '' : 'disabled'}>${lab}</button>`).join('');
+        endEl.innerHTML = '<span>Victory</span>' + [['commander', 'Commander'], ['anni', 'Annihilation']].map(([v, lab]) => `<button class="ob${em === v ? ' on' : ''}" style="min-height:44px" data-end="${v}" ${host ? '' : 'disabled'}>${lab}</button>`).join('');
         endEl.querySelectorAll('[data-end]').forEach(b => b.onclick = () => { if (host) send({ t: 'endmode', v: b.dataset.end }); });
       }
       $('lbStart').style.display = host ? '' : 'none'; $('lbStart').textContent = 'START GAME';
@@ -1204,7 +1205,7 @@
       $('lbCode').textContent = L.room;
       const waiting = L.slots.filter(s => s.kind === 'reserved').length;
       $('lbInfo').textContent = `Saved game on ${mapName(L.resume.map)} at ${fmtTick(L.resume.tick)}. Players rejoin with code ${L.room} and land back in their own colour. ${waiting ? waiting + ' seat' + (waiting > 1 ? 's' : '') + ' waiting.' : 'Everyone is here.'} ${host ? 'You are host: press RESUME when ready, or hand an empty seat to the AI.' : 'Waiting for the host to resume.'}`;
-      $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); const nm = s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? (s.wasHuman ? (s.name || 'Player') + ' · AI takes over' : 'AI Commander') : (s.name || 'Player') + ' · waiting to rejoin'; return `<div class="slot"><span class="sw" style="width:26px;height:26px;background:${c.c};${s.kind === 'reserved' ? 'opacity:.45' : ''}"></span><span class="nm">${nm}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${host && s.wasHuman && s.kind !== 'human' ? `<button class="ob" style="min-height:36px" data-slot="${i}">${s.kind === 'reserved' ? 'AI' : 'Wait'}</button>` : ''}</div>`; }).join('');
+      $('lbSlots').innerHTML = L.slots.map((s, i) => { const c = Sim.COLORS.find(k => k.id === s.color); const nm = s.kind === 'human' ? (s.name || 'Player') + (s.id === myId ? ' (you)' : '') + (s.online ? '' : ' · offline') : s.kind === 'ai' ? (s.wasHuman ? (s.name || 'Player') + ' · AI takes over' : 'AI Commander') : (s.name || 'Player') + ' · waiting to rejoin'; return `<div class="slot"><span class="sw" style="width:26px;height:26px;background:${c.c};${s.kind === 'reserved' ? 'opacity:.45' : ''}"></span><span class="nm">${nm}</span><span class="ty">${s.kind === 'human' && L.host === s.id ? 'HOST' : ''}</span>${host && s.wasHuman && s.kind !== 'human' ? `<button class="ob" style="min-height:44px" data-slot="${i}">${s.kind === 'reserved' ? 'AI' : 'Wait'}</button>` : ''}</div>`; }).join('');
       $('lbSlots').querySelectorAll('[data-slot]').forEach(b => b.onclick = () => send({ t: 'slot', i: +b.dataset.slot }));
       const free = L.slots.filter(s => s.kind === 'reserved').map(s => s.color);
       $('lbCol').innerHTML = free.length && me ? '<span>Wrong seat? Tap your colour</span>' + free.map(id => { const c = Sim.COLORS.find(k => k.id === id); return `<button class="sw" style="background:${c.c}" data-c="${id}"></button>`; }).join('') : '';
