@@ -53,8 +53,31 @@ const Audio2 = (() => {
     if (!ac || muted || !limit('a' + kind, 9000)) return; const t = now();
     if (kind === 'lowE') { tone(t, .25, 600, 0, 'square', .07); tone(t + .3, .35, 400, 0, 'square', .07); }
     else if (kind === 'lowM') { tone(t, .25, 500, 0, 'triangle', .1); tone(t + .3, .35, 350, 0, 'triangle', .1); }
-    else if (kind === 'attack') { for (let i = 0; i < 3; i++) tone(t + i * .22, .16, 880, 660, 'square', .07); }
+    else if (kind === 'attack') alarm('default');
     else if (kind === 'launch') { for (let i = 0; i < 6; i++) tone(t + i * .4, .3, 700, 500, 'sawtooth', .08); }
+  }
+  // Loud alarm. pack is a cosmetic voice id; default is the standard klaxon. Throttled by the caller per area.
+  function alarm(pack) {
+    if (!ac || muted || !limit('alarm', 2500)) return;
+    const t = now(), id = pack || 'default';
+    if (id === 'arcade') {
+      for (let i = 0; i < 6; i++) tone(t + i * .12, .1, i % 2 ? 880 : 1320, 0, 'square', .42);
+    } else if (id === 'scifi') {
+      tone(t, .55, 420, 980, 'sine', .4); tone(t + .28, .55, 980, 360, 'sine', .36);
+      tone(t, .7, 180, 90, 'triangle', .28);
+    } else if (id === 'military') {
+      for (let i = 0; i < 4; i++) { noise(t + i * .28, .2, 900, 180, .7, .5); tone(t + i * .28, .22, 220, 110, 'sawtooth', .34); }
+    } else {
+      for (let i = 0; i < 4; i++) { tone(t + i * .24, .18, 740, 420, 'square', .4); tone(t + i * .24, .2, 140, 70, 'sine', .32); }
+    }
+  }
+  function elimSting(pack) {
+    if (!ac || muted || !limit('elim', 700)) return;
+    const t = now(), id = pack || 'default';
+    if (id === 'arcade') { tone(t, .2, 660, 0, 'square', .4); tone(t + .18, .35, 220, 80, 'square', .45); }
+    else if (id === 'scifi') { tone(t, .7, 880, 90, 'sine', .42); tone(t + .15, .5, 440, 110, 'triangle', .3); }
+    else if (id === 'military') { noise(t, .45, 600, 80, .6, .5); tone(t, .55, 160, 50, 'sawtooth', .4); }
+    else { tone(t, .45, 196, 55, 'sawtooth', .45); noise(t, .6, 400, 60, .5, .4); tone(t + .12, .35, 98, 40, 'sine', .4); }
   }
   // build hum: continuous while nanolathes run near camera
   let hum = null;
@@ -89,5 +112,5 @@ const Audio2 = (() => {
   }
   function setMute(m) { muted = m; localStorage.setItem('ts_mute', m ? '1' : '0'); if (master) master.gain.value = muted ? 0 : vol; }
   function setVol(v) { vol = v; localStorage.setItem('ts_vol', v); if (master && !muted) master.gain.value = v; }
-  return { init, weapon, boom, ui, alert, setHum, setMute, setVol, get muted() { return muted; }, get vol() { return vol; }, setListener(x, y, z) { listener = { x, y, z }; } };
+  return { init, weapon, boom, ui, alert, alarm, elimSting, setHum, setMute, setVol, get muted() { return muted; }, get vol() { return vol; }, setListener(x, y, z) { listener = { x, y, z }; } };
 })();

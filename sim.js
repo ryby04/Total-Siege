@@ -15,45 +15,45 @@
   const w = (type, dmg, range, rate, aoe) => ({ type, dmg, range, rate, aoe: aoe || 0 });
   function U(id, o) { D[id] = Object.assign({ id, kind: 'unit', sight: 330, turn: 0.12, weapons: [] }, o); D[id].move = o.move || { cmdr: 'ground', veh: 'ground', bot: 'ground', hover: 'hover', air: 'air', ship: 'ship', sub: 'ship' }[o.cls]; }
   function B(id, o) { D[id] = Object.assign({ id, kind: 'building', cls: 'bld', sight: 280, turn: 0.1, weapons: [] }, o); D[id].r = o.fp * 20 * 0.92; }
-  // ---- units (original names; roles modelled on classic 90s RTS) ----
+  // ---- units (plain descriptive names; ids stay stable for saves) ----
   U('commander', { name: 'Commander', cls: 'cmdr', hp: 3000, speed: 1.15, r: 17, W: 300, sight: 420, cost: [2500, 25000], bt: 75000, weapons: [w('laser', 45, 230, 15)], builds: 'cmdr', turn: 0.15 });
-  U('dart', { name: 'Dart', role: 'Fast scout car', cls: 'veh', hp: 260, speed: 3.0, r: 9, cost: [32, 350], bt: 900, weapons: [w('laser', 9, 170, 10)], sight: 450, turn: 0.2 });
-  U('bulwark', { name: 'Bulwark', role: 'Medium tank', cls: 'veh', hp: 950, speed: 1.6, r: 13, cost: [125, 1100], bt: 2600, weapons: [w('cannon', 62, 260, 45)] });
-  U('titan', { name: 'Titan', role: 'Heavy assault tank', cls: 'veh', hp: 2500, speed: 1.0, r: 18, cost: [310, 3200], bt: 7000, weapons: [w('cannon', 150, 290, 60, 28)], turn: 0.07 });
-  U('howler', { name: 'Howler', role: 'Mobile artillery', cls: 'veh', hp: 620, speed: 1.2, r: 13, cost: [160, 1600], bt: 3600, weapons: [w('plasma', 125, 620, 95, 60)] });
-  U('flak', { name: 'Skyward', role: 'Mobile anti-air', cls: 'veh', hp: 620, speed: 1.7, r: 12, cost: [135, 1400], bt: 3000, weapons: [w('aa', 60, 420, 30)] });
-  U('mason', { name: 'Mason', role: 'Construction vehicle', cls: 'veh', hp: 950, speed: 1.5, r: 13, W: 100, cost: [140, 1300], bt: 3800, builds: 'adv' });
-  U('grunt', { name: 'Grunt', role: 'Light laser bot', cls: 'bot', hp: 320, speed: 1.9, r: 9, cost: [46, 650], bt: 1400, weapons: [w('laser', 13, 190, 12)], turn: 0.3 });
-  U('lancer', { name: 'Lancer', role: 'Rocket bot', cls: 'bot', hp: 560, speed: 1.4, r: 11, cost: [110, 1050], bt: 2300, weapons: [w('rocket', 95, 340, 70)], turn: 0.3 });
-  U('rivet', { name: 'Rivet', role: 'Construction bot', cls: 'bot', hp: 520, speed: 1.4, r: 11, W: 80, cost: [110, 1200], bt: 3200, builds: 'adv', turn: 0.3 });
-  U('wader', { name: 'Wader', role: 'Construction hovercraft', cls: 'hover', hp: 760, speed: 2.0, r: 13, W: 90, cost: [396, 4370], bt: 8000, builds: 'adv', turn: 0.1 });
-  U('skimmer', { name: 'Skimmer', role: 'Hover tank', cls: 'hover', hp: 820, speed: 2.2, r: 13, cost: [150, 1700], bt: 3600, weapons: [w('cannon', 46, 245, 35)], turn: 0.1 });
-  U('riptide', { name: 'Riptide', role: 'Hover rocket skiff', cls: 'hover', hp: 720, speed: 2.0, r: 14, cost: [200, 2400], bt: 4600, weapons: [w('rocket', 72, 330, 55)], turn: 0.1 });
-  U('hawk', { name: 'Hawk', role: 'Fighter', cls: 'air', hp: 320, speed: 5.0, r: 12, cost: [78, 2600], bt: 4000, weapons: [w('aa', 42, 270, 25)], sight: 420, turn: 0.1 });
-  U('thunder', { name: 'Thunderhead', role: 'Bomber', cls: 'air', hp: 950, speed: 3.4, r: 17, cost: [145, 5000], bt: 7000, weapons: [w('bomb', 260, 34, 40, 75)], turn: 0.06 });
-  U('pelican', { name: 'Pelican', role: 'Air transport', cls: 'air', hp: 720, speed: 3.5, r: 17, cost: [90, 2000], bt: 4500, carry: 1, turn: 0.08 });
-  U('kestrel', { name: 'Kestrel', role: 'Construction aircraft', cls: 'air', hp: 320, speed: 3.6, r: 13, W: 60, cost: [120, 2500], bt: 5000, builds: 'adv', turn: 0.12 });
-  U('peregrine', { name: 'Peregrine', role: 'Scout plane (radar)', cls: 'air', hp: 160, speed: 6.0, r: 12, cost: [32, 1200], bt: 1800, sight: 620, radar: 900, turn: 0.09 });
-  U('corsair', { name: 'Corsair', role: 'Destroyer (sonar)', cls: 'ship', hp: 3100, speed: 1.4, r: 22, cost: [900, 6000], bt: 12000, weapons: [w('cannon', 115, 390, 40), w('depth', 120, 270, 60)], sight: 420, sonar: 450, turn: 0.05 });
-  U('eel', { name: 'Eel', role: 'Submarine', cls: 'sub', hp: 1500, speed: 1.6, r: 17, cost: [700, 5000], bt: 10000, weapons: [w('torp', 400, 340, 90)], sonar: 380, turn: 0.06 });
-  U('tender', { name: 'Tender', role: 'Construction ship', cls: 'ship', hp: 1500, speed: 1.5, r: 18, W: 120, cost: [250, 1800], bt: 4500, builds: 'adv', turn: 0.06 });
-  U('fuse', { name: 'Fuse', role: 'Kamikaze bot', cls: 'bot', hp: 180, speed: 2.6, r: 8, cost: [70, 800], bt: 1600, kamikaze: { r: 72, dmg: 900 }, turn: 0.35 });
-  U('ford', { name: 'Ford', role: 'Amphibious assault vehicle', cls: 'veh', move: 'amph', hp: 1400, speed: 1.55, r: 14, cost: [280, 2600], bt: 6200, weapons: [w('cannon', 80, 270, 48)], turn: 0.09 });
-  U('vanguard', { name: 'Vanguard', role: 'Advanced heavy tank', cls: 'veh', hp: 3800, speed: 0.95, r: 20, cost: [620, 4800], bt: 11000, weapons: [w('cannon', 210, 320, 55, 32)], turn: 0.06 });
-  U('longhorn', { name: 'Longhorn', role: 'Advanced mobile artillery', cls: 'veh', hp: 900, speed: 1.05, r: 15, cost: [420, 4200], bt: 9000, weapons: [w('plasma', 200, 780, 110, 80)] });
-  U('ward', { name: 'Ward', role: 'Advanced mobile anti-air', cls: 'veh', hp: 980, speed: 1.5, r: 13, cost: [280, 2800], bt: 5600, weapons: [w('aa', 95, 500, 22)] });
-  U('foreman', { name: 'Foreman', role: 'Advanced construction vehicle', cls: 'veh', hp: 1400, speed: 1.45, r: 14, W: 140, cost: [280, 3200], bt: 7200, builds: 'adv' });
-  U('sentinel', { name: 'Sentinel', role: 'Advanced assault bot', cls: 'bot', hp: 1100, speed: 1.55, r: 12, cost: [240, 2200], bt: 4800, weapons: [w('laser', 42, 240, 10)], turn: 0.28 });
-  U('stormer', { name: 'Stormer', role: 'Advanced rocket bot', cls: 'bot', hp: 880, speed: 1.25, r: 12, cost: [260, 2400], bt: 5200, weapons: [w('rocket', 160, 420, 60)], turn: 0.26 });
-  U('smith', { name: 'Smith', role: 'Advanced construction bot', cls: 'bot', hp: 820, speed: 1.35, r: 12, W: 120, cost: [200, 2800], bt: 6400, builds: 'adv', turn: 0.28 });
-  U('raptor', { name: 'Raptor', role: 'Advanced fighter', cls: 'air', hp: 620, speed: 5.4, r: 13, cost: [180, 4800], bt: 7000, weapons: [w('aa', 70, 310, 18)], sight: 480, turn: 0.1 });
-  U('hailstorm', { name: 'Hailstorm', role: 'Advanced bomber', cls: 'air', hp: 1500, speed: 3.2, r: 19, cost: [280, 8200], bt: 9600, weapons: [w('bomb', 420, 40, 36, 95)], turn: 0.05 });
-  U('osprey', { name: 'Osprey', role: 'Advanced construction aircraft', cls: 'air', hp: 520, speed: 3.5, r: 14, W: 90, cost: [200, 4000], bt: 6800, builds: 'adv', turn: 0.11 });
-  U('breaker', { name: 'Breaker', role: 'Advanced hover tank', cls: 'hover', hp: 1600, speed: 2.0, r: 15, cost: [360, 3600], bt: 8200, weapons: [w('cannon', 90, 280, 32)], turn: 0.09 });
-  U('tidewright', { name: 'Tidewright', role: 'Advanced construction hovercraft', cls: 'hover', hp: 1100, speed: 2.0, r: 14, W: 130, cost: [420, 4800], bt: 8600, builds: 'adv', turn: 0.1 });
-  U('ironwake', { name: 'Ironwake', role: 'Battleship', cls: 'ship', hp: 6200, speed: 1.15, r: 28, cost: [1800, 11000], bt: 20000, weapons: [w('cannon', 200, 520, 50, 36), w('aa', 50, 400, 28)], sight: 460, sonar: 360, turn: 0.04 });
-  U('nightfin', { name: 'Nightfin', role: 'Advanced submarine', cls: 'sub', hp: 2400, speed: 1.55, r: 19, cost: [1400, 8000], bt: 15000, weapons: [w('torp', 620, 400, 80)], sonar: 480, turn: 0.05 });
-  U('shipwright', { name: 'Shipwright', role: 'Advanced construction ship', cls: 'ship', hp: 2200, speed: 1.4, r: 20, W: 160, cost: [420, 3600], bt: 8000, builds: 'adv', turn: 0.05 });
+  U('dart', { name: 'Light Scout Car', role: 'Fast scout car', cls: 'veh', hp: 260, speed: 3.0, r: 9, cost: [32, 350], bt: 900, weapons: [w('laser', 9, 170, 10)], sight: 450, turn: 0.2 });
+  U('bulwark', { name: 'Medium Tank', role: 'Medium tank', cls: 'veh', hp: 950, speed: 1.6, r: 13, cost: [125, 1100], bt: 2600, weapons: [w('cannon', 62, 260, 45)] });
+  U('titan', { name: 'Heavy Tank', role: 'Heavy assault tank', cls: 'veh', hp: 2500, speed: 1.0, r: 18, cost: [310, 3200], bt: 7000, weapons: [w('cannon', 150, 290, 60, 28)], turn: 0.07 });
+  U('howler', { name: 'Artillery Vehicle', role: 'Mobile artillery', cls: 'veh', hp: 620, speed: 1.2, r: 13, cost: [160, 1600], bt: 3600, weapons: [w('plasma', 125, 620, 95, 60)] });
+  U('flak', { name: 'Anti-Air Vehicle', role: 'Mobile anti-air', cls: 'veh', hp: 620, speed: 1.7, r: 12, cost: [135, 1400], bt: 3000, weapons: [w('aa', 60, 420, 30)] });
+  U('mason', { name: 'Construction Vehicle', role: 'Construction vehicle', cls: 'veh', hp: 950, speed: 1.5, r: 13, W: 100, cost: [140, 1300], bt: 3800, builds: 'adv' });
+  U('grunt', { name: 'Light Laser Bot', role: 'Light laser bot', cls: 'bot', hp: 320, speed: 1.9, r: 9, cost: [46, 650], bt: 1400, weapons: [w('laser', 13, 190, 12)], turn: 0.3 });
+  U('lancer', { name: 'Rocket Bot', role: 'Rocket bot', cls: 'bot', hp: 560, speed: 1.4, r: 11, cost: [110, 1050], bt: 2300, weapons: [w('rocket', 95, 340, 70)], turn: 0.3 });
+  U('rivet', { name: 'Construction Bot', role: 'Construction bot', cls: 'bot', hp: 520, speed: 1.4, r: 11, W: 80, cost: [110, 1200], bt: 3200, builds: 'adv', turn: 0.3 });
+  U('wader', { name: 'Construction Hovercraft', role: 'Construction hovercraft', cls: 'hover', hp: 760, speed: 2.0, r: 13, W: 90, cost: [396, 4370], bt: 8000, builds: 'adv', turn: 0.1 });
+  U('skimmer', { name: 'Hover Tank', role: 'Hover tank', cls: 'hover', hp: 820, speed: 2.2, r: 13, cost: [150, 1700], bt: 3600, weapons: [w('cannon', 46, 245, 35)], turn: 0.1 });
+  U('riptide', { name: 'Hover Rocket', role: 'Hover rocket skiff', cls: 'hover', hp: 720, speed: 2.0, r: 14, cost: [200, 2400], bt: 4600, weapons: [w('rocket', 72, 330, 55)], turn: 0.1 });
+  U('hawk', { name: 'Fighter', role: 'Fighter', cls: 'air', hp: 320, speed: 5.0, r: 12, cost: [78, 2600], bt: 4000, weapons: [w('aa', 42, 270, 25)], sight: 420, turn: 0.1 });
+  U('thunder', { name: 'Bomber', role: 'Bomber', cls: 'air', hp: 950, speed: 3.4, r: 17, cost: [145, 5000], bt: 7000, weapons: [w('bomb', 260, 34, 40, 75)], turn: 0.06 });
+  U('pelican', { name: 'Transport', role: 'Air transport', cls: 'air', hp: 720, speed: 3.5, r: 17, cost: [90, 2000], bt: 4500, carry: 1, turn: 0.08 });
+  U('kestrel', { name: 'Construction Aircraft', role: 'Construction aircraft', cls: 'air', hp: 320, speed: 3.6, r: 13, W: 60, cost: [120, 2500], bt: 5000, builds: 'adv', turn: 0.12 });
+  U('peregrine', { name: 'Scout Plane', role: 'Scout plane (radar)', cls: 'air', hp: 160, speed: 6.0, r: 12, cost: [32, 1200], bt: 1800, sight: 620, radar: 900, turn: 0.09 });
+  U('corsair', { name: 'Destroyer', role: 'Destroyer (sonar)', cls: 'ship', hp: 3100, speed: 1.4, r: 22, cost: [900, 6000], bt: 12000, weapons: [w('cannon', 115, 390, 40), w('depth', 120, 270, 60)], sight: 420, sonar: 450, turn: 0.05 });
+  U('eel', { name: 'Submarine', role: 'Submarine', cls: 'sub', hp: 1500, speed: 1.6, r: 17, cost: [700, 5000], bt: 10000, weapons: [w('torp', 400, 340, 90)], sonar: 380, turn: 0.06 });
+  U('tender', { name: 'Construction Ship', role: 'Construction ship', cls: 'ship', hp: 1500, speed: 1.5, r: 18, W: 120, cost: [250, 1800], bt: 4500, builds: 'adv', turn: 0.06 });
+  U('fuse', { name: 'Explosive Bot', role: 'Kamikaze bot', cls: 'bot', hp: 180, speed: 2.6, r: 8, cost: [70, 800], bt: 1600, kamikaze: { r: 72, dmg: 900 }, turn: 0.35 });
+  U('ford', { name: 'Amphibious Vehicle', role: 'Amphibious assault vehicle', cls: 'veh', move: 'amph', hp: 1400, speed: 1.55, r: 14, cost: [280, 2600], bt: 6200, weapons: [w('cannon', 80, 270, 48)], turn: 0.09 });
+  U('vanguard', { name: 'Advanced Heavy Tank', role: 'Advanced heavy tank', cls: 'veh', hp: 3800, speed: 0.95, r: 20, cost: [620, 4800], bt: 11000, weapons: [w('cannon', 210, 320, 55, 32)], turn: 0.06 });
+  U('longhorn', { name: 'Heavy Artillery', role: 'Advanced mobile artillery', cls: 'veh', hp: 900, speed: 1.05, r: 15, cost: [420, 4200], bt: 9000, weapons: [w('plasma', 200, 780, 110, 80)] });
+  U('ward', { name: 'Heavy Anti-Air', role: 'Advanced mobile anti-air', cls: 'veh', hp: 980, speed: 1.5, r: 13, cost: [280, 2800], bt: 5600, weapons: [w('aa', 95, 500, 22)] });
+  U('foreman', { name: 'Heavy Construction Vehicle', role: 'Advanced construction vehicle', cls: 'veh', hp: 1400, speed: 1.45, r: 14, W: 140, cost: [280, 3200], bt: 7200, builds: 'adv' });
+  U('sentinel', { name: 'Heavy Assault Bot', role: 'Advanced assault bot', cls: 'bot', hp: 1100, speed: 1.55, r: 12, cost: [240, 2200], bt: 4800, weapons: [w('laser', 42, 240, 10)], turn: 0.28 });
+  U('stormer', { name: 'Heavy Rocket Bot', role: 'Advanced rocket bot', cls: 'bot', hp: 880, speed: 1.25, r: 12, cost: [260, 2400], bt: 5200, weapons: [w('rocket', 160, 420, 60)], turn: 0.26 });
+  U('smith', { name: 'Heavy Construction Bot', role: 'Advanced construction bot', cls: 'bot', hp: 820, speed: 1.35, r: 12, W: 120, cost: [200, 2800], bt: 6400, builds: 'adv', turn: 0.28 });
+  U('raptor', { name: 'Heavy Fighter', role: 'Advanced fighter', cls: 'air', hp: 620, speed: 5.4, r: 13, cost: [180, 4800], bt: 7000, weapons: [w('aa', 70, 310, 18)], sight: 480, turn: 0.1 });
+  U('hailstorm', { name: 'Heavy Bomber', role: 'Advanced bomber', cls: 'air', hp: 1500, speed: 3.2, r: 19, cost: [280, 8200], bt: 9600, weapons: [w('bomb', 420, 40, 36, 95)], turn: 0.05 });
+  U('osprey', { name: 'Heavy Construction Aircraft', role: 'Advanced construction aircraft', cls: 'air', hp: 520, speed: 3.5, r: 14, W: 90, cost: [200, 4000], bt: 6800, builds: 'adv', turn: 0.11 });
+  U('breaker', { name: 'Heavy Hover Tank', role: 'Advanced hover tank', cls: 'hover', hp: 1600, speed: 2.0, r: 15, cost: [360, 3600], bt: 8200, weapons: [w('cannon', 90, 280, 32)], turn: 0.09 });
+  U('tidewright', { name: 'Heavy Construction Hovercraft', role: 'Advanced construction hovercraft', cls: 'hover', hp: 1100, speed: 2.0, r: 14, W: 130, cost: [420, 4800], bt: 8600, builds: 'adv', turn: 0.1 });
+  U('ironwake', { name: 'Battleship', role: 'Battleship', cls: 'ship', hp: 6200, speed: 1.15, r: 28, cost: [1800, 11000], bt: 20000, weapons: [w('cannon', 200, 520, 50, 36), w('aa', 50, 400, 28)], sight: 460, sonar: 360, turn: 0.04 });
+  U('nightfin', { name: 'Heavy Submarine', role: 'Advanced submarine', cls: 'sub', hp: 2400, speed: 1.55, r: 19, cost: [1400, 8000], bt: 15000, weapons: [w('torp', 620, 400, 80)], sonar: 480, turn: 0.05 });
+  U('shipwright', { name: 'Heavy Construction Ship', role: 'Advanced construction ship', cls: 'ship', hp: 2200, speed: 1.4, r: 20, W: 160, cost: [420, 3600], bt: 8000, builds: 'adv', turn: 0.05 });
   // ---- structures ----
   B('extractor', { name: 'Metal Extractor', fp: 2, hp: 420, cost: [50, 520], bt: 1800, spot: 'metal', metal: 2.0 });
   B('solar', { name: 'Solar Collector', fp: 2, hp: 620, cost: [145, 0], bt: 2800, energy: 20 });
@@ -65,20 +65,20 @@
   B('mstore', { name: 'Metal Storage', fp: 2, hp: 1000, cost: [300, 600], bt: 3000, mstore: 3000 });
   B('estore', { name: 'Energy Storage', fp: 2, hp: 1200, cost: [200, 1500], bt: 3500, estore: 6000 });
   B('vehfac', { name: 'Vehicle Factory', fp: 4, hp: 3000, cost: [650, 1250], bt: 7000, W: 100, makes: ['dart', 'bulwark', 'titan', 'howler', 'flak', 'mason'] });
-  B('botlab', { name: 'Bot Lab', fp: 4, hp: 2600, cost: [600, 1100], bt: 6500, W: 100, makes: ['grunt', 'lancer', 'rivet', 'fuse'] });
+  B('botlab', { name: 'Bot Factory', fp: 4, hp: 2600, cost: [600, 1100], bt: 6500, W: 100, makes: ['grunt', 'lancer', 'rivet', 'fuse'] });
   B('airplant', { name: 'Aircraft Plant', fp: 4, hp: 2400, cost: [800, 1500], bt: 8000, W: 100, makes: ['hawk', 'thunder', 'pelican', 'kestrel', 'peregrine'] });
   B('hoverplant', { name: 'Hover Plant', fp: 4, hp: 2800, cost: [700, 1400], bt: 8000, W: 100, makes: ['skimmer', 'riptide', 'wader'] });
   B('shipyard', { name: 'Shipyard', fp: 4, hp: 3000, cost: [600, 1200], bt: 7000, W: 100, water: 1, makes: ['corsair', 'eel', 'tender'] });
-  B('llt', { name: 'Sentry Laser', fp: 2, hp: 1050, cost: [85, 700], bt: 2500, weapons: [w('laser', 26, 310, 12)] });
-  B('heavy', { name: 'Bastion Cannon', fp: 3, hp: 4200, cost: [420, 3600], bt: 9000, weapons: [w('cannon', 125, 390, 35, 20)] });
-  B('aatower', { name: 'Flak Spire', fp: 2, hp: 1250, cost: [250, 2000], bt: 5000, weapons: [w('aa', 72, 520, 25)] });
-  B('torpedo', { name: 'Harpoon Battery', fp: 2, hp: 1500, cost: [200, 1500], bt: 4500, water: 1, weapons: [w('torp', 300, 390, 70)], sonar: 400 });
-  B('artillery', { name: 'Longreach Cannon', fp: 3, hp: 5200, cost: [3500, 30000], bt: 60000, weapons: [w('plasma', 420, 1750, 150, 110)] });
+  B('llt', { name: 'Light Laser Tower', fp: 2, hp: 1050, cost: [85, 700], bt: 2500, weapons: [w('laser', 26, 310, 12)] });
+  B('heavy', { name: 'Heavy Cannon', fp: 3, hp: 4200, cost: [420, 3600], bt: 9000, weapons: [w('cannon', 125, 390, 35, 20)] });
+  B('aatower', { name: 'Anti-Air Tower', fp: 2, hp: 1250, cost: [250, 2000], bt: 5000, weapons: [w('aa', 72, 520, 25)] });
+  B('torpedo', { name: 'Torpedo Battery', fp: 2, hp: 1500, cost: [200, 1500], bt: 4500, water: 1, weapons: [w('torp', 300, 390, 70)], sonar: 400 });
+  B('artillery', { name: 'Long Range Cannon', fp: 3, hp: 5200, cost: [3500, 30000], bt: 60000, weapons: [w('plasma', 420, 1750, 150, 110)] });
   B('radar', { name: 'Radar Tower', fp: 1, hp: 220, cost: [60, 500], bt: 1200, radar: 1150, sight: 300 });
-  B('jammer', { name: 'Jammer Mast', fp: 2, hp: 420, cost: [100, 1200], bt: 3000, jam: 430 });
-  B('nuke', { name: 'Sunfall Silo', fp: 3, hp: 5000, cost: [5000, 60000], bt: 90000, stock: { cost: [800, 25000], bt: 30000, max: 2 } });
-  B('antinuke', { name: 'Umbrella Shield', fp: 3, hp: 4200, cost: [1500, 25000], bt: 45000, stock: { cost: [300, 6000], bt: 12000, max: 2 }, shield: 1000 });
-  B('stakes', { name: 'Stakes', fp: 1, hp: 800, cost: [20, 40], bt: 400 });
+  B('jammer', { name: 'Radar Jammer', fp: 2, hp: 420, cost: [100, 1200], bt: 3000, jam: 430 });
+  B('nuke', { name: 'Missile Silo', fp: 3, hp: 5000, cost: [5000, 60000], bt: 90000, stock: { cost: [800, 25000], bt: 30000, max: 2 } });
+  B('antinuke', { name: 'Anti-Missile Shield', fp: 3, hp: 4200, cost: [1500, 25000], bt: 45000, stock: { cost: [300, 6000], bt: 12000, max: 2 }, shield: 1000 });
+  B('stakes', { name: 'Barrier Posts', fp: 1, hp: 800, cost: [20, 40], bt: 400 });
   B('charge', { name: 'Proximity Charge', fp: 1, hp: 80, cost: [25, 120], bt: 500, mine: { r: 52, dmg: 480 } });
   B('repairbay', { name: 'Repair Bay', fp: 3, hp: 1800, cost: [280, 1200], bt: 4000, repair: 50 });
   B('airpad', { name: 'Landing Pad', fp: 3, hp: 1400, cost: [220, 1000], bt: 3600, repair: 55, airpad: 1 });
@@ -147,9 +147,10 @@
     const n = Math.max(2, Math.min(6, pl.length));
     uniqueColors(pl, n);
     for (let i = 0; i < n; i++) pl[i].team = normTeam(pl[i].team, i);
-    const map = Maps.genMap(cfg.map || 'highlands', n, cfg.seed || 1, { world: cfg.world });
+    const size = Maps.normSize ? Maps.normSize(cfg.size) : 'medium';
+    const map = Maps.genMap(cfg.map || 'highlands', n, cfg.seed || 1, { world: cfg.world, size });
     const endMode = (cfg.endMode === 'anni' || cfg.endMode === 'annihilation') ? 'anni' : 'commander';
-    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0, endMode, world: map.W }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [],
+    const S = { cfg: { map: map.id, seed: cfg.seed || 1, players: pl.slice(0, n), practice: cfg.practice ? 1 : 0, endMode, world: map.W, size: cfg.world > 0 ? (cfg.size || 'custom') : size, mapTheme: cfg.mapTheme || '' }, tick: 0, rng: (cfg.seed || 1) | 0, nextId: 1, ents: [], byId: new Map(), fx: [], proj: [], mapTheme: cfg.mapTheme || '',
       players: [], map, W: map.W, H: map.H, over: false, winner: -1, practice: !!cfg.practice, endMode, speed: 1, wind: (map.wind[0] + map.wind[1]) / 2, windT: map.wind[1], spots: map.spots, vents: map.vents };
     S.feats = []; S.fid = 1;
     for (const f of map.feats) addFeat(S, f.k, f.x, f.y, f.k === 'tree' ? 0 : f.k === 'rock' ? Math.round(6 + f.s * 18) : Math.round(40 + f.s * 90), f.k === 'tree' ? Math.round(12 + f.s * 30) : 0, { s: f.s, r: f.r });
@@ -160,8 +161,9 @@
       const st = map.starts[i];
       const diff = normDiff(pl[i].diff);
       const wave0 = diff === 'easy' ? 14 : diff === 'hard' ? 5 : 8;
+      const look = pl[i].look && typeof pl[i].look === 'object' ? pl[i].look : null;
       S.players.push({ id: i, color: c.c, colorId: c.id, team: pl[i].team, name: pl[i].name || c.n, ai: !!pl[i].ai, passive: !!pl[i].passive, diff, alive: true, m: 1000, e: 1000, capM: 1000, capE: 1000,
-        im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: wave0, aiT: 0, form: 0 });
+        im: 0, ie: 0, sm: 0, se: 0, sx: st.x, sy: st.y, wave: wave0, aiT: 0, form: 0, kills: 0, built: 0, mined: 0, look });
     }
     for (const p of S.players) {
       const c = addEnt(S, p.id, 'commander', p.sx, p.sy);
@@ -468,7 +470,7 @@
     S.fx.push({ k: 'capture', x: t.x, y: t.y, o: p, t: S.tick, id: t.id });
     for (const e of S.ents) if (e.order && e.order.t === 'capture' && e.order.id === t.id) setOrder(e, null);
   }
-  function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; if (o) e.park = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; if (e.landed && o && (PATHED[o.t] || o.t === 'attack')) e.landed = 0; }
+  function setOrder(e, o) { if (!o && e.q && e.q.length) o = e.q.shift(); if (e.q && !e.q.length) e.q = null; if (o) e.park = null; e.order = o; e.path = null; e.needPath = !!(o && PATHED[o.t]) && e.cls !== 'air'; e.stuck = 0; e.stallN = 0; e.stallTry = 0; e.stallKey = 0; if (e.landed && o && (PATHED[o.t] || o.t === 'attack')) e.landed = 0; }
   // give an order now, or append it (shift-queue) when c.qd is set and the unit is busy
   function give(e, o, qd) { if (qd && (e.order || (e.q && e.q.length))) { if (!e.q) e.q = []; if (e.q.length < 24) e.q.push(o); } else { e.q = null; setOrder(e, o); } }
   function formSpacing(us) {
@@ -719,10 +721,22 @@
         break;
       }
       case 'speed': { const v = c.v | 0; if (v === 1 || v === 2 || v === 4) S.speed = v; break; }
+      case 'share': {
+        const to = S.players[c.to | 0];
+        if (!to || to.id === pl.id || !to.alive || !allied(S, pl.id, to.id)) break;
+        const sendM = Math.max(0, Math.min(pl.m, Math.round(+c.m || 0)));
+        const sendE = Math.max(0, Math.min(pl.e, Math.round(+c.e || 0)));
+        if (sendM <= 0 && sendE <= 0) break;
+        pl.m -= sendM; pl.e -= sendE;
+        to.m = Math.min(to.capM, to.m + sendM);
+        to.e = Math.min(to.capE, to.e + sendE);
+        S.fx.push({ k: 'share', o: pl.id, to: to.id, m: sendM, e: sendE, t: S.tick });
+        break;
+      }
       case 'stop': for (const e of units()) { e.q = null; setOrder(e, null); } break;
       case 'load': { const t = own(c.target); if (!t || t.kind !== 'unit' || t.cls === 'air' || t.cls === 'ship' || t.cls === 'sub' || t.type === 'commander' && false) return; for (const e of units()) if (D[e.type].carry && !e.cargo) { setOrder(e, { t: 'load', id: t.id }); break; } break; }
       case 'unload': for (const e of units()) if (e.cargo) unload(S, e); break;
-      case 'nuke': { const s = own(c.id); if (!s || s.type !== 'nuke' || !s.done || s.stock < 1) return; s.stock--; S.proj.push({ k: 'nuke', x: s.x, y: s.y, sx: s.x, sy: s.y, tx: c.x, ty: c.y, spd: 5, o: c.p, t: 0 }); S.fx.push({ k: 'launch', x: s.x, y: s.y, o: c.p, t: S.tick }); break; }
+      case 'nuke': { const s = own(c.id); if (!s || s.type !== 'nuke' || !s.done || s.stock < 1) return; s.stock--; S.proj.push(takeProj({ k: 'nuke', x: s.x, y: s.y, sx: s.x, sy: s.y, tx: c.x, ty: c.y, spd: 5, o: c.p, t: 0 })); S.fx.push({ k: 'launch', x: s.x, y: s.y, o: c.p, t: S.tick }); break; }
     }
   }
   function unload(S, e) {
@@ -770,14 +784,22 @@
   }
 
   // ---------------- combat ----------------
+  const projFree = [];
+  function takeProj(o) {
+    const p = projFree.pop();
+    if (!p) return o;
+    for (const k in p) delete p[k];
+    return Object.assign(p, o);
+  }
+  function dropProj(p) { if (p && projFree.length < 480) projFree.push(p); }
   function fireWeapon(S, e, k, wp, t) {
     e.cds[k] = vetRate(e, wp.rate); e.cloak = 0;
     const spec = WT[wp.type], ang = Math.atan2(t.y - e.y, t.x - e.x), dmg = vetDmg(e, wp.dmg);
     const mx = e.x + Math.cos(ang) * e.r, my = e.y + Math.sin(ang) * e.r;
     S.fx.push({ k: 'shot', w: wp.type, x: mx, y: my, x2: t.x, y2: t.y, o: e.owner, t: S.tick, id: e.id });
     if (wp.type === 'laser') { damage(S, t, dmg, e.owner, e); S.fx.push({ k: 'hit', w: 'laser', x: t.x, y: t.y, t: S.tick }); return; }
-    if (wp.type === 'bomb') { S.proj.push({ k: 'bomb', x: e.x, y: e.y, tx: e.x + Math.cos(e.hd) * 30, ty: e.y + Math.sin(e.hd) * 30, spd: 0, ttl: 12, dmg, aoe: wp.aoe, o: e.owner, sid: e.id, t: 0, dom: spec.dom }); return; }
-    S.proj.push({ k: wp.type, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, tid: spec.home ? t.id : 0, spd: spec.spd, dmg, aoe: wp.aoe, o: e.owner, sid: e.id, t: 0, ttl: 260, dom: spec.dom });
+    if (wp.type === 'bomb') { S.proj.push(takeProj({ k: 'bomb', x: e.x, y: e.y, tx: e.x + Math.cos(e.hd) * 30, ty: e.y + Math.sin(e.hd) * 30, spd: 0, ttl: 12, dmg, aoe: wp.aoe, o: e.owner, sid: e.id, t: 0, dom: spec.dom })); return; }
+    S.proj.push(takeProj({ k: wp.type, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, tid: spec.home ? t.id : 0, spd: spec.spd, dmg, aoe: wp.aoe, o: e.owner, sid: e.id, t: 0, ttl: 260, dom: spec.dom }));
   }
   function damage(S, t, dmg, from, atk) {
     if (t.dead) return;
@@ -924,22 +946,63 @@
   }
   function packEx(arr) { let s = ''; for (let i = 0; i < arr.length; i++) s += arr[i] ? '1' : '0'; return s.replace(/(.)\1*/g, r => r.length + r[0] + ','); }
   function unpackEx(arr, str) { if (!str || !arr) return; let i = 0; for (const tok of str.split(',')) { if (!tok) continue; const n = parseInt(tok.slice(0, -1), 10), v = tok[tok.length - 1] === '1' ? 1 : 0; for (let k = 0; k < n && i < arr.length; k++) arr[i++] = v; } }
-  function alliedVis(S, me, o) { return o === me; }
   function explore(S) {
     const m = S.map, N = m.tw * m.th, ts = m.ts;
     for (const p of S.players) {
       if (!p.explored || p.explored.length !== N) p.explored = new Uint8Array(N);
-      if (!p.alive) continue;
-      for (const e of S.ents) {
-        if (e.dead || e.carried || e.owner !== p.id) continue;
-        const air = e.cls === 'air' || (D[e.type] && D[e.type].move === 'air');
-        const sg = sightOf(S, e);
-        const tx = (e.x / ts) | 0, ty = (e.y / ts) | 0, sr = (sg + 0.5) | 0;
-        if (e._exTx === tx && e._exTy === ty && e._exR === sr && e._exAir === (air ? 1 : 0)) continue;
-        e._exTx = tx; e._exTy = ty; e._exR = sr; e._exAir = air ? 1 : 0;
+    }
+    for (const e of S.ents) {
+      if (e.dead || e.carried) continue;
+      const owner = S.players[e.owner];
+      if (!owner || !owner.alive) continue;
+      const air = e.cls === 'air' || (D[e.type] && D[e.type].move === 'air');
+      const sg = sightOf(S, e);
+      const tx = (e.x / ts) | 0, ty = (e.y / ts) | 0, sr = (sg + 0.5) | 0;
+      if (e._exTx === tx && e._exTy === ty && e._exR === sr && e._exAir === (air ? 1 : 0)) continue;
+      e._exTx = tx; e._exTy = ty; e._exR = sr; e._exAir = air ? 1 : 0;
+      for (const p of S.players) {
+        if (!p.alive || !allied(S, p.id, e.owner)) continue;
         markSight(p.explored, S, e.x, e.y, sg, air);
       }
     }
+  }
+  // A queued order that makes no progress (position, build, or capture) is retried, then skipped.
+  function orderWorking(S, e, o) {
+    if (!o) return false;
+    if (o.t === 'build' || o.t === 'capture' || o.t === 'reclaim' || o.t === 'assist') {
+      const t = S.byId.get(o.id || o.bid);
+      if (!t || t.dead) return false;
+      return hyp(t.x - e.x, t.y - e.y) <= (t.r || 16) + 130;
+    }
+    if (o.t === 'overload') {
+      const t = o.id ? S.byId.get(o.id) : null;
+      const tx = t ? t.x : o.x, ty = t ? t.y : o.y;
+      if (tx == null) return false;
+      return hyp(tx - e.x, ty - e.y) <= OVER_RANGE + 24;
+    }
+    return false;
+  }
+  function watchOrder(S, e) {
+    const queued = e.q && e.q.length;
+    if (!e.order && queued) { setOrder(e, null); return; }
+    const o = e.order;
+    if (!o) { e.stallN = 0; e.stallTry = 0; return; }
+    let key = ((e.x | 0) * 131) ^ ((e.y | 0) * 17) ^ (o.t.charCodeAt(0) << 4);
+    if (o.t === 'build') { const b = S.byId.get(o.id); if (b) key ^= Math.floor((b.prog || 0) * 200) ^ Math.floor(b.hp); }
+    if (o.t === 'capture') { const t = S.byId.get(o.id); if (t && t.cap) key ^= Math.floor((t.cap.v || 0) * 500); }
+    if (orderWorking(S, e, o)) key ^= S.tick;
+    if (key !== e.stallKey) { e.stallKey = key; e.stallN = 0; if ((e.stallTry || 0) && key) e.stallTry = 0; return; }
+    e.stallN = (e.stallN || 0) + 1;
+    if (e.stallN < 5 * TPS) return;
+    e.stallN = 0;
+    e.stallTry = (e.stallTry || 0) + 1;
+    if (e.stallTry <= 1) {
+      e.path = null; e.stuck = 0;
+      e.needPath = !!(PATHED[o.t]) && e.cls !== 'air';
+      return;
+    }
+    e.stallTry = 0;
+    setOrder(e, null);
   }
   function updateUnit(S, e, reqs) {
     const d = D[e.type]; const o = e.order; e.nano = 0; e.rcx = 0; e.capBeam = 0;
@@ -1095,6 +1158,7 @@
     }
     if (e.cloak && !(o && o.t === 'attack')) { /* stay hidden unless given an attack order */ }
     else if (!(o && (o.t === 'capture' || o.t === 'overload'))) weapons(S, e, forced);
+    watchOrder(S, e);
   }
 
   function updateProj(S) {
@@ -1128,6 +1192,8 @@
       }
       p.x += dx / dd * p.spd; p.y += dy / dd * p.spd; keep.push(p);
     }
+    const kept = new Set(keep);
+    for (const p of S.proj) if (!kept.has(p)) dropProj(p);
     S.proj = keep;
   }
   function blast(S, x, y, R, dmg, from, all, dom, sid) {
@@ -1340,8 +1406,8 @@
     buildGrid(S);
     cmds = (cmds || []).concat(aiCommands(S));
     for (const c of cmds) apply(S, c);
-    // path budget
-    let budget = 18;
+    // path budget: a hard cap per tick so a large army cannot spend the whole frame on search
+    let budget = S.ents.length > 280 ? 8 : S.ents.length > 140 ? 12 : 16;
     for (const e of S.ents) if (e.needPath && budget > 0) {
       budget--; e.needPath = false; const o = e.order; if (!o) continue;
       let tx = o.x, ty = o.y; if (o.id) { const t = S.byId.get(o.id); if (!t) continue; tx = t.x; ty = t.y; }
@@ -1354,7 +1420,7 @@
       const pl = S.players[e.owner], d = D[e.type];
       if (e.type === 'commander') { pl._im += 1; pl._ie += 25; }
       if (e.kind !== 'building' || !e.done) continue;
-      if (d.metal) pl._im += metalOf(S, e);
+      if (d.metal) { const got = metalOf(S, e); pl._im += got; pl.mined = (pl.mined || 0) + got / TPS; }
       if (d.energy) pl._ie += d.energy;
       if (d.windgen) pl._ie += S.wind;
       if (d.tidalgen) pl._ie += S.map.tidal;
@@ -1383,7 +1449,7 @@
     }
     for (const e of S.ents) if (e.kind === 'unit' && !e.dead) updateUnit(S, e, reqs);
     for (const e of S.ents) if (e.kind === 'building' && e.done && D[e.type].weapons.length) weapons(S, e, null);
-    // ---- resolve spending with TA-style proportional stall ----
+    // ---- resolve spending: every request is paid in proportion to what is in storage ----
     const dm = new Float64Array(S.players.length), de = new Float64Array(S.players.length);
     for (const r of reqs) { dm[r.p] += r.m; de[r.p] += r.e; }
     const ratio = S.players.map(pl => Math.max(0, Math.min(1, dm[pl.id] > 0 ? pl.m / dm[pl.id] : 1, de[pl.id] > 0 ? pl.e / de[pl.id] : 1)));
@@ -1462,8 +1528,8 @@
     }
     // ---- deaths ----
     for (const e of S.ents) if (e.sd && S.tick >= e.sd && !e.dead) { e.hp = 0; e.sd = 0; }
-    let died = false;
-    for (let pass = 0; pass < 3; pass++) {
+    let died = false, cmdBoom = false;
+    for (let pass = 0; pass < (cmdBoom ? 6 : 3); pass++) {
       let any = false;
       for (const e of S.ents) if (!e.dead && e.hp <= 0) {
         const d = D[e.type];
@@ -1472,11 +1538,17 @@
           grantXp(S, atk, Math.max(40, (d.cost && d.cost[0]) || 40));
         e.dead = true; died = any = true;
         if (e.kind === 'building') markOcc(S, e, 0);
+        if (e.lastFrom != null && S.players[e.lastFrom] && !allied(S, e.lastFrom, e.owner)) S.players[e.lastFrom].kills = (S.players[e.lastFrom].kills || 0) + 1;
         if (e.noWreck) continue;
-        S.fx.push({ k: 'boom', x: e.x, y: e.y, s: e.type === 'commander' ? 220 : e.kind === 'building' ? e.r * 2 : e.r * 2.4, t: S.tick, type: e.type, hd: e.hd, o: e.owner, cls: e.cls, water: isWater(S, e.x, e.y) });
+        S.fx.push({ k: 'boom', x: e.x, y: e.y, s: e.type === 'commander' ? 520 : e.kind === 'building' ? e.r * 2 : e.r * 2.4, t: S.tick, type: e.type, hd: e.hd, o: e.owner, cls: e.cls, water: isWater(S, e.x, e.y) });
         if (e.cls !== 'air' || !isWater(S, e.x, e.y)) { const m = Math.round(Math.min(1500, d.cost[0] * WRECK_K * (e.done ? 1 : e.prog))); if (m >= 5) addFeat(S, 'wreck', e.x, e.y, m, 0, { t: e.type, hd: e.kind === 'unit' ? e.hd : 0, w: isWater(S, e.x, e.y) ? 1 : 0 }); }
         if (e.cargo) { const c = S.byId.get(e.cargo); if (c) c.hp = 0; }
-        if (e.type === 'commander') { blast(S, e.x, e.y, 230, 1400, e.owner, true); if (S.endMode !== 'anni') eliminate(S, e.owner); }
+        if (e.type === 'commander') {
+          cmdBoom = true;
+          blast(S, e.x, e.y, 480, 8000, e.owner, true);
+          S.fx.push({ k: 'cmdnuke', x: e.x, y: e.y, o: e.owner, t: S.tick, s: 480 });
+          if (S.endMode !== 'anni') eliminate(S, e.owner, e.x, e.y);
+        }
         else if (e.kind === 'building' && d.cost[0] > 1000) blast(S, e.x, e.y, e.r * 2.5, 900, e.owner, true);
       }
       if (!any) break;
@@ -1485,7 +1557,10 @@
       S.ents = S.ents.filter(e => { if (e.dead) S.byId.delete(e.id); return !e.dead; });
       if (!S.practice) {
         if (S.endMode === 'anni') {
-          for (const p of S.players) if (p.alive && !S.ents.some(e => e.owner === p.id && !e.dead)) p.alive = false;
+          for (const p of S.players) if (p.alive && !S.ents.some(e => e.owner === p.id && !e.dead)) {
+            const last = S.players[p.id];
+            noteElim(S, p.id, last.elimX != null ? last.elimX : last.sx, last.elimY != null ? last.elimY : last.sy);
+          }
         }
         const alive = S.players.filter(p => p.alive);
         const teamsAlive = new Set(alive.map(p => p.team));
@@ -1504,9 +1579,19 @@
     if (S.tick % 15 === 0) S.fx = S.fx.filter(f => S.tick - f.t < 45);
     explore(S);
   }
-  function eliminate(S, p) {
-    S.players[p].alive = false;
-    for (const e of S.ents) if (e.owner === p && !e.dead) { e.hp = 0; }
+  function noteElim(S, p, x, y) {
+    const pl = S.players[p];
+    if (!pl || pl.elimTick) return;
+    pl.alive = false;
+    pl.elimTick = S.tick;
+    pl.elimX = x; pl.elimY = y;
+    S.fx.push({ k: 'elim', x, y, o: p, name: pl.name || ('Player ' + (p + 1)), t: S.tick });
+  }
+  function eliminate(S, p, x, y) {
+    const pl = S.players[p];
+    if (!pl) return;
+    noteElim(S, p, x != null ? x : pl.sx, y != null ? y : pl.sy);
+    for (const e of S.ents) if (e.owner === p && !e.dead) e.hp = 0;
   }
   // ---- factory output: exit on the side facing the rally point (or map centre), then form up in a grid ----
   const tileXY = (S, i) => ({ x: (i % S.map.tw + .5) * S.map.ts, y: (((i / S.map.tw) | 0) + .5) * S.map.ts });
@@ -1572,6 +1657,7 @@
       if (!found) { const i = nearestPassable(S, cls, tileAt(S, f.x + dir[0] * (f.r + 20), f.y + dir[1] * (f.r + 20)), 12); if (i >= 0) { const p = tileXY(S, i); x = p.x; y = p.y; } }
     }
     const u = addEnt(S, f.owner, type, x, y);
+    if (S.players[f.owner]) S.players[f.owner].built = (S.players[f.owner].built || 0) + 1;
     u.hd = u.aim = Math.atan2(dir[1], dir[0]);
     const g = f.rally || { x: f.x + dir[0] * (f.r + 110), y: f.y + dir[1] * (f.r + 110) };
     const fd = f.rally ? exitDirs(S, f)[0] : dir;
@@ -1626,7 +1712,7 @@
   }
   function hash(S) {
     let h = 2166136261 >>> 0; const mix = v => { h = Math.imul(h ^ (Math.round(v * 16) | 0), 16777619) >>> 0; };
-    mix(S.tick); mix(S.rng); mix(S.speed || 1); mix(S.endMode === 'anni' ? 2 : 1); mix(S.W || 0); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); mix(e.xp || 0); mix(e.rank || 0); mix(e.fire == null ? 2 : e.fire); mix(e.stance == null ? 1 : e.stance); mix(e.rep || 0); mix(e.form || 0); } for (const p of S.players) { mix(p.m); mix(p.e); mix(p.form || 0); mix(p.team || 0); }
+    mix(S.tick); mix(S.rng); mix(S.speed || 1); mix(S.endMode === 'anni' ? 2 : 1); mix(S.W || 0); for (const e of S.ents) { mix(e.id); mix(e.x); mix(e.y); mix(e.hp); mix(e.xp || 0); mix(e.rank || 0); mix(e.fire == null ? 2 : e.fire); mix(e.stance == null ? 1 : e.stance); mix(e.rep || 0); mix(e.form || 0); } for (const p of S.players) { mix(p.m); mix(p.e); mix(p.form || 0); mix(p.team || 0); mix(p.kills || 0); mix(Math.round((p.mined || 0) * 10)); mix(p.built || 0); }
     return h;
   }
   function metalOf(S, e) {
@@ -1635,7 +1721,7 @@
     return S.map.groundMetal || 0;
   }
   function income(S, p) { const pl = S.players[p]; return { m: pl.im, e: pl.ie, sm: pl.sm, se: pl.se }; }
-  const afford = () => true; // TA-style: costs drain during construction
+  const afford = () => true; // costs drain across construction instead of being paid up front
 
   function selCategory(type) {
     const d = D[type]; if (!d || d.kind !== 'unit') return null;
@@ -1651,6 +1737,16 @@
     const c = selCategory(type), d = D[type];
     return !!d && (c === 'vehicles' || c === 'bots') && !d.W;
   }
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, normTeam, allied, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit, heightAt, elevBonus, rangeOf, sightOf, ridgeBlocked, canSee, climbOk, climbMax, CLIMB_VEH, CLIMB_BOT, ELEV_REF, ELEV_MAX, markSight };
+  function isFighter(type) {
+    const d = D[type];
+    if (!d || d.kind !== 'unit' || d.cls !== 'air' || d.W) return false;
+    const wps = d.weapons || [];
+    return wps.length > 0 && wps.every(w => w.type === 'aa');
+  }
+  function isBuilderUnit(type) {
+    const d = D[type];
+    return !!(d && d.kind === 'unit' && d.W);
+  }
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, normTeam, allied, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit, isFighter, isBuilderUnit, heightAt, elevBonus, rangeOf, sightOf, ridgeBlocked, canSee, climbOk, climbMax, CLIMB_VEH, CLIMB_BOT, ELEV_REF, ELEV_MAX, markSight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

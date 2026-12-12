@@ -1,5 +1,5 @@
 'use strict';
-/* v7.0: remaining TA-family mechanics — repeat, fire/move states, veterancy, walls, mines,
+/* v7.0: repeat, fire/move states, veterancy, walls, mines,
    pads, amphibious, kamikaze, formations, speed, annihilation, T2 factories. */
 const assert = (c, m) => { if (!c) { console.error('FAIL:', m); process.exit(1); } console.log('ok', m); };
 const Sim = require('../sim.js');

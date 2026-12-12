@@ -13,7 +13,7 @@ Vercel can host the static client but cannot run a persistent WebSocket server, 
 - Result: `https://<name>.onrender.com` (also serves the whole game by itself, so this alone is a working link).
 - Alternatives checked: Fly.io (needs a credit card, pay-as-you-go), Railway (trial credit, then paid). Not recommended.
 
-## 2. Static client -> Vercel (separate project, never linked to Heartland)
+## 2. Static client -> Vercel (its own project)
 - In `config.js` set: `window.TS_SERVER = 'wss://<name>.onrender.com/ws';`
 - Vercel: Add New > Project > import the same repo (or `vercel deploy` from this folder) as a NEW project named `total-siege`.
   Framework preset: Other, no build command, output directory `.` (root). `.vercelignore` keeps server/test files out.

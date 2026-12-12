@@ -505,6 +505,28 @@ const Render = (() => {
   const P = []; const puffs = {};
   function puff(kind) { if (puffs[kind]) return puffs[kind]; const c = mk(64, 64), g = c.getContext('2d'); const cols = { smoke: ['rgba(70,66,60,.55)', 'rgba(70,66,60,0)'], dark: ['rgba(25,22,20,.7)', 'rgba(25,22,20,0)'], fire: ['rgba(255,220,140,1)', 'rgba(255,90,20,0)'], steam: ['rgba(235,235,230,.5)', 'rgba(235,235,230,0)'], spark: ['rgba(255,255,220,1)', 'rgba(255,160,40,0)'], nano: ['rgba(140,255,170,1)', 'rgba(60,255,120,0)'], water: ['rgba(230,245,255,.8)', 'rgba(230,245,255,0)'] }[kind]; const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, cols[0]); gr.addColorStop(1, cols[1]); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return puffs[kind] = c; }
   function emit(kind, x, y, o) { if (P.length > 900) P.shift(); P.push(Object.assign({ kind, x, y, vx: 0, vy: 0, life: 0, max: 30, size: 8, grow: 0.3, a: 1, add: kind === 'fire' || kind === 'spark' || kind === 'nano' }, o)); }
+  const PAINTS = { desert: ['#c4a15a', '#8d7042'], arctic: ['#e7eef3', '#b9c6ce'], stealth: ['#141414', '#c6a15a'], woodland: ['#3e5c34', '#6d7d3c'] };
+  function paintWash(c, x, y, r, id) {
+    const cols = PAINTS[id]; if (!cols || !(r > 0)) return;
+    c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.globalAlpha = 0.42;
+    c.fillStyle = cols[0]; c.fillRect(x - r, y - r, r * 2, r * 0.5);
+    c.fillStyle = cols[1]; c.fillRect(x - r, y, r * 2, r * 0.38);
+    c.restore();
+  }
+  function skinRing(c, x, y, r, skin) {
+    if (skin === 'chrome') c.strokeStyle = '#e7eef4';
+    else if (skin === 'gold') c.strokeStyle = '#e6c35c';
+    else if (skin === 'scarred') c.strokeStyle = '#5a4030';
+    else return;
+    c.lineWidth = skin === 'scarred' ? 1.6 : 2.2; c.setLineDash(skin === 'scarred' ? [3, 2] : []);
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.setLineDash([]);
+  }
+  function crest(c, x, y, id) {
+    if (!id) return;
+    c.fillStyle = id === 'gold' ? '#e6c35c' : id === 'chrome' ? '#d5dde6' : '#8d5a38';
+    c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 6, y); c.lineTo(x, y + 7); c.lineTo(x - 6, y); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 1; c.stroke();
+  }
   function explosion(x, y, s, water) {
     if (water) { for (let i = 0; i < 10; i++) emit('water', x, y, { vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, max: 30, size: s * .3, grow: .5 }); P.push({ kind: 'ring', x, y, life: 0, max: 30, size: s * .3, grow: s * .04, a: .8 }); return; }
     emit('fire', x, y, { max: 14, size: s * .6, grow: s * .03 });
@@ -519,7 +541,7 @@ const Render = (() => {
   function drawParticles(c) {
     for (const p of P) {
       if (p.delay > 0) continue; const k = p.life / p.max;
-      if (p.kind === 'ring') { c.strokeStyle = `rgba(255,240,210,${p.a * (1 - k)})`; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, p.size, 0, 7); c.stroke(); continue; }
+      if (p.kind === 'ring') { c.strokeStyle = p.col || `rgba(255,240,210,${p.a * (1 - k)})`; if (p.col) c.globalAlpha = p.a * (1 - k); c.lineWidth = p.col ? 4 : 2; c.beginPath(); c.arc(p.x, p.y, p.size, 0, 7); c.stroke(); c.globalAlpha = 1; continue; }
       if (p.kind === 'debris') { c.fillStyle = `rgba(40,30,20,${1 - k})`; c.fillRect(p.x, p.y, p.size, p.size); continue; }
       if (p.kind === 'beam') { c.globalCompositeOperation = 'lighter'; c.strokeStyle = p.col; c.globalAlpha = 1 - k; c.lineWidth = p.size; c.lineCap = 'round'; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x2, p.y2); c.stroke(); c.lineWidth = p.size * .35; c.strokeStyle = '#fff'; c.stroke(); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; continue; }
       if (p.add) c.globalCompositeOperation = 'lighter';
@@ -529,6 +551,10 @@ const Render = (() => {
     }
   }
   const BEAMC = { laser: 'rgba(255,70,60,.9)' };
+  const TRAIL = { crimson: 'rgba(255,42,48,.95)', electric: 'rgba(70,170,255,.95)', emerald: 'rgba(40,230,140,.95)' };
+  function lookOf(S, o) { const p = S && S.players && S.players[o]; return (p && p.look) || null; }
+  function trailCol(S, o, fallback) { const id = lookOf(S, o) && lookOf(S, o).trail; return TRAIL[id] || fallback; }
+  function nukeStyle(S, o) { const id = lookOf(S, o) && lookOf(S, o).nuke; return id === 'plasma' || id === 'emp' || id === 'classic' ? id : 'classic'; }
   let lastFx = 0, flash = 0;
   function processFx(S, me, vis, audio, cam) {
     for (const f of S.fx) {
@@ -536,7 +562,7 @@ const Render = (() => {
       const seen = !vis || vis(f.x, f.y);
       if (f.k === 'shot') {
         if (!seen) continue;
-        if (f.w === 'laser') P.push({ kind: 'beam', x: f.x, y: f.y, x2: f.x2, y2: f.y2, life: 0, max: 5, size: 2.2, col: f.o === me ? 'rgba(90,200,255,.9)' : 'rgba(255,80,60,.9)' });
+        if (f.w === 'laser') P.push({ kind: 'beam', x: f.x, y: f.y, x2: f.x2, y2: f.y2, life: 0, max: 5, size: 2.2, col: trailCol(S, f.o, f.o === me ? 'rgba(90,200,255,.9)' : 'rgba(255,80,60,.9)') });
         else if (f.w === 'cannon' || f.w === 'plasma') { emit('spark', f.x, f.y, { max: 5, size: f.w === 'plasma' ? 14 : 9, grow: -1 }); emit('smoke', f.x, f.y, { max: 30, size: 4, grow: .3, a: .5 }); }
         else if (f.w === 'rocket' || f.w === 'aa') emit('smoke', f.x, f.y, { max: 25, size: 5, grow: .3, a: .6 });
         audio && audio.weapon(f.w, f.x, f.y);
@@ -549,7 +575,16 @@ const Render = (() => {
         else if (f.cls === 'air' && !f.water) bakeScorch(f.x, f.y, f.s * .5);
         for (let i = 0; i < 3; i++) emit('dark', f.x + (Math.random() - .5) * f.s * .3, f.y, { vx: .2, vy: -.4, max: 120 + Math.random() * 80, size: f.s * .2, grow: .25, a: .8, delay: 10 + i * 8 });
         audio && audio.boom(f.type === 'commander' ? 3 : f.s > 60 ? 2 : 1, f.x, f.y);
-      } else if (f.k === 'nukeboom') { flash = 1; explosion(f.x, f.y, 600); bakeScorch(f.x, f.y, 460); for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, d = Math.random() * 300; emit('dark', f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, { vx: Math.cos(a) * .8, vy: Math.sin(a) * .8 - .3, max: 240, size: 60, grow: .5, a: .9, delay: i }); emit('fire', f.x + Math.cos(a) * d * .5, f.y + Math.sin(a) * d * .5, { max: 40, size: 70, grow: 1 }); } audio && audio.boom(4, f.x, f.y); }
+      } else if (f.k === 'nukeboom' || f.k === 'cmdnuke') {
+        const st = nukeStyle(S, f.o), big = f.k === 'cmdnuke';
+        const ring = st === 'plasma' ? 'rgba(90,170,255,.9)' : st === 'emp' ? 'rgba(90,255,140,.9)' : 'rgba(255,150,40,.9)';
+        flash = st === 'emp' ? 0.45 : 1;
+        explosion(f.x, f.y, big ? 520 : 600);
+        bakeScorch(f.x, f.y, big ? 400 : 460);
+        for (let i = 0; i < (big ? 5 : 4); i++) P.push({ kind: 'ring', x: f.x, y: f.y, life: 0, max: 28 + i * 6, size: 40 + i * 30, grow: big ? 18 : 14, a: 0.85, col: ring, delay: i * 3 });
+        if (st === 'classic') { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; emit('fire', f.x, f.y, { vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2 - 1.4, max: 50, size: 80, grow: 1.2 }); } }
+        audio && audio.boom(4, f.x, f.y);
+      }
       else if (f.k === 'intercept') { explosion(f.x, f.y, 120); P.push({ kind: 'beam', x: f.x2, y: f.y2, x2: f.x, y2: f.y, life: 0, max: 12, size: 3, col: 'rgba(120,255,160,.9)' }); audio && audio.boom(2, f.x, f.y); }
       else if (f.k === 'overload') { P.push({ kind: 'beam', x: f.x, y: f.y, x2: f.x2, y2: f.y2, life: 0, max: 8, size: 5, col: 'rgba(255,230,140,1)' }); explosion(f.x2, f.y2, 36); emit('spark', f.x2, f.y2, { max: 10, size: 16, grow: -1 }); audio && audio.boom(2, f.x2, f.y2); }
       else if (f.k === 'built' && f.o === me) audio && audio.ui('built');
@@ -578,9 +613,34 @@ const Render = (() => {
       c.imageSmoothingEnabled = true;
     }
     if (lavaMask && S.map.theme === 'lava') { c.globalCompositeOperation = 'lighter'; c.globalAlpha = .25 + .15 * Math.sin(T / 20); c.drawImage(lavaMask, 0, 0, S.W, S.H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    const theme = opt.theme || S.mapTheme || '';
+    if (theme === 'tundra') { c.fillStyle = 'rgba(170,205,235,.24)'; c.fillRect(0, 0, S.W, S.H); }
+    else if (theme === 'volcanic') { c.fillStyle = 'rgba(90,24,10,.30)'; c.fillRect(0, 0, S.W, S.H); }
+    else if (theme === 'canyon') { c.fillStyle = 'rgba(140,60,24,.22)'; c.fillRect(0, 0, S.W, S.H); }
+    else if (theme === 'night') { c.fillStyle = 'rgba(2,4,16,.52)'; c.fillRect(0, 0, S.W, S.H); }
     const inView = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
+    const strategic = cam.z < 0.42;
+    const dotR = (r) => Math.max(r, 6 / Math.max(0.08, cam.z));
+    const mark = (x, y, r, team, shape) => {
+      const rad = dotR(r);
+      c.beginPath();
+      if (shape === 'diamond') { c.moveTo(x, y - rad); c.lineTo(x + rad * 0.8, y); c.lineTo(x, y + rad); c.lineTo(x - rad * 0.8, y); c.closePath(); }
+      else if (shape === 'sq') { c.rect(x - rad, y - rad, rad * 2, rad * 2); }
+      else c.arc(x, y, rad, 0, 7);
+      c.fillStyle = team; c.fill();
+      c.lineWidth = Math.max(1.25, 1.5 / cam.z); c.strokeStyle = 'rgba(0,0,0,.88)'; c.stroke();
+      if (theme === 'night') { c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,214,140,.45)'; c.beginPath(); c.arc(x, y, rad * 1.7, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
+    };
     const pos = e => [e.px + (e.x - e.px) * alpha, e.py + (e.y - e.py) * alpha];
     drawFeats(c, S, inView, cam.z);
+    if (cam.z < 0.72 && S.spots) {
+      const rad = Math.max(8, 7 / Math.max(0.08, cam.z));
+      for (const s of S.spots) {
+        if (!inView(s.x, s.y)) continue;
+        c.beginPath(); c.arc(s.x, s.y, rad, 0, 7); c.fillStyle = '#e6c85a'; c.fill();
+        c.lineWidth = Math.max(1.2, 1.6 / cam.z); c.strokeStyle = '#1c1408'; c.stroke();
+      }
+    }
     const L = _drawL; L.b.length = 0; L.g.length = 0; L.s.length = 0; L.a.length = 0;
     for (const e of S.ents) {
       if (e.carried) continue; const [x, y] = pos(e); if (!inView(x, y)) continue;
@@ -588,12 +648,18 @@ const Render = (() => {
       (e.kind === 'building' ? L.b : e.cls === 'air' ? L.a : e.cls === 'sub' ? L.s : L.g).push([e, x, y]);
     }
     // vents steam
-    if (!opt.loQual && Math.random() < .3) for (const v of S.vents) if (inView(v.x, v.y) && Math.random() < .08) emit('steam', v.x, v.y, { vx: .2, vy: -.3, max: 80, size: 8, grow: .3, a: .6 });
+    if (!strategic && !opt.loQual && Math.random() < .3) for (const v of S.vents) if (inView(v.x, v.y) && Math.random() < .08) emit('steam', v.x, v.y, { vx: .2, vy: -.3, max: 80, size: 8, grow: .3, a: .6 });
     // subs (under water)
-    for (const [e, x, y] of L.s) blit(c, sprite(e.type, opt.color(e.owner), 'body'), x, y, e.hd, .45);
+    for (const [e, x, y] of L.s) {
+      const team = opt.color(e.owner);
+      if (strategic) { mark(x, y, D[e.type].r, team, 'circ'); continue; }
+      blit(c, sprite(e.type, team, 'body'), x, y, e.hd, .45);
+    }
     // buildings
     for (const [e, x, y] of L.b) {
       const d = D[e.type], art = artOf(e.type), s = d.fp * 20, team = opt.color(e.owner);
+      const lk = lookOf(S, e.owner);
+      if (strategic) { mark(x, y, Math.max(8, s * 0.35), team, 'sq'); continue; }
       if (e.done) blit(c, sprite(e.type, team, 'shadow'), x + 5, y + 7, 0, .35);
       if (!e.done) {
         c.globalAlpha = .25 + .55 * e.prog; blit(c, sprite(e.type, team, 'body'), x, y, 0); c.globalAlpha = 1;
@@ -602,6 +668,8 @@ const Render = (() => {
         continue;
       }
       blit(c, sprite(e.type, team, 'body'), x, y, 0);
+      if (lk && lk.paint) paintWash(c, x, y, s * 0.85, lk.paint);
+      if (lk && d.makes) crest(c, x, y - s * 0.15, lk.emblem || lk.skin);
       if (art.dyn) { c.save(); c.translate(x, y); art.dyn(c, e, s, T, S); c.restore(); }
       if (art.turret) blit(c, sprite(e.type, team, 'turret'), x, y, e.aim);
       if (art.fac && e.queue && e.queue.length && Math.random() < .5) { const a = Math.random() * 6.28; emit('nano', x + Math.cos(a) * s * .3, y + s * .3 + Math.sin(a) * s * .2, { max: 10, size: 3, grow: -.1 }); }
@@ -612,6 +680,8 @@ const Render = (() => {
     const dist = opt.walk;
     for (const [e, x, y] of L.g.sort((a, b) => a[2] - b[2])) {
       const d = D[e.type], art = artOf(e.type), team = opt.color(e.owner), hd = e.hd;
+      const lk = lookOf(S, e.owner);
+      if (strategic) { mark(x, y, d.r, team, e.type === 'commander' ? 'diamond' : 'circ'); continue; }
       const moved = Math.hypot(e.x - e.px, e.y - e.py) > .2;
       blit(c, sprite(e.type, team, 'shadow'), x + 3, y + 4, hd, .35);
       if (art.legs) { c.save(); c.translate(x, y); c.rotate(hd); drawLegs(c, d.r * UV, (dist[e.id] = (dist[e.id] || 0) + (moved ? .25 : 0))); c.restore(); }
@@ -619,6 +689,9 @@ const Render = (() => {
       if (moved && (art.treads || (!art.legs && !art.hover && !art.ship && e.type !== 'commander')) && S.tick % 3 === 0) bakeTread(x, y, hd, d.r * .8);
       if (art.ship && moved && Math.random() < .5) emit('water', x - Math.cos(hd) * d.r, y - Math.sin(hd) * d.r, { max: 30, size: d.r * .25, grow: .25, a: .5 });
       blit(c, sprite(e.type, team, 'body'), x, y, art.bot ? e.aim : hd);
+      if (lk && lk.paint) paintWash(c, x, y, d.r * 1.15, lk.paint);
+      if (e.type === 'commander' && lk && lk.skin) skinRing(c, x, y, d.r + 4, lk.skin);
+      if (theme === 'night') { c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,220,150,.22)'; c.beginPath(); c.arc(x, y, d.r * 1.6, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
       if (cam.z < .7) {
         const rr = d.r * UV + 3;
         c.lineWidth = 3 / cam.z; c.strokeStyle = 'rgba(0,0,0,.85)'; c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke();
@@ -627,7 +700,7 @@ const Render = (() => {
       if (art.turret) { const tx = (art.tx || 0) * d.r * UV; blit(c, sprite(e.type, team, 'turret'), x + Math.cos(hd) * tx, y + Math.sin(hd) * tx, e.aim); }
     }
     // reclaim streams (nanolathe running in reverse: particles flow back into the builder)
-    for (const e of S.ents) if (e.rcx && opt.visible(e) === true) {
+    if (!strategic) for (const e of S.ents) if (e.rcx && opt.visible(e) === true) {
       const [x, y] = pos(e); if (!inView(x, y)) continue;
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 2; i++) { const tx = e.rcx + (Math.random() - .5) * 18, ty = e.rcy + (Math.random() - .5) * 18; const gr = c.createLinearGradient(tx, ty, x, y); gr.addColorStop(0, 'rgba(255,200,90,.7)'); gr.addColorStop(1, 'rgba(255,160,60,0)'); c.strokeStyle = gr; c.lineWidth = 2.2; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y); c.stroke(); }
@@ -663,8 +736,12 @@ const Render = (() => {
     for (const [e, x, y, blip] of L.a) {
       if (blip) continue; // radar blips are drawn above the shroud
       const d = D[e.type], art = artOf(e.type), team = opt.color(e.owner), hd = e.hd;
+      const lk = lookOf(S, e.owner);
+      if (strategic) { mark(x, y, d.r, team, 'circ'); continue; }
       blit(c, sprite(e.type, team, 'shadow'), x + 18, y + 26, hd, .28);
       blit(c, sprite(e.type, team, 'body'), x, y, hd);
+      if (lk && lk.paint) paintWash(c, x, y, d.r * 1.2, lk.paint);
+      if (theme === 'night') { c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,220,150,.28)'; c.beginPath(); c.arc(x, y, d.r * 1.8, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
       if (art.rotors) { c.save(); c.translate(x, y); c.rotate(hd); for (const [rx, ry, rl] of art.rotors) { c.save(); const R0 = d.r * UV; c.translate(rx * R0, ry * R0); c.fillStyle = 'rgba(30,30,28,.18)'; c.beginPath(); c.arc(0, 0, rl * R0, 0, 7); c.fill(); c.rotate(T * .9); c.fillStyle = 'rgba(40,40,36,.75)'; c.fillRect(-rl * R0, -.8, rl * R0 * 2, 1.6); c.rotate(1.57); c.fillRect(-rl * R0, -.8, rl * R0 * 2, 1.6); c.restore(); } c.restore(); }
       else if (Math.random() < .5) emit('fire', x - Math.cos(hd) * d.r, y - Math.sin(hd) * d.r, { max: 4, size: 3, grow: -.4 });
       if (e.cargo) { const u = S.byId.get(e.cargo); if (u) blit(c, sprite(u.type, team, 'body'), x, y + 4, hd, .9); }
