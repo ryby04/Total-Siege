@@ -923,7 +923,8 @@
       clampCam();
     }
     const pan = 800 * dt / 1000 / cam.z, E = 6; let ex = 0, ey = 0;
-    if (mouse.in && !ptrs.size && !panRef && document.hasFocus()) { const o = play(); if (mouse.x <= o.l + E) ex = -1; else if (mouse.x >= o.r - E) ex = 1; if (mouse.y <= o.t + E) ey = -1; else if (mouse.y >= o.b - E) ey = 1; }
+    const overHud = mouse.in && document.elementFromPoint(mouse.x, mouse.y) !== cv; // minimap / HUD panels sit inside the edge zones: never edge-scroll while the pointer is over them
+    if (mouse.in && !overHud && !ptrs.size && !panRef && document.hasFocus()) { const o = play(); if (mouse.x <= o.l + E) ex = -1; else if (mouse.x >= o.r - E) ex = 1; if (mouse.y <= o.t + E) ey = -1; else if (mouse.y >= o.b - E) ey = 1; }
     if (keys.arrowleft) ex = -1; if (keys.arrowright) ex = 1; if (keys.arrowup) ey = -1; if (keys.arrowdown) ey = 1;
     if ((ex || ey) && !panRef && ptrs.size < 2) { cam.x += ex * pan; cam.y += ey * pan; clampCam(); }
     const sp = Math.max(1, (S && S.speed) || 1), stepMs = (1000 / Sim.TPS) / sp; let alpha = 0;
