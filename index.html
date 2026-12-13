@@ -331,6 +331,26 @@ body.in-game #groupBar{display:flex}
 #armCheck .row2{width:100%;justify-content:center;flex-wrap:wrap}
 #armCheck .ob,#armCheck .bigb{min-height:48px;min-width:0}
 #armCheck input{min-height:44px;width:100%;max-width:320px}
+#armCheck #armBuy{width:100%;min-height:60px;font-size:20px;font-weight:800;letter-spacing:3px;margin-top:6px;box-shadow:0 0 0 1px #7fb56a inset,0 3px 0 #0b1a08}
+#armPrice{font-size:20px;font-weight:800;color:#f0e2a8;opacity:1}
+#armCheck .armback{min-height:44px;min-width:120px;font-size:12px;letter-spacing:1.5px;opacity:.85}
+.armcode{width:100%;margin-top:10px;padding-top:8px;border-top:1px solid #2c3026;display:flex;flex-direction:column;align-items:center;gap:6px}
+.armcode-toggle{background:none;border:0;color:#a9ad9e;font:500 11px inherit;font-family:inherit;text-decoration:underline;padding:6px 10px;min-height:32px;cursor:pointer;opacity:.8}
+.armcode-row{display:flex;gap:6px;align-items:center;justify-content:center;width:100%}
+.armcode-row[hidden]{display:none !important}
+#armCheck .armcode-row input{width:150px;max-width:60%;min-height:36px;padding:4px 8px;font-size:12px;text-transform:uppercase}
+#armCheck .armcode-row .ob{min-height:36px;min-width:60px;font-size:11px;padding:0 10px;flex:none;opacity:.85}
+.armcard .ob.buy{background:linear-gradient(#3f6a35,#24401e);color:#fff;font-weight:800;min-width:118px;min-height:44px;font-size:12px;letter-spacing:.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;box-shadow:0 0 0 1px #7fb56a inset}
+.armcard .ob.buy small{font-size:11px;opacity:.9;font-weight:700}
+@media (orientation:landscape) and (max-height:500px){#sArmory{gap:6px}#sArmory h2{margin:0}#armSub{display:none}#armCheck{padding:8px 14px 8px;gap:4px}#armCheck h2{margin:0}#armCheck #armBuy{min-height:52px;margin-top:2px}.armcode{margin-top:2px;padding-top:2px;gap:3px}#armCheck .armprev-big{width:130px}}
+div.armcard{font:inherit;cursor:pointer;box-sizing:border-box}
+.armcard .armtxt{flex:1 1 auto;min-width:0}
+.armprev{flex:none;display:block;width:84px;height:60px;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;background:#20231f;border-radius:2px}
+.armprev-big{width:min(220px,100%);height:auto;aspect-ratio:220/120}
+.armcard .armplay{flex:none;min-width:44px;min-height:44px;padding:0 6px;font-size:16px;color:#fff}
+#armCheck .armplay{min-height:44px;min-width:150px;font-size:12px;letter-spacing:1px}
+@media (max-width:380px){.armprev{width:68px;height:52px}.armcard{gap:8px;padding:6px 8px}}
+@media (orientation:landscape) and (max-height:500px){.armprev{width:76px;height:50px}#armCheck .armprev-big{width:150px}}
 #sharePop .stp-card{max-height:min(280px, calc(var(--vh) - var(--hud-top, 44px) - var(--hud-bot, 52px) - 12px));overflow-y:auto;-webkit-overflow-scrolling:touch}
 #sharePop .stp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 #sharePop .sp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -510,11 +530,20 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="sub" id="armSub">Cosmetic packs only. They change paint, sound, and map color. They do not change unit strength.</div>
   <div id="armList"></div>
   <div id="armCheck" hidden>
+    <canvas class="armprev armprev-big" id="armPrev" width="440" height="240" aria-hidden="true"></canvas>
+    <button class="ob armplay" id="armPlay" type="button" hidden>▶ PLAY SOUND</button>
     <h2 id="armItem">Item</h2>
     <div class="sub" id="armPrice"></div>
     <div class="sub" id="armBlurb"></div>
-    <input id="armCode" placeholder="Code" maxlength="32" autocomplete="off">
-    <div class="row2"><button class="ob bigb go" id="armBuy" type="button">PURCHASE</button><button class="ob" id="armBackItem" type="button">BACK</button></div>
+    <button class="ob bigb go" id="armBuy" type="button">PURCHASE</button>
+    <button class="ob armback" id="armBackItem" type="button">BACK</button>
+    <div class="armcode">
+      <button class="armcode-toggle" id="armCodeToggle" type="button" aria-expanded="false" aria-controls="armCodeRow">Have a code?</button>
+      <div class="armcode-row" id="armCodeRow" hidden>
+        <input id="armCode" placeholder="Code" maxlength="32" autocomplete="off" aria-label="Promo code">
+        <button class="ob" id="armApply" type="button">Apply</button>
+      </div>
+    </div>
   </div>
   <button class="ob" id="armBack" type="button">Back</button>
   <div class="legal"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="mailto:support@totalsiege.game">support@totalsiege.game</a></div>

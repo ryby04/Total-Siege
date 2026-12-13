@@ -1229,6 +1229,109 @@
   })();
 
 
+  function playArmVoice(v) { try { A.init(); if (A.alarm) A.alarm(v); setTimeout(() => { try { A.elimSting && A.elimSting(v); } catch (e) {} }, 1500); } catch (e) {} }
+  function drawArmPreview(cv, p) {
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, k = W / 168;
+    const TEAM = '#2b7bff';
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    const ground = (base) => { c.fillStyle = base; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 26; i++) { const x = (i * 53) % W, y = (i * 31) % H; c.fillRect(x, y, 9 * k, 5 * k); } c.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 18; i++) { const x = (i * 37 + 11) % W, y = (i * 47 + 7) % H; c.fillRect(x, y, 7 * k, 6 * k); } };
+    const unit = (type, cx, cy, sc, rot) => {
+      try {
+        if (typeof Render === 'undefined' || !Render.sprite) return;
+        const b = Render.sprite(type, TEAM, 'body');
+        c.save(); c.translate(cx, cy); c.rotate(rot == null ? -Math.PI / 2 + 0.5 : rot);
+        const f = sc / 2;
+        c.drawImage(b, -b.width / 2 * f, -b.height / 2 * f, b.width * f, b.height * f);
+        try { const art = Render.ART && Render.ART[type]; if (art && art.turret) { const t = Render.sprite(type, TEAM, 'turret'); c.drawImage(t, -t.width / 2 * f, -t.height / 2 * f, t.width * f, t.height * f); } } catch (e) {}
+        c.restore();
+      } catch (e) {}
+    };
+    const PAINTS = { desert: ['#c4a15a', '#8d7042'], arctic: ['#e7eef3', '#b9c6ce'], stealth: ['#141414', '#c6a15a'], woodland: ['#3e5c34', '#6d7d3c'] };
+    const wash = (x, y, r, id) => { const cols = PAINTS[id]; if (!cols) return; c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.globalAlpha = 0.42; c.fillStyle = cols[0]; c.fillRect(x - r, y - r, r * 2, r * 0.5); c.fillStyle = cols[1]; c.fillRect(x - r, y, r * 2, r * 0.38); c.restore(); };
+    if (p.slot === 'paint') {
+      ground('#4f5a38');
+      const pts = [[0.2, 0.52, 'grunt', 1.15], [0.5, 0.5, 'lancer', 1.0], [0.8, 0.52, 'rivet', 0.85]];
+      for (const [fx, fy, t, sc] of pts) { const x = fx * W, y = fy * H; unit(t, x, y, sc * k); wash(x, y, 15 * k * sc / 0.85, p.value); c.strokeStyle = TEAM; c.lineWidth = 2 * k; c.beginPath(); c.arc(x, y, 18 * k * sc / 0.85, 0, 7); c.globalAlpha = .9; c.stroke(); c.globalAlpha = 1; }
+    } else if (p.slot === 'skin') {
+      ground('#4a5238');
+      const x = W * 0.27, y = H * 0.52, r = 24 * k;
+      unit('commander', x, y, 1.25 * k);
+      const skin = p.value;
+      c.strokeStyle = skin === 'chrome' ? '#e7eef4' : skin === 'gold' ? '#e6c35c' : '#5a4030';
+      c.lineWidth = (skin === 'scarred' ? 1.6 : 2.2) * k * 1.3; c.setLineDash(skin === 'scarred' ? [4 * k, 3 * k] : []);
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.setLineDash([]);
+      const fx = W * 0.72, fy = H * 0.54;
+      unit('vehfac', fx, fy, 0.5 * k, 0);
+      const cx = fx, cy = fy - 4 * k, cs = 1.3 * k;
+      c.fillStyle = skin === 'gold' ? '#e6c35c' : skin === 'chrome' ? '#d5dde6' : '#8d5a38';
+      c.beginPath(); c.moveTo(cx, cy - 7 * cs); c.lineTo(cx + 6 * cs, cy); c.lineTo(cx, cy + 7 * cs); c.lineTo(cx - 6 * cs, cy); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 1.2 * k; c.stroke();
+      if (skin === 'chrome') { c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.moveTo(cx - 1 * cs, cy - 5 * cs); c.lineTo(cx + 1.5 * cs, cy - 2 * cs); c.lineTo(cx - 1 * cs, cy + 1 * cs); c.closePath(); c.fill(); }
+    } else if (p.slot === 'nuke') {
+      ground('#3f4630');
+      const x = W / 2, y = H * 0.62, st = p.value;
+      const ring = st === 'plasma' ? '90,170,255' : st === 'emp' ? '90,255,140' : '255,150,40';
+      const glow = c.createRadialGradient(x, y, 0, x, y, 46 * k);
+      glow.addColorStop(0, st === 'plasma' ? 'rgba(220,240,255,1)' : st === 'emp' ? 'rgba(220,255,230,1)' : 'rgba(255,235,170,1)');
+      glow.addColorStop(.35, `rgba(${ring},.85)`); glow.addColorStop(1, `rgba(${ring},0)`);
+      c.fillStyle = glow; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(${ring},${.9 - i * .22})`; c.lineWidth = (3 - i * .6) * k; c.beginPath(); c.ellipse(x, y, (22 + i * 16) * k, (9 + i * 6) * k, 0, 0, 7); c.stroke(); }
+      if (st === 'classic') {
+        c.fillStyle = 'rgba(90,70,60,.75)'; c.fillRect(x - 7 * k, y - 40 * k, 14 * k, 36 * k);
+        const cap = c.createRadialGradient(x, y - 42 * k, 2, x, y - 42 * k, 26 * k); cap.addColorStop(0, '#fff1b0'); cap.addColorStop(.4, '#ff9a2a'); cap.addColorStop(1, 'rgba(120,60,40,.1)');
+        c.fillStyle = cap; c.beginPath(); c.ellipse(x, y - 42 * k, 28 * k, 14 * k, 0, 0, 7); c.fill();
+      } else if (st === 'emp') {
+        c.strokeStyle = 'rgba(170,255,200,.9)'; c.lineWidth = 1.6 * k; c.beginPath();
+        for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .3; let px = x, py = y; c.moveTo(px, py); for (let j = 1; j <= 3; j++) { px = x + Math.cos(a) * j * 14 * k + (j % 2 ? 4 : -4) * k; py = y + Math.sin(a) * j * 6 * k; c.lineTo(px, py); } }
+        c.stroke();
+      } else {
+        c.fillStyle = 'rgba(200,230,255,.95)'; c.beginPath(); c.arc(x, y, 9 * k, 0, 7); c.fill();
+      }
+    } else if (p.slot === 'trail') {
+      ground('#343a2a');
+      const col = { crimson: 'rgba(255,42,48,.95)', electric: 'rgba(70,170,255,.95)', emerald: 'rgba(40,230,140,.95)' }[p.value];
+      unit('lancer', W * 0.16, H * 0.62, 1.0 * k, -0.3);
+      c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+      const shots = [[0.3, 0.66, 0.86, 0.3], [0.32, 0.5, 0.9, 0.56]];
+      for (const [a, b, d, e] of shots) {
+        const x1 = a * W, y1 = b * H, x2 = d * W, y2 = e * H;
+        if (p.value === 'electric') {
+          c.strokeStyle = col; c.lineWidth = 3 * k; c.beginPath(); c.moveTo(x1, y1);
+          for (let i = 1; i < 8; i++) { const t = i / 8; c.lineTo(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + (i % 2 ? -5 : 5) * k); }
+          c.lineTo(x2, y2); c.stroke();
+        } else { c.strokeStyle = col; c.lineWidth = (p.value === 'emerald' ? 7 : 5) * k; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+        c.strokeStyle = '#fff'; c.lineWidth = 1.6 * k; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+        c.fillStyle = col; c.beginPath(); c.arc(x2, y2, 5 * k, 0, 7); c.fill();
+      }
+      c.restore();
+    } else if (p.slot === 'voice') {
+      ground('#23261f');
+      const col = { military: '#c9b27a', arcade: '#ff6ad5', scifi: '#6ad8ff' }[p.value] || '#ddd';
+      const sx = W * 0.2, sy = H * 0.5;
+      c.fillStyle = col; c.fillRect(sx - 12 * k, sy - 5 * k, 7 * k, 10 * k);
+      c.beginPath(); c.moveTo(sx - 5 * k, sy - 5 * k); c.lineTo(sx + 4 * k, sy - 13 * k); c.lineTo(sx + 4 * k, sy + 13 * k); c.lineTo(sx - 5 * k, sy + 5 * k); c.closePath(); c.fill();
+      c.strokeStyle = col; c.lineWidth = 1.6 * k; for (let i = 1; i <= 2; i++) { c.beginPath(); c.arc(sx + 4 * k, sy, (6 + i * 5) * k, -0.8, 0.8); c.stroke(); }
+      c.strokeStyle = col; c.lineWidth = 2 * k; c.beginPath();
+      const x0 = W * 0.42, x1 = W * 0.94;
+      for (let i = 0; i <= 60; i++) { const t = i / 60, x = x0 + (x1 - x0) * t; let v;
+        if (p.value === 'arcade') v = (Math.floor(t * 12) % 2 ? 1 : -1) * (Math.floor(t * 6) % 2 ? .45 : .8);
+        else if (p.value === 'scifi') v = Math.sin(t * 40 + t * t * 30) * Math.sin(t * Math.PI) * .85;
+        else v = (Math.floor(t * 8) % 2 ? .7 : .15) * Math.sin(t * 70) * (0.6 + 0.4 * Math.sin(t * 9));
+        const y = sy + v * 20 * k; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+      c.stroke();
+    } else if (p.slot === 'theme') {
+      ground('#5c6840');
+      c.fillStyle = '#3f6f9a'; c.beginPath(); c.moveTo(0, H); c.lineTo(0, H * .7); c.quadraticCurveTo(W * .3, H * .55, W * .45, H); c.closePath(); c.fill();
+      c.fillStyle = '#2f4a26'; for (const [fx, fy] of [[.62, .25], [.74, .34], [.86, .2], [.7, .72], [.9, .66]]) { c.beginPath(); c.arc(fx * W, fy * H, 7 * k, 0, 7); c.fill(); }
+      c.fillStyle = '#8e8a7c'; c.beginPath(); c.arc(W * .5, H * .22, 6 * k, 0, 7); c.fill();
+      unit('grunt', W * .4, H * .45, 0.95 * k); unit('rivet', W * .58, H * .62, 0.75 * k);
+      const th = p.value;
+      if (th === 'tundra') { c.fillStyle = 'rgba(170,205,235,.24)'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(240,248,255,.85)'; for (let i = 0; i < 14; i++) { c.beginPath(); c.arc((i * 41) % W, (i * 29 + 5) % H, 1.6 * k, 0, 7); c.fill(); } }
+      else if (th === 'volcanic') { c.fillStyle = 'rgba(90,24,10,.30)'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(40,36,34,.55)'; for (let i = 0; i < 10; i++) { c.beginPath(); c.arc((i * 47 + 9) % W, (i * 23 + 3) % H, 2.4 * k, 0, 7); c.fill(); } }
+      else if (th === 'canyon') { c.fillStyle = 'rgba(140,60,24,.22)'; c.fillRect(0, 0, W, H); }
+      else if (th === 'night') { c.fillStyle = 'rgba(2,4,16,.52)'; c.fillRect(0, 0, W, H); c.save(); c.globalCompositeOperation = 'lighter'; for (const [fx, fy] of [[.4, .45], [.58, .62]]) { const g = c.createRadialGradient(fx * W, fy * H, 0, fx * W, fy * H, 18 * k); g.addColorStop(0, 'rgba(255,220,150,.45)'); g.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); } c.restore(); }
+    }
+  }
   let armFrom = 'sMain', armSku = null;
   function renderArmory() {
     if (typeof Cosmetics === 'undefined') return;
@@ -1237,10 +1340,17 @@
     const eq = Cosmetics.look();
     list.innerHTML = Cosmetics.packs().map(p => {
       const on = eq[p.slot] === p.value || (p.slot === 'skin' && eq.skin === p.value);
-      const lab = owned(p.id) ? (on ? 'EQUIPPED' : 'EQUIP') : ('$' + p.price.toFixed(2));
-      return `<button class="armcard" type="button" data-sku="${p.id}"><span><b>${p.name}</b><small>${p.kind} · ${p.blurb}</small></span><span class="ob${on ? ' on' : ''}">${lab}</span></button>`;
+      const own = owned(p.id);
+      const lab = own ? (on ? 'EQUIPPED' : 'EQUIP') : ('PURCHASE<small>$' + p.price.toFixed(2) + '</small>');
+      const play = p.slot === 'voice' ? `<button class="ob armplay" type="button" data-play="${p.value}" aria-label="Play ${p.name} sound">▶</button>` : '';
+      return `<div class="armcard" role="button" tabindex="0" data-sku="${p.id}"><canvas class="armprev" width="168" height="120" data-prev="${p.id}" aria-hidden="true"></canvas><span class="armtxt"><b>${p.name}</b><small>${p.kind} · ${p.blurb}</small></span>${play}<span class="ob${own ? (on ? ' on' : '') : ' buy go'}">${lab}</span></div>`;
     }).join('');
-    list.querySelectorAll('[data-sku]').forEach(b => b.onclick = () => openArmItem(b.dataset.sku));
+    list.querySelectorAll('[data-sku]').forEach(b => {
+      b.onclick = e => { if (e.target.closest('[data-play]')) return; openArmItem(b.dataset.sku); };
+      b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); openArmItem(b.dataset.sku); } };
+    });
+    list.querySelectorAll('[data-play]').forEach(b => b.onclick = e => { e.stopPropagation(); playArmVoice(b.dataset.play); });
+    list.querySelectorAll('[data-prev]').forEach(cv => { const p = Cosmetics.packs().find(x => x.id === cv.dataset.prev); if (p) drawArmPreview(cv, p); });
     const check = $('armCheck'); if (check) check.hidden = true;
     if (list) list.hidden = false;
   }
@@ -1256,21 +1366,35 @@
     }
     $('armList').hidden = true;
     $('armCheck').hidden = false;
+    { const sc = $('sArmory'); if (sc) sc.scrollTop = 0; }
     $('armItem').textContent = p.name;
     $('armPrice').textContent = '$' + p.price.toFixed(2);
     $('armBlurb').textContent = p.blurb;
     $('armCode').value = '';
+    $('armBuy').textContent = 'PURCHASE · $' + p.price.toFixed(2);
+    if ($('armPrev')) drawArmPreview($('armPrev'), p);
+    if ($('armPlay')) { $('armPlay').hidden = p.slot !== 'voice'; $('armPlay').onclick = () => playArmVoice(p.value); }
+    setArmCodeOpen(false);
   }
+  function setArmCodeOpen(open) {
+    const row = $('armCodeRow'), t = $('armCodeToggle'); if (!row || !t) return;
+    row.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
+    t.textContent = open ? 'Hide code' : 'Have a code?';
+    if (open) $('armCode').focus();
+  }
+  function applyArmCode() {
+    const code = ($('armCode').value || '').trim();
+    if (!code) { toast('Enter a code'); return; }
+    const res = Cosmetics.redeem(code);
+    if (res.ok) { if (armSku) Cosmetics.equip(armSku); if (Net.pushLook) Net.pushLook(); toast('Code accepted'); closeArmItem(); return; }
+    toast('Code not recognized');
+  }
+  if ($('armCodeToggle')) $('armCodeToggle').addEventListener('click', () => setArmCodeOpen($('armCodeRow').hidden));
+  if ($('armApply')) $('armApply').addEventListener('click', applyArmCode);
+  if ($('armCode')) $('armCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyArmCode(); } });
   function closeArmItem() { armSku = null; if ($('armCheck')) $('armCheck').hidden = true; if ($('armList')) $('armList').hidden = false; renderArmory(); }
   if ($('armBuy')) $('armBuy').addEventListener('click', () => {
     A.init();
-    const code = ($('armCode').value || '').trim();
-    if (code) {
-      const res = Cosmetics.redeem(code);
-      if (res.ok) { if (armSku) Cosmetics.equip(armSku); if (Net.pushLook) Net.pushLook(); toast('Code accepted'); closeArmItem(); return; }
-      toast('Code not recognized');
-      return;
-    }
     if (!armSku) return;
     Cosmetics.purchase(armSku).then(res => {
       if (res && res.ok) { Cosmetics.equip(armSku); if (Net.pushLook) Net.pushLook(); toast('Purchased'); closeArmItem(); }
