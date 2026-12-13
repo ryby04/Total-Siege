@@ -342,15 +342,16 @@ body.in-game #groupBar{display:flex}
 #armCheck .armcode-row .ob{min-height:36px;min-width:60px;font-size:11px;padding:0 10px;flex:none;opacity:.85}
 .armcard .ob.buy{background:linear-gradient(#3f6a35,#24401e);color:#fff;font-weight:800;min-width:118px;min-height:44px;font-size:12px;letter-spacing:.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;box-shadow:0 0 0 1px #7fb56a inset}
 .armcard .ob.buy small{font-size:11px;opacity:.9;font-weight:700}
-@media (orientation:landscape) and (max-height:500px){#sArmory{gap:6px}#sArmory h2{margin:0}#armSub{display:none}#armCheck{padding:8px 14px 8px;gap:4px}#armCheck h2{margin:0}#armCheck #armBuy{min-height:52px;margin-top:2px}.armcode{margin-top:2px;padding-top:2px;gap:3px}#armCheck .armprev-big{width:130px}}
+@media (orientation:landscape) and (max-height:500px){#sArmory{gap:6px}#sArmory h2{margin:0}#armSub{display:none}#armCheck{padding:8px 14px 8px;gap:4px}#armCheck h2{margin:0}#armCheck #armBuy{min-height:52px;margin-top:2px}.armcode{margin-top:2px;padding-top:2px;gap:3px}#armCheck .armprev-big{width:160px}}
 div.armcard{font:inherit;cursor:pointer;box-sizing:border-box}
 .armcard .armtxt{flex:1 1 auto;min-width:0}
-.armprev{flex:none;display:block;width:84px;height:60px;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;background:#20231f;border-radius:2px}
-.armprev-big{width:min(220px,100%);height:auto;aspect-ratio:220/120}
+.armprev{flex:none;display:block;width:112px;height:80px;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;background:#20231f;border-radius:2px}
+.armprev-big{width:min(300px,100%);height:auto;aspect-ratio:560/320}
+@media (max-width:500px){.armprev{width:100px;height:72px}.armprev.armprev-big{width:min(300px,100%);height:auto}}
 .armcard .armplay{flex:none;min-width:44px;min-height:44px;padding:0 6px;font-size:16px;color:#fff}
 #armCheck .armplay{min-height:44px;min-width:150px;font-size:12px;letter-spacing:1px}
-@media (max-width:380px){.armprev{width:68px;height:52px}.armcard{gap:8px;padding:6px 8px}}
-@media (orientation:landscape) and (max-height:500px){.armprev{width:76px;height:50px}#armCheck .armprev-big{width:150px}}
+@media (max-width:380px){.armprev:not(.armprev-big){width:88px;height:63px}.armcard{gap:8px;padding:6px 8px}}
+@media (orientation:landscape) and (max-height:500px){.armprev{width:98px;height:70px}#armCheck .armprev.armprev-big{width:160px;height:auto}}
 #sharePop .stp-card{max-height:min(280px, calc(var(--vh) - var(--hud-top, 44px) - var(--hud-bot, 52px) - 12px));overflow-y:auto;-webkit-overflow-scrolling:touch}
 #sharePop .stp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 #sharePop .sp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -530,7 +531,7 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="sub" id="armSub">Cosmetic packs only. They change paint, sound, and map color. They do not change unit strength.</div>
   <div id="armList"></div>
   <div id="armCheck" hidden>
-    <canvas class="armprev armprev-big" id="armPrev" width="440" height="240" aria-hidden="true"></canvas>
+    <canvas class="armprev armprev-big" id="armPrev" width="560" height="320" aria-hidden="true"></canvas>
     <button class="ob armplay" id="armPlay" type="button" hidden>▶ PLAY SOUND</button>
     <h2 id="armItem">Item</h2>
     <div class="sub" id="armPrice"></div>
