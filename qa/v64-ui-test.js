@@ -2,6 +2,7 @@
 /* v6.4 UI: bigger bottom buttons, AI difficulty setup, Select panel, phone controls. */
 const { spawn } = require('child_process');
 const path = require('path');
+const Sim = require('../sim.js');
 const { chromium } = require('/workspace/paddle-golive-qa/node_modules/playwright');
 const PORT = 8097, ROOT = path.join(__dirname, '..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -74,12 +75,14 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   await p.screenshot({ path: path.join(ROOT, 'qa/v64-game-portrait.png') });
 
   // --- Select panel: docked above the bar, not over the centre, no pause ---
+  await p.evaluate(() => { const S = __ts.state(), me = __ts.me(), c = S.ents.find(e => e.owner === me && e.type === 'commander'); for (const [t, dx] of [['dart', 90], ['dart', 120], ['grunt', 150], ['grunt', 180], ['hawk', 210]]) Sim.addEnt(S, me, t, c.x + dx, c.y + 60); });
+  await p.waitForTimeout(100);
   await p.evaluate(() => __ts.toggleSelPick());
   await p.waitForTimeout(200);
   const panel = await p.evaluate(() => {
     const el = document.getElementById('selPick'), bot = document.getElementById('bot');
     const r = el.getBoundingClientRect(), b = bot.getBoundingClientRect();
-    const cats = [...el.querySelectorAll('[data-cat]')].map(x => x.textContent.replace(/\s+\d+$/, '').trim());
+    const cats = [...el.querySelectorAll('.sp-cats .chip')].map(x => (x.childNodes[0].textContent || '').trim().toUpperCase());
     const types = [...el.querySelectorAll('[data-type]')].map(x => ({ t: x.dataset.type, n: x.textContent.trim(), h: x.getBoundingClientRect().height }));
     return {
       shown: el.classList.contains('show'),
@@ -93,15 +96,18 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   if (panel.paused) fail('Select panel paused the game', srv);
   if (panel.top < panel.vh * 0.45) fail('Select panel covers the map centre (top ' + panel.top + ' mid ' + panel.mid + ')', srv);
   if (panel.gap > 8) fail('Select panel not docked to the bottom bar (gap ' + panel.gap + ')', srv);
-  const need = ['VEHICLES', 'BOTS', 'AIR', 'COMMANDER'];
+  const need = ['ARMY', 'VEHICLES', 'BOTS', 'AIR'];
+  if (panel.cats.includes('COMMANDERS')) fail('Commanders chip shows with only one commander', srv);
+  if (new Set(panel.cats).size !== panel.cats.length) fail('duplicate chips: ' + panel.cats, srv);
   if (!need.every(c => panel.cats.includes(c))) fail('missing category buttons: ' + JSON.stringify(panel.cats), srv);
-  if (!panel.types.some(t => t.t === 'commander')) fail('owned types should list Commander: ' + JSON.stringify(panel.types), srv);
+  if (panel.types.some(t => t.t === 'commander')) fail('Commander should not repeat in the type row (CMDR selects it): ' + JSON.stringify(panel.types), srv);
+  const firstType = panel.types[0].t;
   if (panel.types.some(t => t.h < 44)) fail('type buttons too small: ' + JSON.stringify(panel.types), srv);
   await p.screenshot({ path: path.join(ROOT, 'qa/v64-select-panel.png') });
   console.log('ok select panel', JSON.stringify({ cats: panel.cats, types: panel.types, top: Math.round(panel.top), gap: panel.gap }));
 
-  // one tap selects and closes — Commander is map-wide
-  await p.evaluate(() => document.querySelector('#selPick [data-type=commander]').click());
+  // one tap selects and closes — types are map-wide
+  await p.evaluate(t => document.querySelector('#selPick [data-type="' + t + '"]').click(), firstType);
   await p.waitForTimeout(200);
   const after = await p.evaluate(() => ({
     open: document.getElementById('selPick').classList.contains('show'),
@@ -109,20 +115,20 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
     type: __ts.selected().map(id => { const e = __ts.state().ents.find(x => x.id === id); return e && e.type; })
   }));
   if (after.open) fail('panel stayed open after a type tap', srv);
-  if (!after.type.length || after.type.some(t => t !== 'commander')) fail('expected commander selected map-wide: ' + JSON.stringify(after), srv);
+  if (!after.type.length || after.type.some(t => t !== firstType)) fail('expected ' + firstType + ' selected map-wide: ' + JSON.stringify(after), srv);
   console.log('ok one-tap type select closes panel', after);
 
-  // category: COMMANDER selects only the commander
+  // category: Vehicles selects only vehicles
   await p.evaluate(() => __ts.toggleSelPick());
   await p.waitForTimeout(150);
-  await p.evaluate(() => document.querySelector('#selPick [data-cat=commander]').click());
+  await p.evaluate(() => document.querySelector('#selPick [data-cat=vehicles]').click());
   await p.waitForTimeout(150);
   const bld = await p.evaluate(() => ({
     open: document.getElementById('selPick').classList.contains('show'),
     types: __ts.selected().map(id => { const e = __ts.state().ents.find(x => x.id === id); return e && e.type; })
   }));
   if (bld.open) fail('panel stayed open after a category tap', srv);
-  if (!bld.types.includes('commander') || bld.types.some(typ => typ !== 'commander')) fail('COMMANDER should select only the commander: ' + JSON.stringify(bld), srv);
+  if (!bld.types.length || bld.types.some(typ => Sim.selCategory(typ) !== 'vehicles')) fail('Vehicles should select only vehicles: ' + JSON.stringify(bld), srv);
   console.log('ok category select', bld);
 
   // default: one-finger drag pans (selMode off)

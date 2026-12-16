@@ -69,11 +69,11 @@
   B('airplant', { name: 'Aircraft Plant', fp: 4, hp: 2400, cost: [800, 1500], bt: 8000, W: 100, makes: ['hawk', 'thunder', 'pelican', 'kestrel', 'peregrine'] });
   B('hoverplant', { name: 'Hover Plant', fp: 4, hp: 2800, cost: [700, 1400], bt: 8000, W: 100, makes: ['skimmer', 'riptide', 'wader'] });
   B('shipyard', { name: 'Shipyard', fp: 4, hp: 3000, cost: [600, 1200], bt: 7000, W: 100, water: 1, makes: ['corsair', 'eel', 'tender'] });
-  B('llt', { name: 'Light Laser Tower', fp: 2, hp: 1050, cost: [85, 700], bt: 2500, weapons: [w('laser', 26, 310, 12)] });
-  B('heavy', { name: 'Heavy Cannon', fp: 3, hp: 4200, cost: [420, 3600], bt: 9000, weapons: [w('cannon', 125, 390, 35, 20)] });
+  B('llt', { name: 'Light Laser Tower', fp: 2, hp: 1050, cost: [85, 700], bt: 2500, weapons: [w('laser', 34, 310, 12)] });
+  B('heavy', { name: 'Heavy Cannon', fp: 3, hp: 4200, cost: [420, 3600], bt: 9000, weapons: [w('cannon', 175, 390, 35, 26)] });
   B('aatower', { name: 'Anti-Air Tower', fp: 2, hp: 1250, cost: [250, 2000], bt: 5000, weapons: [w('aa', 72, 520, 25)] });
   B('torpedo', { name: 'Torpedo Battery', fp: 2, hp: 1500, cost: [200, 1500], bt: 4500, water: 1, weapons: [w('torp', 300, 390, 70)], sonar: 400 });
-  B('artillery', { name: 'Long Range Cannon', fp: 3, hp: 5200, cost: [3500, 30000], bt: 60000, weapons: [w('plasma', 420, 1750, 150, 110)] });
+  B('artillery', { name: 'Long Range Cannon', fp: 3, hp: 5200, cost: [3500, 30000], bt: 60000, weapons: [w('plasma', 525, 1750, 150, 110)] });
   B('radar', { name: 'Radar Tower', fp: 1, hp: 220, cost: [60, 500], bt: 1200, radar: 1150, sight: 300 });
   B('jammer', { name: 'Radar Jammer', fp: 2, hp: 420, cost: [100, 1200], bt: 3000, jam: 430 });
   B('nuke', { name: 'Missile Silo', fp: 3, hp: 5000, cost: [5000, 60000], bt: 90000, stock: { cost: [800, 25000], bt: 30000, max: 2 } });
@@ -339,7 +339,7 @@
     return -1;
   }
   function los(S, cls, ax, ay, bx, by, typ) {
-    const d = hyp(bx - ax, by - ay), n = Math.ceil(d / 14);
+    const d = hyp(bx - ax, by - ay), n = Math.ceil(d / 8);
     let prev = tileAt(S, ax, ay);
     for (let k = 1; k < n; k++) {
       const i = tileAt(S, ax + (bx - ax) * k / n, ay + (by - ay) * k / n);
@@ -348,6 +348,14 @@
       prev = i;
     }
     return true;
+  }
+  // Line of sight with clearance: the centre line plus two parallel lines a unit-width apart, so a
+  // string-pulled path never shaves a cliff corner or shoreline that the unit body would snag on.
+  function losWide(S, cls, ax, ay, bx, by, typ, w) {
+    if (!los(S, cls, ax, ay, bx, by, typ)) return false;
+    const d = hyp(bx - ax, by - ay); if (d < 1) return true;
+    const nx = -(by - ay) / d * w, ny = (bx - ax) / d * w;
+    return los(S, cls, ax + nx, ay + ny, bx + nx, by + ny, typ) && los(S, cls, ax - nx, ay - ny, bx - nx, by - ny, typ);
   }
   function findPath(S, cls, sx, sy, tx, ty, typ) {
     typ = typ || (cls === 'ground' ? 'veh' : cls);
@@ -374,7 +382,13 @@
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= tw || ny >= m.th) continue;
         const k = ny * tw + nx; if (P.closed[k] === gen || !passable(S, cls, k)) continue;
-        if (dx && dy && (!passable(S, cls, cy * tw + nx) || !passable(S, cls, ny * tw + cx))) continue;
+        if (dx && dy) {
+          // a diagonal step must not cut a corner through a tile that is impassable or a cliff away
+          const n1 = cy * tw + nx, n2 = ny * tw + cx;
+          if (!passable(S, cls, n1) || !passable(S, cls, n2)) continue;
+          if (S.map.height) { const H = S.map.height, hc = H[c] || 0, hk = H[k] || 0, h1 = H[n1] || 0, h2 = H[n2] || 0;
+            if (!climbOk(cls, typ, Math.abs(h1 - hc)) || !climbOk(cls, typ, Math.abs(h2 - hc)) || !climbOk(cls, typ, Math.abs(hk - h1)) || !climbOk(cls, typ, Math.abs(hk - h2))) continue; }
+        }
         const dh = S.map.height ? Math.abs((S.map.height[k] || 0) - (S.map.height[c] || 0)) : 0;
         if (!climbOk(cls, typ, dh)) continue;
         const g = P.g[c] + (dx && dy ? 1.4142 : 1) * (1 + (climbMax(cls, typ) > 10 ? 0 : dh * 6));
@@ -388,7 +402,7 @@
     if (found) pts[pts.length - 1] = fin;
     // string pulling
     const out = []; let ax = sx, ay = sy, i = 0;
-    while (i < pts.length) { let j = Math.min(pts.length - 1, i + 14); while (j > i && !los(S, cls, ax, ay, pts[j].x, pts[j].y, typ)) j--; out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1; }
+    while (i < pts.length) { let j = Math.min(pts.length - 1, i + 14); while (j > i && !losWide(S, cls, ax, ay, pts[j].x, pts[j].y, typ, 11)) j--; out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1; }
     return out;
   }
 
@@ -583,6 +597,28 @@
     if (us.length < 2) return raw;
     return assignSlots(us, offsetSlots(S, us, raw));
   }
+  // Move every formation slot onto ground the unit can actually stand on (land units never get a slot
+  // in the sea or on a cliff top they cannot climb to; ships never get one on land).
+  function fitSlots(S, us, slots) {
+    const m = S.map, taken = new Set();
+    return slots.map((s, i) => {
+      const e = us[i], cls = D[e.type].move; if (cls === 'air') return s;
+      let k = tileAt(S, s.x, s.y); if (k < 0) return s;
+      if (passable(S, cls, k) && !taken.has(k + ':' + cls)) { taken.add(k + ':' + cls); return s; }
+      const x0 = k % m.tw, y0 = (k / m.tw) | 0;
+      for (let r = 1; r <= 14; r++) {
+        let best = -1, bd = 1e9;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= m.tw || y >= m.th) continue;
+          const j = y * m.tw + x; if (!passable(S, cls, j) || taken.has(j + ':' + cls)) continue;
+          const dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = j; }
+        }
+        if (best >= 0) { taken.add(best + ':' + cls); return { x: (best % m.tw + .5) * m.ts, y: (((best / m.tw) | 0) + .5) * m.ts }; }
+      }
+      return s;
+    });
+  }
   function apply(S, c) {
     const pl = S.players[c.p]; if (!pl || !pl.alive) return;
     const own = id => { const e = S.byId.get(id); return e && !e.dead && e.owner === c.p ? e : null; };
@@ -593,9 +629,10 @@
         const cx0 = us.reduce((s, e) => s + e.x, 0) / n, cy0 = us.reduce((s, e) => s + e.y, 0) / n;
         let hx = c.x - cx0, hy = c.y - cy0;
         if (Math.hypot(hx, hy) < 8) { const h = groupHeading(S, us, cx0, cy0); hx = h[0]; hy = h[1]; }
-        const slots = layoutForm(S, us, pl.form || 0, c.x, c.y, hx, hy);
+        const slots = fitSlots(S, us, layoutForm(S, us, pl.form || 0, c.x, c.y, hx, hy));
+        const gr = Math.round(formSpacing(us) * Math.sqrt(n) * 0.8 + 40);
         us.forEach((e, i) => {
-          give(e, { t: c.am ? 'amove' : 'move', x: slots[i].x, y: slots[i].y, form: 1 }, c.qd);
+          give(e, { t: c.am ? 'amove' : 'move', x: slots[i].x, y: slots[i].y, form: 1, gr }, c.qd);
         });
         break;
       }
@@ -774,10 +811,10 @@
   // follow path (if any) toward (tx,ty); returns remaining straight-line distance to final target
   function travel(S, e, tx, ty) {
     const d = D[e.type];
-    if (e.stuck > 45 && d.move !== 'air') { e.needPath = true; e.stuck = 0; }
+    if (e.stuck > 24 && d.move !== 'air') { e.needPath = true; e.stuck = 0; }
     if (e.path && e.path.length) {
       const p = e.path[0]; const rem = moveStep(S, e, p.x, p.y, d.speed);
-      if (rem < (e.path.length > 1 ? 22 : 4)) e.path.shift();
+      if (rem < 4 || (e.path.length > 1 && rem < 22 && los(S, d.move, e.x, e.y, e.path[1].x, e.path[1].y, e.cls))) e.path.shift();
       return hyp(tx - e.x, ty - e.y);
     }
     return moveStep(S, e, tx, ty, d.speed);
@@ -1120,12 +1157,22 @@
           const wp = d.weapons[0] || { range: 80, type: '' }, t = findTarget(S, e, wp, (wp.range || 80) + (d.move === 'air' ? 200 : (stanceOf(e) === STANCE_ROAM ? 400 : 90)));
           if (t) { engaged = true; forced = t; if (tryKamikaze(S, e, t)) { } else if (canChase(e, o) && (hyp(t.x - e.x, t.y - e.y) - t.r > (wp.range || 80) * 0.9 || d.move === 'air' || wp.type === 'bomb' || d.kamikaze)) moveStep(S, e, t.x, t.y, d.speed); }
         }
+        if (engaged) o.bt = S.tick;
         if (!engaged) {
-          let rem = travel(S, e, o.x, o.y);
+          let rem = travel(S, e, o.x, o.y), settled = false;
           if (rem < 90) o.near = (o.near || 0) + 1;
+          // Stuck-unit recovery: no real progress for 2.5 s -> re-path from here; inside the group's
+          // footprint (or after a few tries) the unit simply settles where it is instead of jittering forever.
+          // progress = closer to the goal, or real ground covered (a long detour around water still counts)
+          if (o.bd == null || rem < o.bd - 6 || hyp(e.x - (o.cx || 0), e.y - (o.cy || 0)) > 48) { o.bd = Math.min(rem, o.bd == null ? rem : o.bd); o.bt = S.tick; o.cx = e.x; o.cy = e.y; }
+          else if (S.tick - (o.bt || 0) > 75) {
+            o.bt = S.tick; o.tries = (o.tries || 0) + 1; o.bd = rem;
+            if ((rem < (o.gr || 60) && o.tries >= 2) || o.tries > 4) { if (e.cargo) unload(S, e); setOrder(e, null); if (o.form) e.park = { x: e.x, y: e.y }; settled = true; }
+            else { e.path = null; e.needPath = d.move !== 'air'; e.stuck = 0; }
+          }
           const tight = o.form && S.players[e.owner] && !S.players[e.owner].ai;
           const close = d.move === 'air' ? 30 : (tight ? 2 : 10);
-          if (rem < close || (rem < 70 && e.stuck > 20) || o.near > 60) {
+          if (!settled && (rem < close || (rem < 70 && e.stuck > 20) || o.near > 60)) {
             if (e.cargo) unload(S, e);
             const reach = tight ? 24 : 4;
             if (o.form && rem < reach && rem > 0 && (d.move === 'air' || terrainOk(S, d.move, o.x, o.y, e.cls, tileAt(S, e.x, e.y)))) {
@@ -1498,10 +1545,22 @@
         if (aPark && bPark) return;
         const dx = b.x - a.x, dy = b.y - a.y, m = (a.r + b.r) * (ma === 'air' ? 0.6 : 0.95), dd = hyp(dx, dy);
         if (dd >= m) return;
-        const k = dd < 0.01 ? 0 : (m - dd) / dd * 0.25, ox = dd < 0.01 ? 0.5 : dx * k, oy = dd < 0.01 ? 0 : dy * k;
-        if (!aPark && terrainOk(S, ma, a.x - ox, a.y - oy, a.cls, tileAt(S, a.x, a.y))) { a.x -= ox; a.y -= oy; }
-        if (!bPark && terrainOk(S, mb, b.x + ox, b.y + oy, b.cls, tileAt(S, b.x, b.y))) { b.x += ox; b.y += oy; }
+        // A moving unit pushes idle or parked friendlies out of its way (they yield most of the overlap),
+        // and two moving units slide sideways past each other instead of locking head-on in a choke.
+        const aIdle = !a.order, bIdle = !b.order;
+        let ka = 0.25, kb = 0.25;
+        if (aIdle !== bIdle && a.owner === b.owner) { if (aIdle) { ka = 0.5; kb = 0.06; } else { ka = 0.06; kb = 0.5; } }
+        const f = dd < 0.01 ? 0 : (m - dd) / dd, ux = dd < 0.01 ? 1 : dx, uy = dd < 0.01 ? 0 : dy, fs = dd < 0.01 ? 0.5 : f;
+        let lx = 0, ly = 0; if (!aIdle && !bIdle && dd > 0.01 && ma !== 'air') { lx = -uy * f * 0.1; ly = ux * f * 0.1; }
+        const ax = ux * fs * ka + lx, ay = uy * fs * ka + ly, bx = ux * fs * kb + lx, by = uy * fs * kb + ly;
+        if ((!aPark || !bIdle) && terrainOk(S, ma, a.x - ax, a.y - ay, a.cls, tileAt(S, a.x, a.y))) { a.x -= ax; a.y -= ay; }
+        if ((!bPark || !aIdle) && terrainOk(S, mb, b.x + bx, b.y + by, b.cls, tileAt(S, b.x, b.y))) { b.x += bx; b.y += by; }
       });
+      // a parked unit that was shoved aside by a passing friendly walks back onto its slot
+      if (a.park && !a.order && ma !== 'air') {
+        const px = a.park.x - a.x, py = a.park.y - a.y, pd = hyp(px, py);
+        if (pd > 0.25) { const st = Math.min(pd, (D[a.type].speed || 1) * 0.5) / pd; const nx = a.x + px * st, ny = a.y + py * st; if (terrainOk(S, ma, nx, ny, a.cls, tileAt(S, a.x, a.y))) { a.x = nx; a.y = ny; } }
+      }
       a.x = Math.max(a.r, Math.min(S.W - a.r, a.x)); a.y = Math.max(a.r, Math.min(S.H - a.r, a.y));
     }
     // ---- mines, repair bays, landing pads ----
@@ -1747,6 +1806,6 @@
     const d = D[type];
     return !!(d && d.kind === 'unit' && d.W);
   }
-  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, normTeam, allied, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit, isFighter, isBuilderUnit, heightAt, elevBonus, rangeOf, sightOf, ridgeBlocked, canSee, climbOk, climbMax, CLIMB_VEH, CLIMB_BOT, ELEV_REF, ELEV_MAX, markSight };
+  const api = { TPS, COLORS, DEFS: D, BUILDS, WT, NUKE_R, NUKE_DMG, STOCK_W, DIFFS, normDiff, normTeam, allied, CAP_W, CAP_PAD, CAP_DECAY, canCapture, captureRange, captureWork, OVER_RANGE, OVER_DMG, OVER_AOE, OVER_E, OVER_CD, CLOAK_E, FIRE_HOLD, FIRE_RETURN, FIRE_WILL, STANCE_HOLD, STANCE_MANEUVER, STANCE_ROAM, VET_MAX, VET_HP, VET_DMG, VET_RELOAD, vetThresh, vetCost, formSlots, addEnt, createGame, step, apply, canPlace, siteFor, canBuild, afford, income, hash, serialize, deserialize, tileAt, isWater, domainOf, findPath, Maps, selCategory, isArmyUnit, isFighter, isBuilderUnit, heightAt, elevBonus, rangeOf, sightOf, ridgeBlocked, canSee, climbOk, climbMax, CLIMB_VEH, CLIMB_BOT, ELEV_REF, ELEV_MAX, markSight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

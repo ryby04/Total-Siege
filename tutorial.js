@@ -39,21 +39,22 @@
   // How to Play reference: [category, [[action, phone way, laptop way], ...]]
   const HELP = [
     ['Camera & Moving', [
-      ['Pan the map', 'Drag one finger (two fingers also pan while SELECT is on)', 'Arrow keys, push the mouse to a screen edge, or middle-drag'],
-      ['Zoom', 'Pinch', 'Mouse wheel or trackpad pinch'],
-      ['Jump somewhere', 'Tap or drag on the minimap', 'Click or drag on the minimap'],
+      ['All controls', 'SETTINGS (title screen or ☰ menu), then CONTROLS', 'Press ? or open SETTINGS, then CONTROLS'],
+      ['Pan the map', 'Drag one finger (two fingers while Box is on)', 'Arrow keys, right-drag or middle-drag, or Option/Alt + drag. Edge scrolling can be turned on in SETTINGS'],
+      ['Zoom', 'Pinch, or the + and − buttons on the right. ⤢ shows the whole map', 'Mouse wheel, trackpad pinch or two-finger scroll, + / − keys, or the buttons. Z shows the whole map'],
+      ['Jump somewhere', 'Tap or drag on the minimap. Press and hold it to send your selected units there', 'Click or drag on the minimap. Right-click (or Ctrl+click) it to send your selected units there'],
       ['Find your Commander', 'Tap CMDR', 'Press C'],
       ['Move units', 'Select them, then tap the ground', 'Select them, then right-click the ground'],
       ['Explored ground', 'Once you have seen a place, it stays fully visible. Only unexplored ground is black. Enemy units still hide until you can see them again', 'Same']]],
 
     ['Selecting', [
       ['Pick one unit or building', 'Tap it', 'Click it'],
-      ['Box-select a group', 'Tap SELECT, then Box, then drag a box. The box grabs ground combat units only: vehicles and bots, not builders, aircraft, or ships. Drag still pans when Box is off', 'Left-drag a box. Same filter: ground combat only'],
-      ['Vehicles, bots, air, or a type', 'Tap SELECT and pick VEHICLES, BOTS, or AIR (plus HOVER or NAVAL if you have them), then a type listed under that group. Aircraft stay under AIR and are not mixed into vehicles, bots, or the ARMY button. Hold SELECT or tap ARMY for the land combat army', 'Same, or tap ARMY'],
-      ['Fighters, air, and builders', 'Tap FIGHTERS, AIR, or BUILDERS above the command bar. Fighters are the anti-air aircraft. Air is every aircraft. Builders are construction units', 'Same buttons, or press F, G, and B'],
+      ['Box-select a group', 'Tap SELECT, then the Box chip, then drag a box. It grabs every combat unit inside: ground, air and naval. Builders only if nothing else is in the box. Drag pans again when Box is off', 'Left-drag a box. Same rule: all combat units, ground, air and naval'],
+      ['Groups and types', 'Tap SELECT: one row of chips with counts (Army, Air, Fighters, Builders and any Vehicles, Bots, Hover or Naval you have), then a row of your unit types. Aircraft stay under AIR and are not mixed into Vehicles or Bots. Tap outside to close. Hold SELECT to grab the land army', 'Same chips, or F, G and B'],
+      ['Fighters, air, and builders', 'Tap the chips above the command bar (they show counts and hide when empty). Fighters are the anti-air aircraft. Air is every aircraft. Builders are construction units', 'Same chips, or press F, G, and B'],
       ['Land combat army (quick)', 'Tap ARMY, or hold SELECT — vehicles and bots only, not builders, aircraft, or ships', 'Tap ARMY'],
       ['Jump to an attack', 'Tap BASE UNDER ATTACK or UNIT UNDER ATTACK', 'Press Space, or tap the banner'],
-      ['Control groups', 'Not on phone: use ARMY or SELECT', 'Ctrl/Alt + 1-9 sets a group, 1-9 picks it'],
+      ['Control groups', 'Not on phone: use ARMY or SELECT', 'Cmd/Ctrl + 1-9 sets a group, 1-9 picks it, double-tap the number to jump there'],
       ['Cancel an order mode', 'Tap the lit button again', 'Esc or right-click']]],
     ['Building', [
       ['Place a building', 'Select a builder, tap a build card, then tap the map', 'Select a builder, click a build card, then click the map'],
@@ -106,7 +107,7 @@
     ['Self-Destruct & Reclaim', [
       ['Reclaim a wreck or tree', 'Select a builder, tap RECLAIM, then tap the wreck', 'Press R and click it, or right-click a wreck'],
       ['Recycle your own building', 'RECLAIM, then tap your building: metal back, no wreck', 'Press R, then click your building'],
-      ['Self-destruct', 'Select, tap DESTRUCT: blows after 5 s, tap again to cancel', 'Ctrl+D (again to cancel)'],
+      ['Self-destruct', 'Select, tap SELF-DESTRUCT (always the bottom-right button): blows after 5 s, tap CANCEL to stop', 'Cmd/Ctrl+D (again to cancel)'],
       ['Commander self-destruct', 'Asks you to confirm first: it usually ends the match', 'Same']]],
     ['Saving', [
       ['Save a skirmish', 'Menu ☰ → SAVE & EXIT → pick one of 3 slots', 'Same'],

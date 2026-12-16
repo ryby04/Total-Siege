@@ -375,6 +375,77 @@ body:has(#bot.cap) #build{padding-bottom:10px}
 #bot .ob{flex:1 1 48px;min-width:48px;max-width:120px;min-height:48px;height:auto}
 }
 
+
+/* ===== v9.0: camera controls, compact sheets, settings, self-destruct corner, armory fit ===== */
+input,select,textarea{font-size:16px}
+input[type=range]{font-size:inherit}
+#zoomCtl{display:none;position:fixed;right:calc(var(--sar) + 8px);bottom:calc(var(--hud-bot, var(--bot)) + 60px);z-index:5;flex-direction:column;gap:6px}
+body.in-game #zoomCtl{display:flex}
+#zoomCtl button{width:44px;height:44px;border:1px solid #000;border-radius:6px;background:linear-gradient(#3a3e33,#24271f);color:#f4f5ec;font:800 20px/1 inherit;font-family:inherit;box-shadow:0 0 0 1px #4a4f40 inset,0 2px 6px #0008;padding:0;display:flex;align-items:center;justify-content:center;opacity:.92}
+#zoomCtl button[hidden]{display:none}
+#zoomCtl button.on{box-shadow:0 0 0 2px var(--acc) inset,0 2px 6px #0008}
+body:has(#selPick.show) #zoomCtl{display:none}
+@media (pointer:fine){#zoomCtl button{width:38px;height:38px;font-size:18px;cursor:pointer}}
+#mini.corner.mini-off{display:none}
+body.port-phone #mini.corner{width:118px;height:118px;top:calc(var(--hud-top, calc(var(--sat) + var(--top))) + 6px);right:calc(var(--sar) + 6px);left:auto;position:fixed;z-index:4;border:1px solid #000;box-shadow:0 0 0 1px #4a4f40,0 2px 8px #0009;opacity:.96}
+/* group chips above the command bar: compact, counts, empty ones hidden */
+#groupBar button{min-width:0;padding:0 10px;font-size:11px;text-transform:uppercase}
+#groupBar button b{margin-left:5px;color:#ffd77a;font-weight:800}
+#groupBar button[hidden]{display:none}
+#mapBadges button{font-size:11px;padding:4px 10px;max-width:150px}
+/* compact Select sheet */
+#selPick{padding:6px 6px calc(6px + var(--sab, 0px))}
+#selPick .sp-row{gap:5px;margin:0 0 5px}
+#selPick .sp-row:last-child{margin:0}
+#selPick .ob.chip{flex:0 0 auto;min-height:44px;min-width:44px;font-size:12px;padding:0 10px;letter-spacing:.2px;display:inline-flex;align-items:center;gap:6px;text-transform:none}
+#selPick .ob.chip b{color:#ffd77a;font-weight:800}
+#selPick .ob.chip.on{box-shadow:0 0 0 2px var(--acc) inset}
+#selPick .spx{margin-left:auto;min-width:44px;padding:0;justify-content:center}
+#selPick .sp-types{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:1px}
+#selPick .sp-types::-webkit-scrollbar{display:none}
+#selPick .sp-cats{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}#selPick .sp-cats::-webkit-scrollbar{display:none}
+#selPick .sp-cats .spx{position:sticky;right:0;z-index:1;background:#23261f;box-shadow:-8px 0 8px #16180fcc}
+#selPick .sp-types .ob.chip{font-size:11px;min-width:0}
+#selPick .sp-lab{margin:2px 0 0}
+/* self-destruct: last, bottom-right, after a gap */
+#bot .sdwrap{display:flex;justify-content:flex-end;align-items:stretch;flex:1 0 auto;padding-left:12px;margin-left:auto;order:99;min-width:0}
+#bot .sdwrap .ob{flex:0 0 auto!important;min-width:58px;max-width:none;white-space:normal!important;line-height:1.05}
+#bot .sdwrap .ob br{display:inline!important}
+@media (orientation:landscape) and (max-height:500px){#zoomCtl{flex-direction:row;right:auto;left:calc(var(--side) + var(--sal) + 30px);bottom:calc(var(--hud-bot, var(--bot)) + 8px)}#side.hide~#zoomCtl{left:calc(var(--sal) + 30px)}#zoomCtl button{width:40px;height:40px}#bot .ob{flex:1 1 44px!important;min-width:44px!important}#bot .sdwrap{padding-left:10px}#bot .sdwrap .ob{min-width:54px!important}}
+@media (min-width:700px) and (max-width:1366px) and (min-height:700px){#bot .ob{flex-basis:68px}}
+/* phone portrait: compact build cards */
+@media (orientation:portrait) and (max-width:600px){
+.ic img{aspect-ratio:1.7}
+.ic span{font-size:9px}
+#sel{padding:3px 4px;min-height:0}
+}
+/* Settings */
+#sSettings{gap:10px}
+#sSettings .setTabs .ob,#sSettings .setDev .ob{min-height:44px;min-width:120px;font-size:12px}
+#sSettings .ob.on{box-shadow:0 0 0 2px var(--acc) inset}
+.setPane{width:min(560px,100%);display:flex;flex-direction:column;gap:6px;text-align:left}
+.setPane[hidden]{display:none!important}
+.setRow{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#1a1d18;border:1px solid #000;box-shadow:0 0 0 1px #3d4236 inset;padding:6px 10px;min-height:52px}
+.setRow span{flex:1 1 auto;font-size:13px}
+.setRow small{display:block;opacity:.6;font-size:11px;font-weight:500}
+.setRow .ob.tog{min-height:44px;min-width:96px;font-size:12px}
+.setRow input[type=range]{width:min(180px,40vw)}
+.setRow b{min-width:38px;text-align:right;font-size:12px}
+#ctlList{display:flex;flex-direction:column;gap:8px}
+#ctlList .hcat h3{margin:4px 0 4px;font-size:12px;letter-spacing:1.5px;opacity:.8}
+#ctlList .crow{display:grid;grid-template-columns:minmax(110px,40%) 1fr;gap:8px;padding:6px 8px;background:#1a1d18;border:1px solid #000;font-size:12px;line-height:1.3}
+#ctlList .crow b{color:#f0e2a8}
+#setBack{min-width:200px}
+/* Armory checkout: whole panel visible and the code field usable with the keyboard open */
+#sArmory{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--sab) + 24px)}
+#armCheck .armcode-row input{font-size:16px;min-height:44px;width:170px;max-width:62%}
+#armCheck .armcode-row .ob{min-height:44px;min-width:72px;font-size:12px}
+.armcode-toggle{min-height:44px;font-size:12px}
+#armCheck{max-width:100%;box-sizing:border-box}
+.armcard .ob small{display:block;font-size:9px;font-weight:600;opacity:.75;letter-spacing:.3px}
+.armcard .ob.on{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;min-height:44px}
+@media (orientation:landscape) and (max-height:500px){#armCheck{width:min(560px,100%);display:grid;grid-template-columns:170px 1fr;column-gap:12px;align-items:center;text-align:left}#armCheck .armprev-big{grid-row:1 / span 6}#armCheck>*{grid-column:2}#armCheck .armprev-big{grid-column:1}#armCheck .armplay{grid-column:1}.armcode{align-items:flex-start}}
+.legal a{min-width:44px;justify-content:center}
 </style>
 <script>(function(){
 function setVh(){var h=Math.round(window.innerHeight);if(window.__vhLock&&Math.abs(window.__vhLock-h)<2)return;window.__vhLock=h;document.documentElement.style.setProperty('--vh',h+'px');}
@@ -419,9 +490,15 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <button type="button" id="idleBadge">IDLE BUILDER</button>
 </div>
 <div id="groupBar" aria-label="Unit groups">
-  <button type="button" data-g="fighters">FIGHTERS</button>
-  <button type="button" data-g="air">AIR</button>
-  <button type="button" data-g="builders">BUILDERS</button>
+  <button type="button" data-g="fighters" hidden>Fighters<b>0</b></button>
+  <button type="button" data-g="air" hidden>Air<b>0</b></button>
+  <button type="button" data-g="builders" hidden>Builders<b>0</b></button>
+</div>
+<div id="zoomCtl" aria-label="Camera">
+  <button type="button" data-z="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+  <button type="button" data-z="out" aria-label="Zoom out" title="Zoom out (−)">&minus;</button>
+  <button type="button" data-z="fit" aria-label="Whole map" title="Whole map (Z)">&#10530;</button>
+  <button type="button" data-z="mini" aria-label="Show or hide the minimap" title="Minimap" hidden>&#9635;</button>
 </div>
 <div id="alertBanner" role="status"></div>
 <div id="elimBanner" role="status"></div>
@@ -446,7 +523,7 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <p id="tutBody"></p>
   <div class="row2"><button class="ob" id="tutSkip">SKIP</button><button class="ob go" id="tutNext">NEXT</button></div>
 </div>
-<div id="hk">Click select · drag box selects ground combat · right-click move/attack/reclaim · wheel zoom · arrows/edge/middle-drag scroll<br>S stop · A attack-move · P patrol · R reclaim · F fighters · G air · B builders · C commander · Space jump to attack · Shift queue · Ctrl/Alt+1-9 groups · Esc cancel</div>
+<div id="hk">Left-drag box-selects · right-click (or Ctrl+click) moves/attacks · wheel, pinch, + / − zoom · Z whole map · arrows or right-drag pan<br>S stop · A attack-move · P patrol · R reclaim · F fighters · G air · B builders · C commander · Space attack · Shift queue · Cmd/Ctrl+1-9 groups · Esc cancel · ? all controls</div>
 <div class="scr" id="sMain">
   <h1>TOTAL<span>SIEGE</span></h1>
   <div class="sub">Commander, the war machines await. Build your economy, raise factories, and crush every enemy Commander.</div>
@@ -455,7 +532,8 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <button class="ob bigb go" data-go="sSolo">SKIRMISH</button>
   <button class="ob bigb" data-go="sMp">MULTIPLAYER</button>
   <button class="ob bigb" data-go="sArmory">ARMORY</button>
-  <div class="sub" style="font-size:11px;opacity:.5">Drag to pan · tap a unit to select it · tap the ground to move · tap an enemy to attack · FIGHTERS, AIR, and BUILDERS sit above the command bar</div>
+  <button class="ob bigb" id="setGo">SETTINGS</button>
+  <div class="sub" style="font-size:11px;opacity:.5">Drag to pan · pinch or + − to zoom · tap a unit to select it · tap the ground to move · SETTINGS lists every control</div>
   <div class="legal"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="mailto:support@totalsiege.game">support@totalsiege.game</a></div>
 </div>
 <div class="scr" id="sSolo">
@@ -496,7 +574,7 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <h2>MENU</h2>
   <button class="ob bigb" id="mResume">RESUME</button>
   <div class="row2"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" style="width:180px"></div>
-  <button class="ob bigb" id="mMusic">MUSIC: ON</button>
+  <button class="ob bigb" id="mSettings">SETTINGS</button>
   <button class="ob bigb" id="mGuide">FIELD GUIDE</button>
   <button class="ob bigb" id="mArmory">ARMORY</button>
   <button class="ob bigb go" id="mSave">SAVE &amp; EXIT</button>
@@ -518,6 +596,25 @@ window.__tsInsets={setVh:setVh,applyInsets:applyInsets};
   <div class="slots" id="ldList"></div>
   <div class="slots" id="ldMp"></div>
   <button class="ob" style="min-height:40px" id="ldBack">Back</button>
+</div>
+<div class="scr" id="sSettings">
+  <h2>SETTINGS</h2>
+  <div class="row2 setTabs"><button class="ob on" type="button" data-st="general">GENERAL</button><button class="ob" type="button" data-st="controls">CONTROLS</button></div>
+  <div class="setPane" id="setGeneral">
+    <div class="setRow"><span>Music</span><button class="ob tog" type="button" id="setMusic">ON</button></div>
+    <div class="setRow"><span>Sound effects</span><button class="ob tog" type="button" id="setSfx">ON</button></div>
+    <div class="setRow"><span>Volume</span><input type="range" id="setVol" min="0" max="1" step="0.05" aria-label="Volume"></div>
+    <div class="setRow"><span>Zoom speed<small>Pinch, wheel, trackpad and + − keys</small></span><input type="range" id="setZoom" min="0.4" max="2.5" step="0.1" aria-label="Zoom speed"><b id="setZoomV"></b></div>
+    <div class="setRow"><span>Pan speed<small>Arrow keys and scroll-to-pan</small></span><input type="range" id="setPan" min="0.4" max="2.5" step="0.1" aria-label="Pan speed"><b id="setPanV"></b></div>
+    <div class="setRow"><span>Edge scrolling<small>Laptop: pan when the mouse touches the screen edge</small></span><button class="ob tog" type="button" id="setEdge">OFF</button></div>
+    <div class="setRow"><span>Wheel / two-finger scroll<small>Laptop: zoom (default) or pan</small></span><button class="ob tog" type="button" id="setScroll">ZOOM</button></div>
+    <div class="setRow"><span>Left-drag on the map<small>Laptop: box select (default) or pan. In pan mode, Shift-drag draws a box</small></span><button class="ob tog" type="button" id="setDrag">BOX SELECT</button></div>
+  </div>
+  <div class="setPane" id="setControls" hidden>
+    <div class="row2 setDev"><button class="ob" type="button" data-dev="touch">PHONE / IPAD</button><button class="ob" type="button" data-dev="mouse">LAPTOP</button></div>
+    <div id="ctlList"></div>
+  </div>
+  <button class="ob bigb" type="button" id="setBack">BACK</button>
 </div>
 <div class="scr" id="sHelp">
   <h2>HOW TO PLAY</h2>

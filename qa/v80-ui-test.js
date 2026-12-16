@@ -60,7 +60,7 @@ const views = [
         sideInside: sr.bottom <= vh + 1,
         scrollable: build.scrollHeight <= build.clientHeight + 2 || getComputedStyle(build).overflowY === 'auto' || getComputedStyle(build).overflowY === 'scroll',
         labels,
-        groups: [...document.querySelectorAll('#groupBar button')].map(el => el.textContent.trim()),
+        groups: [...document.querySelectorAll('#groupBar button')].filter(el => el.offsetParent).map(el => (el.childNodes[0].textContent || '').trim().toUpperCase() + ':' + ((el.querySelector('b') || {}).textContent || '')),
         world: __ts.state() && __ts.state().W
       };
     });
@@ -71,7 +71,7 @@ const views = [
     if (!fit.scrollable) fail(v.name + ' build list cannot scroll', srv);
     const clipped = fit.labels.filter(l => l.overflow || l.bottom > fit.vh + 1);
     if (clipped.length) fail(v.name + ' clipped command labels: ' + JSON.stringify(clipped), srv);
-    if (fit.groups.join(',') !== 'FIGHTERS,AIR,BUILDERS') fail(v.name + ' group buttons: ' + fit.groups, srv);
+    if (fit.groups.some(l => !/^(FIGHTERS|AIR|BUILDERS):[1-9]\d*$/.test(l))) fail(v.name + ' group buttons (shown only with a count): ' + fit.groups, srv);
     if (!(fit.world >= 2800)) fail(v.name + ' world too small ' + fit.world, srv);
     console.log('ok', v.name, fit.vw + 'x' + fit.vh, 'buttons', fit.labels.length);
     await ctx.close();
