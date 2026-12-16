@@ -9,6 +9,10 @@
   const iconCache = {};
   const icon = (type, team) => iconCache[type + team] || (iconCache[type + team] = Render.icon(type, team));
   function toast(m) { const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
+  // ---------- player settings (saved on this device) ----------
+  const SET_KEY = 'ts_settings_v1';
+  const SET = Object.assign({ zoomSpeed: 1, panSpeed: 1, edge: false, scroll: 'zoom', drag: 'box', mini: true }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (e) { return {}; } })());
+  const saveSet = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (e) {} };
   const show = id => { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('show', s.id === id)); if (id) { closeSelPick(); closeStance(); } document.body.classList.toggle('in-game', !id && !!S); };
   const sideW = () => $('side').classList.contains('hide') ? 0 : $('side').offsetWidth;
   const topH = () => { const el = $('top'); if (!el) return 44; return Math.max(1, Math.round(el.getBoundingClientRect().bottom)); };
@@ -30,11 +34,12 @@
     }
   }
   const zMax = 2;
-  const zMin = () => { if (!S) return 0.28; return Math.min(0.28, play().w / S.W * 0.98); };
+  // Fully zoomed out = the ENTIRE map fits inside the visible play area (width and height), any orientation.
+  const zMin = () => { if (!S) return 0.28; const p = play(); return Math.max(0.02, Math.min(p.w / S.W, p.h / S.H) * 0.97); };
   const phoneCam = () => Math.min(vw, vh) < 500 || (matchMedia('(pointer: coarse)').matches && vw < 1000);
   function defaultZoom() {
     const pr = play();
-    const zPhone = Math.max(zMin() * 1.05, Math.min(0.7, pr.w / 1200));
+    const zPhone = Math.max(zMin() * 1.05, Math.min(0.7, Math.max(0.46, pr.w / 1200)));
     return phoneCam() ? zPhone : 1.1;
   }
   function applySavedCam(c) {
@@ -45,6 +50,26 @@
     clampCam();
   }
   const clampZ = () => { cam.z = Math.max(zMin(), Math.min(zMax, cam.z)); };
+  // Smooth zoom: zoomAt() sets a target and frame() eases toward it, keeping the point under the cursor/fingers fixed.
+  let zAnim = null, zBack = null;
+  function setZoomAt(z, sx, sy) {
+    const wp = s2w(sx, sy); cam.z = z; clampZ();
+    const o = play(); cam.x = wp.x - (sx - o.cx) / cam.z; cam.y = wp.y - (sy - o.cy) / cam.z; clampCam();
+  }
+  function zoomAt(f, sx, sy, instant) {
+    if (!S) return;
+    const base = zAnim ? zAnim.z : cam.z, tz = Math.max(zMin(), Math.min(zMax, base * f));
+    zBack = null;
+    if (instant) { zAnim = null; setZoomAt(tz, sx, sy); return; }
+    zAnim = { z: tz, sx, sy };
+  }
+  const zoomCenter = f => { const o = play(); zoomAt(f, o.cx, o.cy); };
+  function zoomOverview() {
+    if (!S) return; const o = play(), zm = zMin();
+    if (cam.z <= zm * 1.06 && zBack) { const b = zBack; zBack = null; zAnim = { z: b.z, sx: o.cx, sy: o.cy, wx: b.x, wy: b.y }; return; }
+    zBack = { z: cam.z, x: cam.x, y: cam.y };
+    zAnim = { z: zm, sx: o.cx, sy: o.cy, wx: S.W / 2, wy: S.H / 2 };
+  }
   const w2s = (x, y) => { const p = play(); return [(x - cam.x) * cam.z + p.cx, (y - cam.y) * cam.z + p.cy]; };
   const s2w = (x, y) => { const p = play(); return { x: (x - p.cx) / cam.z + cam.x, y: (y - p.cy) / cam.z + cam.y }; };
   function clampCam() {
@@ -99,12 +124,12 @@
     if (place && !selEnts().some(e => D[e.type].W && Sim.canBuild(e, place.type))) place = null;
     sideSig = ''; botSig = '';
   }
-  function tap(sx, sy) {
-    const w = s2w(sx, sy);
+  function tap(sx, sy) { tapW(s2w(sx, sy), false); }
+  function tapW(w, ground) {
     if (place) { place.x = w.x; place.y = w.y; botSig = ''; if (lastPtr === 'mouse') confirmPlace(); return; }
     if (cmdMode === 'nuke') { const s = selEnts().find(e => e.type === 'nuke' && e.stock >= 1); if (s) { send({ t: 'nuke', id: s.id, x: w.x, y: w.y }); A.alert('launch'); markers.push({ x: w.x, y: w.y, t: S.tick, atk: 1 }); } cmdMode = null; botSig = ''; return; }
     if (cmdMode === 'rally') { setRally(w); if (!qMode) cmdMode = null; botSig = ''; return; }
-    const hit = entityAt(w), units = selEnts().filter(e => e.kind === 'unit');
+    const hit = ground ? null : entityAt(w), units = selEnts().filter(e => e.kind === 'unit');
     if (cmdMode === 'reclaim' || cmdMode === 'patrol') {
       const bs = cmdMode === 'reclaim' ? units.filter(u => D[u.type].W) : units; if (!bs.length) { cmdMode = null; botSig = ''; return; }
       if (cmdMode === 'patrol') { send({ t: 'patrol', ids: bs.map(u => u.id), x: w.x, y: w.y }); toast('Patrolling'); }
@@ -165,10 +190,13 @@
   function boxSelect(b) {
     const a = s2w(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1)), z = s2w(Math.max(b.x0, b.x1), Math.max(b.y0, b.y1));
     const inb = mine().filter(e => e.x > a.x && e.x < z.x && e.y > a.y && e.y < z.y);
-    const ground = inb.filter(e => e.kind === 'unit' && Sim.isArmyUnit(e.type));
+    const units = inb.filter(e => e.kind === 'unit');
+    const combat = units.filter(e => !Sim.isBuilderUnit(e.type) && e.type !== 'commander');
+    const builders = units.filter(e => !combat.includes(e));
     const buildings = inb.filter(e => e.kind === 'building');
-    const pick = ground.length ? ground : buildings;
+    const pick = combat.length ? combat : builders.length ? builders : buildings;
     selectIds(pick.map(e => e.id));
+    if (pick.length > 1) toast(pick.length + ' selected');
   }
 
   // ---------- input ----------
@@ -176,20 +204,24 @@
   const DRAG = 7, pe = { passive: false };
   let inertia = { vx: 0, vy: 0 }, panRef = null, miniGoal = null;
   const eat = e => { if (e.cancelable) e.preventDefault(); };
-  const wantPan = p => p.kind !== 'mouse' ? (!selMode || !!place) : (panMode || p.btn === 1 || !!place);
+  const wantPan = p => p.kind !== 'mouse' ? (!selMode || !!place) : (panMode || p.btn === 1 || p.btn === 2 || p.alt || !!place || (SET.drag === 'pan' && p.btn === 0 && !p.shift));
   const touchUI = () => lastPtr !== 'mouse' || matchMedia('(pointer: coarse)').matches;
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('touchstart', eat, pe);
   cv.addEventListener('touchmove', eat, pe);
-  cv.addEventListener('gesturestart', eat, pe);
-  cv.addEventListener('gesturechange', eat, pe);
-  cv.addEventListener('gestureend', eat, pe);
+  // Mac Safari trackpad pinch arrives as gesture events (no pointers down). On iPhone/iPad the pointer
+  // pinch below handles it, so gestures are ignored while touch pointers are active.
+  let gz = null;
+  cv.addEventListener('gesturestart', e => { eat(e); if (!S || ptrs.size) return; gz = { z: cam.z }; zAnim = null; }, pe);
+  cv.addEventListener('gesturechange', e => { eat(e); if (!S || !gz || ptrs.size) return; const z = Math.max(zMin(), Math.min(zMax, gz.z * Math.pow(e.scale || 1, SET.zoomSpeed))); setZoomAt(z, e.clientX || mouse.x || play().cx, e.clientY || mouse.y || play().cy); }, pe);
+  cv.addEventListener('gestureend', e => { eat(e); gz = null; }, pe);
   cv.addEventListener('pointerdown', e => {
     eat(e); A.init(); if (!S) return; lastPtr = e.pointerType;
+    if (selPickOn) { closeSelPick(); return; } // tap outside the Select sheet just closes it
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-    inertia.vx = inertia.vy = 0;
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button, kind: e.pointerType, t: performance.now(), vx: 0, vy: 0 });
-    if (e.button === 2) { rightClick(e.clientX, e.clientY); return; }
+    inertia.vx = inertia.vy = 0; zAnim = null;
+    const btn = e.pointerType === 'mouse' && e.button === 0 && e.ctrlKey ? 2 : e.button; // Mac Ctrl+click = right-click
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn, alt: e.altKey, shift: e.shiftKey, kind: e.pointerType, t: performance.now(), vx: 0, vy: 0 });
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; box = null; panRef = null; ptrs.forEach(p => p.moved = true); }
   }, pe);
   cv.addEventListener('pointermove', e => {
@@ -199,13 +231,13 @@
     p.vx = (e.clientX - p.x) / dtm; p.vy = (e.clientY - p.y) / dtm; p.t = now;
     p.x = e.clientX; p.y = e.clientY;
     if (ptrs.size >= 2 && gest) { box = null; panRef = null; return; }
-    if (ptrs.size === 1 && p.btn !== 2) {
+    if (ptrs.size === 1) {
       if (!p.moved && Math.hypot(p.x - p.sx, p.y - p.sy) > DRAG) {
         p.moved = true;
         if (wantPan(p)) panRef = { cx: cam.x, cy: cam.y, sx: p.sx, sy: p.sy };
       }
       if (p.moved && wantPan(p) && !panRef) panRef = { cx: cam.x, cy: cam.y, sx: p.sx, sy: p.sy };
-      if (p.moved && !wantPan(p)) box = { x0: p.sx, y0: p.sy, x1: p.x, y1: p.y };
+      if (p.moved && !wantPan(p) && p.btn === 0) box = { x0: p.sx, y0: p.sy, x1: p.x, y1: p.y };
     }
   }, pe);
   const up = e => {
@@ -218,6 +250,7 @@
       panRef = { cx: cam.x, cy: cam.y, sx: r.x, sy: r.y };
       r.moved = true;
     } else if (ptrs.size < 2) gest = null;
+    if (e.type === 'pointerup' && p.btn === 2 && ptrs.size === 0 && !p.moved) rightClick(p.x, p.y); // right-click (no drag) = order
     if (e.type === 'pointerup' && p.btn === 0 && ptrs.size === 0) {
       if (!p.moved) tap(p.x, p.y);
       else if (box) boxSelect(box);
@@ -227,23 +260,31 @@
   };
   cv.addEventListener('pointerup', up, pe);
   cv.addEventListener('pointercancel', up, pe);
+  // Wheel: mouse wheel and trackpad two-finger scroll zoom smoothly (proportional to the scroll amount, so a
+  // trackpad no longer races); Chrome/Firefox trackpad pinch (ctrl+wheel) tracks the fingers directly.
+  // Settings can switch two-finger scroll to pan instead.
   cv.addEventListener('wheel', e => {
     e.preventDefault(); if (!S) return;
-    const wp = s2w(e.clientX, e.clientY);
-    cam.z *= e.deltaY < 0 ? 1.12 : 1 / 1.12;
-    clampZ();
-    const o = play();
-    cam.x = wp.x - (e.clientX - o.cx) / cam.z;
-    cam.y = wp.y - (e.clientY - o.cy) / cam.z;
-    clampCam();
+    if (gz && e.ctrlKey) return;
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
+    if (!e.ctrlKey && SET.scroll === 'pan') { zAnim = null; cam.x += dx / cam.z * SET.panSpeed; cam.y += dy / cam.z * SET.panSpeed; clampCam(); return; }
+    const k = (e.ctrlKey ? 0.011 : 0.0025) * SET.zoomSpeed;
+    zoomAt(Math.exp(-Math.max(-240, Math.min(240, dy)) * k), e.clientX, e.clientY, e.ctrlKey);
   }, pe);
   const keys = {}; let groups = {}, lastGrp = { n: -1, t: 0 };
   addEventListener('keydown', e => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const k = e.key.toLowerCase(); keys[k] = 1; if (e.shiftKey) keys.shift = 1;
+    if ($('sSettings') && $('sSettings').classList.contains('show')) { if (k === 'escape' || k === '?') { e.preventDefault(); closeSettings(); } return; }
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); openSettings('controls'); return; }
     if (!S || document.querySelector('.scr.show')) return;
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') { e.preventDefault(); zoomCenter(1.35); return; }
+      if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') { e.preventDefault(); zoomCenter(1 / 1.35); return; }
+      if (k === 'z') { e.preventDefault(); zoomOverview(); return; }
+    }
     if (k === 'escape') { if ($('sGuide').classList.contains('show')) { closeGuide(); return; } place = null; cmdMode = null; botSig = ''; sideSig = ''; hideSdAsk(); return; }
-    if (k.startsWith('arrow')) { e.preventDefault(); return; }
+    if (k.startsWith('arrow')) { e.preventDefault(); zAnim = null; return; } // held arrows pan the camera in frame()
     const num = /^Digit[0-9]$/.test(e.code || '') ? +e.code[5] : /^[0-9]$/.test(e.key) ? +e.key : -1;
     if (num >= 0) {
       if (e.ctrlKey || e.metaKey || e.altKey) { e.preventDefault(); groups[num] = sel.slice(); toast(sel.length ? 'Group ' + num + ' set (' + sel.length + ')' : 'Group ' + num + ' cleared'); return; }
@@ -271,16 +312,49 @@
   let mouse = { x: -1, y: -1, in: false };
   addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; if (place && S && e.target === cv && !ptrs.size) { const w = s2w(e.clientX, e.clientY); place.x = w.x; place.y = w.y; } });
   document.addEventListener('mouseleave', () => mouse.in = false);
-  let mdown = false;
-  const miniMove = e => {
-    eat(e); if (!S) return;
-    const r = mini.getBoundingClientRect();
-    miniGoal = { x: (e.clientX - r.left) / r.width * S.W, y: (e.clientY - r.top) / r.height * S.H };
-  };
-  mini.addEventListener('pointerdown', e => { if (!S) return; eat(e); mdown = true; inertia.vx = inertia.vy = 0; try { mini.setPointerCapture(e.pointerId); } catch (err) {} miniMove(e); }, pe);
-  mini.addEventListener('pointermove', e => { if (mdown) miniMove(e); }, pe);
-  mini.addEventListener('pointerup', e => { if (mdown) miniMove(e); mdown = false; }, pe);
-  mini.addEventListener('pointercancel', () => { mdown = false; miniGoal = null; }, pe);
+  // Minimap. Laptop: left-click/drag jumps the camera; right-click, two-finger click or Ctrl+click sends the
+  // selection there; with a command armed (A, P, R...), a left-click issues it there.
+  // Phone/iPad: tap or drag jumps; press-and-hold (~350 ms) sends the selection; with a command armed, a tap issues it.
+  let mdown = false, mStart = null, mHold = 0, pings = [];
+  const miniW = e => { const r = mini.getBoundingClientRect(); return { x: Math.max(0, Math.min(S.W, (e.clientX - r.left) / r.width * S.W)), y: Math.max(0, Math.min(S.H, (e.clientY - r.top) / r.height * S.H)) }; };
+  const MINI_ARMED = { fight: 1, patrol: 1, reclaim: 1, rally: 1, nuke: 1, overload: 1 };
+  function ping(w, atk) { pings.push({ x: w.x, y: w.y, t: performance.now(), atk: !!atk }); try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) {} }
+  function miniOrder(w, armed) {
+    if (!S || spectator()) return;
+    if (armed && cmdMode && MINI_ARMED[cmdMode]) { const cm = cmdMode; tapW(w, true); ping(w, cm === 'fight' || cm === 'nuke' || cm === 'overload'); return; }
+    const units = selEnts().filter(e => e.kind === 'unit');
+    if (!units.length) { if (setRally(w)) ping(w, false); else toast(touchUI() ? 'Select units, then press and hold the minimap to send them' : 'Select units, then right-click the minimap to send them'); return; }
+    send({ t: 'move', ids: units.map(u => u.id), x: w.x, y: w.y }); A.ui('ack'); ping(w, false);
+    markers.push({ x: w.x, y: w.y, t: S.tick });
+    toast('Sending ' + units.length + (units.length === 1 ? ' unit' : ' units'));
+  }
+  mini.addEventListener('contextmenu', e => e.preventDefault());
+  mini.addEventListener('pointerdown', e => {
+    if (!S) return; eat(e); A.init(); inertia.vx = inertia.vy = 0; zAnim = null; lastPtr = e.pointerType;
+    if (selPickOn) closeSelPick();
+    const w = miniW(e), mouseP = e.pointerType === 'mouse';
+    if (mouseP && (e.button === 2 || (e.button === 0 && e.ctrlKey))) { miniOrder(w, false); return; }
+    if (mouseP && e.button !== 0) return;
+    try { mini.setPointerCapture(e.pointerId); } catch (err) {}
+    mStart = { x: e.clientX, y: e.clientY, w, moved: false, held: false, armed: !!(cmdMode && MINI_ARMED[cmdMode]), touch: !mouseP };
+    if (mStart.armed) return;
+    if (!mStart.touch) { mdown = true; miniGoal = w; return; }
+    clearTimeout(mHold);
+    mHold = setTimeout(() => { if (mStart && !mStart.moved) { mStart.held = true; miniOrder(mStart.w, false); } }, 350);
+  }, pe);
+  mini.addEventListener('pointermove', e => {
+    if (!mStart || !S) return; eat(e);
+    if (!mStart.moved && Math.hypot(e.clientX - mStart.x, e.clientY - mStart.y) > 6) { mStart.moved = true; clearTimeout(mHold); }
+    if (!mStart.armed && !mStart.held && (mdown || mStart.moved)) { mdown = true; miniGoal = miniW(e); }
+  }, pe);
+  mini.addEventListener('pointerup', e => {
+    clearTimeout(mHold); if (!mStart || !S) { mdown = false; return; } eat(e);
+    const st = mStart; mStart = null;
+    if (st.armed) { if (!st.moved) miniOrder(miniW(e), true); }
+    else if (!st.held) miniGoal = miniW(e);
+    mdown = false;
+  }, pe);
+  mini.addEventListener('pointercancel', () => { clearTimeout(mHold); mStart = null; mdown = false; miniGoal = null; }, pe);
   mini.addEventListener('touchstart', eat, pe);
   mini.addEventListener('touchmove', eat, pe);
 
@@ -386,27 +460,27 @@
       (byCat[cat] || (byCat[cat] = [])).push(typ);
     }
     for (const cat of Object.keys(byCat)) byCat[cat].sort((a, b) => (D[a].name || a).localeCompare(D[b].name || b) || a.localeCompare(b));
-    const shown = SEL_CATS.filter(([id]) => BASE_CATS[id] || (byCat[id] && byCat[id].length));
-    let h = '<div class="sp-row"><button class="ob" data-a="fighters">FIGHTERS</button><button class="ob" data-a="airgrp">AIR</button><button class="ob" data-a="builders">BUILDERS</button></div><div class="sp-row">';
-    for (const [id, name] of shown) {
-      const n = unitsOf(isCat(id)).length;
-      h += `<button class="ob" data-a="selcat" data-cat="${id}">${name}${n ? ' ' + n : ''}</button>`;
-    }
-    h += `<button class="ob${selMode ? ' on' : ''}" data-a="selbox">${selMode ? 'Box ON' : 'Box'}</button>`;
-    h += '</div>';
-    let any = false;
-    for (const [id, name] of shown) {
-      const list = byCat[id] || [];
-      if (!list.length) continue;
-      any = true;
-      h += `<div class="sp-lab">${name}</div><div class="sp-row sp-types">`;
-      for (const typ of list) {
-        const d = D[typ];
-        h += `<button class="ob" data-a="seltype" data-type="${typ}">${d.name || typ} ${counts[typ]}</button>`;
-      }
-      h += '</div>';
-    }
-    if (!any) h += '<div class="sp-lab">No units yet — train some at a factory</div>';
+    // Compact sheet: one row of distinct category chips with counts (no duplicates, empty ones hidden),
+    // then one scrollable row of unit types. Box is a small toggle chip.
+    const n = id => unitsOf(isCat(id)).length;
+    const army = unitsOf(isArmy).length, air = n('air'), fight = unitsOf(e => Sim.isFighter(e.type)).length, build = unitsOf(e => Sim.isBuilderUnit(e.type)).length;
+    const veh = n('vehicles'), bots = n('bots'), cmdrs = n('commander');
+    const chip = (a, lab, cnt, extra) => `<button class="ob chip" data-a="${a}"${extra || ''}>${lab}<b>${cnt}</b></button>`;
+    let h = '<div class="sp-row sp-cats">';
+    h += `<button class="ob chip boxchip${selMode ? ' on' : ''}" data-a="selbox" aria-pressed="${selMode ? 'true' : 'false'}">&#9634; Box</button>`;
+    if (army) h += chip('army', 'Army', army);
+    if (veh && bots) h += chip('selcat', 'Vehicles', veh, ' data-cat="vehicles"') + chip('selcat', 'Bots', bots, ' data-cat="bots"');
+    if (air) h += chip('airgrp', 'Air', air);
+    if (fight && fight < air) h += chip('fighters', 'Fighters', fight);
+    if (n('hover')) h += chip('selcat', 'Hover', n('hover'), ' data-cat="hover"');
+    if (n('naval')) h += chip('selcat', 'Naval', n('naval'), ' data-cat="naval"');
+    if (build) h += chip('builders', 'Builders', build);
+    if (cmdrs >= 2) h += chip('selcat', 'Commanders', cmdrs, ' data-cat="commander"');
+    h += '<button class="ob chip spx" data-a="spclose" aria-label="Close">&#10005;</button></div>';
+    const types = [];
+    for (const [id] of SEL_CATS) if (id !== 'commander') for (const typ of (byCat[id] || [])) types.push(typ);
+    if (types.length >= 2) h += '<div class="sp-row sp-types">' + types.map(typ => `<button class="ob chip" data-a="seltype" data-type="${typ}">${(D[typ].name || typ)}<b>${counts[typ]}</b></button>`).join('') + '</div>';
+    if (!army && !air && !build && !n('hover') && !n('naval')) h += '<div class="sp-lab">No units yet: train some at a factory</div>';
     el.innerHTML = h;
   }
   function toggleSelPick() {
@@ -424,6 +498,8 @@
     if (a === 'fighters') selectFighters();
     if (a === 'airgrp') selectAirGroup();
     if (a === 'builders') selectBuilders();
+    if (a === 'army') selectAllArmy();
+    if (a === 'spclose') closeSelPick();
     if (a === 'selcat') {
       const row = SEL_CATS.find(c => c[0] === b.dataset.cat);
       if (row) pickUnits(isCat(row[0]), row[1]);
@@ -432,6 +508,11 @@
     if (a === 'selbox') { selMode = !selMode; closeSelPick(); toast(selMode ? 'Box select ON: drag a box · two fingers pan/zoom' : 'Box select off: drag pans the map'); botSig = ''; }
   });
 
+  document.addEventListener('pointerdown', ev => {
+    if (!selPickOn) return; const t = ev.target;
+    if (!t || !t.closest || t.closest('#selPick') || t.closest('[data-a=select]') || t === cv || t === mini) return;
+    closeSelPick();
+  }, true);
   // long-press SELECT in the heat of battle = select all army
   $('bot').addEventListener('pointerdown', ev => {
     const b = ev.target.closest('button[data-a=select]'); if (!b) return;
@@ -513,13 +594,14 @@
         const on = es.some(e => e.kind === 'building' && D[e.type].makes && e.rep);
         h += bbtn('repeat', on ? 'REPEAT<br>ON' : 'REPEAT', on ? ' on' : '', 'Repeat the factory queue');
       }
-      if (es.length) h += bbtn('sd', es.some(e => e.sd) ? 'CANCEL' : 'SELF-<br>DESTRUCT', ' red' + (es.some(e => e.sd) ? ' on' : ''), 'Self-destruct');
       if (es.length) h += bbtn('clear', 'CLEAR', '', 'Deselect');
       h += bbtn('select', 'SELECT', (selPickOn || selMode) ? ' on' : '', 'Select group') + bbtn('cmdr', 'CMDR', '', 'Commander / base') + bbtn('army', 'ARMY', '', 'Select army');
       if (!touchUI()) h += bbtn('pan', 'PAN', panMode ? ' on' : '');
       if (mode === 'solo') h += bbtn('pause', paused ? 'RESUME' : 'PAUSE', paused ? ' on' : '');
       if (S && S.players.some(p => p.id !== ME && p.alive && Sim.allied(S, ME, p.id))) h += bbtn('share', 'SEND', '', 'Send metal or energy to a teammate');
       if (S) h += bbtn('speed', (S.speed || 1) + '×', '', 'Game speed (1×, 2×, 4×)');
+      // SELF-DESTRUCT sits alone in the very bottom-right corner, after a gap (never beside CLEAR)
+      if (es.length) h += '<span class="sdwrap">' + bbtn('sd', es.some(e => e.sd) ? 'CANCEL' : 'SELF-<br>DESTRUCT', ' red' + (es.some(e => e.sd) ? ' on' : ''), 'Self-destruct (Cmd/Ctrl+D)') + '</span>';
     }
     const bot = $('bot'); bot.innerHTML = h; bot.classList.toggle('cap', !place && cmdMode !== 'nuke' && units.some(u => u.type === 'commander'));
     fitBotLabels();
@@ -528,6 +610,7 @@
   function fitBotLabels() {
     const bot = $('bot'); if (!bot) return;
     for (const b of bot.querySelectorAll('.ob')) {
+      if (b.closest('.sdwrap')) { const lab = b.querySelector('span') || b; lab.style.fontSize = ''; continue; }
       const lab = b.querySelector('span') || b;
       lab.style.fontSize = '';
       let fs = parseFloat(getComputedStyle(lab).fontSize) || 9.5;
@@ -536,7 +619,16 @@
       }
     }
   }
-  let idleCycle = 0;
+  let idleCycle = 0, gbSig = '';
+  // quick group chips above the command bar: counts, empty groups hidden, Fighters hidden when it equals Air
+  function syncGroupBar() {
+    const gb = $('groupBar'); if (!gb || !S || (S.tick % 15 && gbSig)) return;
+    let air = 0, fi = 0, bu = 0;
+    for (const e of mine()) if (e.kind === 'unit') { if (Sim.selCategory(e.type) === 'air') air++; if (Sim.isFighter(e.type)) fi++; if (Sim.isBuilderUnit(e.type)) bu++; }
+    const sig = air + ',' + fi + ',' + bu; if (sig === gbSig) return; gbSig = sig;
+    const set = (g, n, show) => { const b = gb.querySelector('[data-g=' + g + ']'); if (!b) return; b.hidden = !show; const c = b.querySelector('b'); if (c) c.textContent = n; };
+    set('fighters', fi, fi > 0 && fi < air); set('air', air, air > 0); set('builders', bu, bu > 0);
+  }
   const isIdleBuilder = e => e && !e.dead && e.owner === ME && e.kind === 'unit' && D[e.type].W && !e.order && !e.carried && !e.nano && !(e.q && e.q.length);
   const idleBuilders = () => S ? mine().filter(isIdleBuilder) : [];
   const jumpTo = e => { if (!e) return; cam.x = e.x; cam.y = e.y; clampCam(); };
@@ -551,8 +643,9 @@
     if (hit) { atk.dataset.id = String(hit.id); atk.textContent = hit.type === 'commander' ? 'COMMANDER UNDER ATTACK' : 'UNDER ATTACK'; atk.classList.add('show'); }
     else { atk.classList.remove('show'); delete atk.dataset.id; }
     const ibs = idleBuilders();
-    if (ibs.length) { idle.textContent = ibs.length === 1 ? 'IDLE BUILDER' : 'IDLE BUILDERS ' + ibs.length; idle.classList.add('show'); }
+    if (ibs.length) { const t = ibs.length === 1 ? 'Idle builder' : 'Idle builders ' + ibs.length; if (idle.textContent !== t) idle.textContent = t; idle.classList.add('show'); }
     else idle.classList.remove('show');
+    syncGroupBar();
   }
   $('atkBadge').addEventListener('click', () => {
     if (!S) return; A.init(); A.ui('click');
@@ -672,6 +765,16 @@
     $('mf').style.width = (pl.m / pl.capM * 100) + '%'; $('ef').style.width = (pl.e / pl.capE * 100) + '%';
     if (S.tick - lowT > 300 && pl.alive) { if (pl.e < pl.capE * .04 && pl.se > pl.ie) { A.alert('lowE'); toast('Low energy'); lowT = S.tick; } else if (pl.m < pl.capM * .03 && pl.sm > pl.im) { A.alert('lowM'); toast('Low metal'); lowT = S.tick; } }
   }
+  // ping rings: main map (fixed on-screen size at any zoom) and minimap
+  function drawPings() {
+    if (!pings.length) return;
+    const now = performance.now(); pings = pings.filter(p => now - p.t < 900);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const p of pings) {
+      const k = (now - p.t) / 900, [x, y] = w2s(p.x, p.y), col = p.atk ? '255,90,60' : '140,255,180';
+      for (const off of [0, 0.3]) { const kk = k - off; if (kk < 0) continue; const r = 8 + kk * 34; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,' + (0.6 * (1 - kk)) + ')'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(' + col + ',' + (1 - kk) + ')'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); }
+    }
+  }
   function drawMini() {
     const m = mctx, W = mini.width, H = mini.height, sx = W / S.W, sy = H / S.H;
     if (!miniBase) miniBase = Render.miniBase(S, 200);
@@ -696,10 +799,14 @@
     const viewCorners = g => { g.beginPath(); g.moveTo(vx, vy + len); g.lineTo(vx, vy); g.lineTo(vx + len, vy); g.moveTo(vx + vw2 - len, vy); g.lineTo(vx + vw2, vy); g.lineTo(vx + vw2, vy + len); g.moveTo(vx + vw2, vy + vh2 - len); g.lineTo(vx + vw2, vy + vh2); g.lineTo(vx + vw2 - len, vy + vh2); g.moveTo(vx + len, vy + vh2); g.lineTo(vx, vy + vh2); g.lineTo(vx, vy + vh2 - len); g.stroke(); };
     m.strokeStyle = 'rgba(0,0,0,.85)'; m.lineWidth = 2.6; viewCorners(m);
     m.strokeStyle = '#ffe9a0'; m.lineWidth = 1.2; viewCorners(m);
+    const now = performance.now();
+    for (const p of pings) { const k = Math.min(1, (now - p.t) / 900), x = p.x * sx, y = p.y * sy; m.lineWidth = 2.4; m.strokeStyle = 'rgba(0,0,0,' + (1 - k) * 0.7 + ')'; m.beginPath(); m.arc(x, y, 3 + k * 14, 0, 7); m.stroke(); m.lineWidth = 1.6; m.strokeStyle = (p.atk ? 'rgba(255,100,70,' : 'rgba(150,255,190,') + (1 - k) + ')'; m.beginPath(); m.arc(x, y, 3 + k * 14, 0, 7); m.stroke(); }
   }
   function afterDraw(c, T) {
+    const mks = Math.max(1, 0.85 / Math.max(0.05, cam.z));
     for (const mk of markers) {
       const k = 1 - (S.tick - mk.t) / 28; if (k <= 0) continue;
+      c.save(); c.translate(mk.x, mk.y); c.scale(mks, mks); c.translate(-mk.x, -mk.y);
       const r = 8 + (1 - k) * 22, col = mk.atk ? `rgba(255,80,55,${k})` : `rgba(130,255,170,${k})`;
       c.lineWidth = 3.2; c.strokeStyle = `rgba(0,0,0,${0.75 * k})`; c.beginPath(); c.arc(mk.x, mk.y, r, 0, 7); c.stroke();
       c.lineWidth = 2; c.strokeStyle = col; c.beginPath(); c.arc(mk.x, mk.y, r, 0, 7); c.stroke();
@@ -710,6 +817,7 @@
         c.fillStyle = `rgba(0,0,0,${0.7 * k})`; c.beginPath(); c.moveTo(mk.x, mk.y - 9); c.lineTo(mk.x + 7, mk.y + 5); c.lineTo(mk.x - 7, mk.y + 5); c.closePath(); c.fill();
         c.fillStyle = `rgba(160,255,190,${k})`; c.beginPath(); c.moveTo(mk.x, mk.y - 8); c.lineTo(mk.x + 6, mk.y + 4); c.lineTo(mk.x - 6, mk.y + 4); c.closePath(); c.fill();
       }
+      c.restore();
     }
     markers = markers.filter(mk => S.tick - mk.t < 28);
     for (const mk of markers) if (mk.r) { const k = 1 - (S.tick - mk.t) / 25; c.strokeStyle = `rgba(255,190,80,${k * .7})`; c.setLineDash([6, 6]); c.beginPath(); c.arc(mk.x, mk.y, mk.r, 0, 7); c.stroke(); c.setLineDash([]); }
@@ -780,7 +888,22 @@
 
   // ---------- game lifecycle ----------
   const phoneLand = matchMedia('(orientation: landscape) and (max-height: 500px)');
-  function layout() { const c = phoneLand.matches; mini.classList.toggle('corner', c); if (c && mini.parentNode !== document.body) document.body.appendChild(mini); else if (!c && mini.parentNode !== $('side')) $('side').prepend(mini); }
+  const phonePort = matchMedia('(orientation: portrait) and (max-width: 600px)');
+  function layout() {
+    const c = phoneLand.matches || phonePort.matches; mini.classList.toggle('corner', c);
+    if (c && mini.parentNode !== document.body) document.body.appendChild(mini); else if (!c && mini.parentNode !== $('side')) $('side').prepend(mini);
+    mini.classList.toggle('mini-off', c && !SET.mini);
+    document.body.classList.toggle('port-phone', phonePort.matches);
+    const mb = document.querySelector('#zoomCtl [data-z=mini]'); if (mb) { mb.hidden = !c; mb.classList.toggle('on', !!SET.mini); }
+  }
+  let sideAutoSig = null;
+  function autoSide() {
+    if (!S || !(phonePort.matches || phoneLand.matches)) { sideAutoSig = null; return; }
+    const need = !!buildOptions(), sig = need + ':' + sel.join(',');
+    if (sig === sideAutoSig) return; sideAutoSig = sig; // re-evaluated only when the selection changes, so a manual toggle sticks
+    const side = $('side'); if (side.classList.contains('hide') === !need) return;
+    side.classList.toggle('hide', !need); syncSideTab(); syncHud(); clampCam(); botSig = '';
+  }
   let viewW = 0, viewH = 0;
   function syncViewport() {
     if (window.__tsInsets) { __tsInsets.setVh(); __tsInsets.applyInsets(); }
@@ -907,6 +1030,12 @@
       clampCam();
       gest = { d, mx, my };
       inertia.vx = inertia.vy = 0;
+    } else if (zAnim) {
+      const k = 1 - Math.exp(-dt / 70), done = Math.abs(Math.log(zAnim.z / cam.z)) < 0.004;
+      const nz = done ? zAnim.z : cam.z * Math.pow(zAnim.z / cam.z, k);
+      if (zAnim.wx != null) { cam.x += (zAnim.wx - cam.x) * (done ? 1 : k); cam.y += (zAnim.wy - cam.y) * (done ? 1 : k); }
+      setZoomAt(nz, zAnim.sx, zAnim.sy);
+      if (done) zAnim = null;
     } else if (panRef && ptrs.size === 1) {
       const p = [...ptrs.values()][0];
       cam.x = panRef.cx - (p.x - panRef.sx) / cam.z;
@@ -922,9 +1051,9 @@
       if (Math.hypot(inertia.vx, inertia.vy) < 0.002) inertia.vx = inertia.vy = 0;
       clampCam();
     }
-    const pan = 800 * dt / 1000 / cam.z, E = 6; let ex = 0, ey = 0;
+    const pan = 850 * SET.panSpeed * dt / 1000 / cam.z, E = 6; let ex = 0, ey = 0;
     const overHud = mouse.in && document.elementFromPoint(mouse.x, mouse.y) !== cv; // minimap / HUD panels sit inside the edge zones: never edge-scroll while the pointer is over them
-    if (mouse.in && !overHud && !ptrs.size && !panRef && document.hasFocus()) { const o = play(); if (mouse.x <= o.l + E) ex = -1; else if (mouse.x >= o.r - E) ex = 1; if (mouse.y <= o.t + E) ey = -1; else if (mouse.y >= o.b - E) ey = 1; }
+    if (SET.edge && mouse.in && !overHud && !ptrs.size && !panRef && document.hasFocus()) { const o = play(); if (mouse.x <= o.l + E) ex = -1; else if (mouse.x >= o.r - E) ex = 1; if (mouse.y <= o.t + E) ey = -1; else if (mouse.y >= o.b - E) ey = 1; }
     if (keys.arrowleft) ex = -1; if (keys.arrowright) ex = 1; if (keys.arrowup) ey = -1; if (keys.arrowdown) ey = 1;
     if ((ex || ey) && !panRef && ptrs.size < 2) { cam.x += ex * pan; cam.y += ey * pan; clampCam(); }
     const sp = Math.max(1, (S && S.speed) || 1), stepMs = (1000 / Sim.TPS) / sp; let alpha = 0;
@@ -939,6 +1068,7 @@
     const origin = play();
     if (shake > 0) { origin.cx += Math.sin(S.tick * 1.7) * shake * 0.7; origin.cy += Math.cos(S.tick * 2.3) * shake * 0.55; }
     selSet.clear(); for (let i = 0; i < sel.length; i++) selSet.add(sel[i]); Render.draw(ctx, S, cam, vw, vh, alpha, { me: ME, color: myColor, visible, allied: o => Sim.allied(S, ME, o), sel: selSet, walk, fog: spectator() ? null : fogC, after: afterDraw, ox: origin.cx, oy: origin.cy, loQual: looseQual > 20, theme: (S && S.mapTheme) || '' });
+    drawPings();
     const frameMs = performance.now() - frameT0;
     if (frameMs > 18) looseQual = Math.min(90, looseQual + 16);
     else if (frameMs < 14) looseQual = Math.max(0, looseQual - 4);
@@ -950,7 +1080,7 @@
       const zs = S, budget = looseQual > 20 ? 3 : 5;
       hiTO = setTimeout(() => { hiTO = 0; if (S === zs && Render.pumpHiTiles) Render.pumpHiTiles(S, zx0, zy0, zx1, zy1, { budgetMs: budget }); }, 0);
     }
-    updateTop(); updateSide(); updateBot(); updateMapBadges(); noteElims(); if (shake > 0) shake--; if (S.tick % (looseQual > 20 ? 10 : 6) === 0) drawMini(); Tut.tick();
+    autoSide(); updateTop(); updateSide(); updateBot(); updateMapBadges(); noteElims(); if (shake > 0) shake--; if (S.tick % (looseQual > 20 ? 10 : 6) === 0 || pings.length) drawMini(); Tut.tick();
     if (S.over && !overShown) { overShown = true; const dft = $('defeat'); if (dft) dft.classList.remove('show'); if ($('sharePop')) $('sharePop').classList.remove('show'); if ($('alertBanner')) $('alertBanner').classList.remove('show'); const won = S.winner === ME || (S.winner >= 0 && Sim.allied(S, ME, S.winner)); const anni = S.endMode === 'anni'; const teamWin = won && S.winner !== ME; $('ovt').textContent = won ? 'VICTORY' : 'DEFEAT'; $('ovs').textContent = won ? (teamWin ? 'Your team stands victorious.' : (anni ? 'The enemy force has been wiped out.' : 'Every enemy Commander has fallen.')) : (anni ? 'Your last unit has fallen.' : 'Your Commander has been destroyed.'); fillScore(); show('over'); }
   }
   function endSession() { Tut.hide(); hideSdAsk(); S = null; vis = null; FOG = null; fogImg = null; fogC = null; if (Render.releaseTerrain) Render.releaseTerrain(); }
@@ -958,6 +1088,14 @@
   if ($('rematch')) $('rematch').addEventListener('click', () => { A.init(); doRematch(); });
   if ($('spectate')) $('spectate').addEventListener('click', () => { const el = $('defeat'); if (el) el.classList.remove('show'); });
   if ($('alertBanner')) $('alertBanner').addEventListener('click', () => { A.init(); jumpAttack(); });
+  if ($('zoomCtl')) $('zoomCtl').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b || !S) return; A.init(); A.ui('click');
+    const z = b.dataset.z;
+    if (z === 'in') zoomCenter(1.5);
+    if (z === 'out') zoomCenter(1 / 1.5);
+    if (z === 'fit') zoomOverview();
+    if (z === 'mini') { SET.mini = !SET.mini; saveSet(); layout(); }
+  });
   const gb = $('groupBar');
   if (gb) gb.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b || !S) return; A.init(); A.ui('click');
@@ -1065,6 +1203,122 @@
   document.querySelector('[data-go="sSolo"]').addEventListener('click', renderSolo);
   const syncSideTab = () => { const hide = $('side').classList.contains('hide'), el = $('sideTab'); if (!el) return; el.textContent = hide ? '▸' : '◂'; el.setAttribute('aria-label', hide ? 'Open build menu' : 'Hide build menu'); el.title = hide ? 'Open build menu' : 'Hide build menu'; };
   $('sideTab').addEventListener('click', () => { $('side').classList.toggle('hide'); syncSideTab(); syncHud(); if (S) clampCam(); A.init(); A.ui('click'); botSig = ''; });
+  // ---------- Settings: sound, camera, controls (Controls also opens with "?") ----------
+  const CONTROLS = {
+    mouse: [
+      ['Camera', [
+        ['Zoom in / out', 'Mouse wheel, trackpad pinch or two-finger scroll, + / − keys, or the + − buttons'],
+        ['See the whole map', 'Z or the ⤢ button (press again to zoom back)'],
+        ['Pan', 'Arrow keys, right-drag or middle-drag, Option/Alt + drag, or drag on the minimap'],
+        ['Jump the camera', 'Click or drag on the minimap'],
+        ['Jump to Commander', 'C (also selects it)'],
+        ['Jump to the latest attack', 'Space'],
+        ['Jump to a group', 'Double-tap its number key']]],
+      ['Selecting', [
+        ['Select one', 'Click a unit or building'],
+        ['Select every unit of a type', 'Double-click a unit'],
+        ['Box select', 'Left-drag a box: grabs every combat unit inside (ground, air and naval); builders only if nothing else is in the box'],
+        ['Fighters / all aircraft / builders', 'F / G / B'],
+        ['Set a group', 'Cmd/Ctrl + 1-9'],
+        ['Select a group', '1-9'],
+        ['Deselect', 'CLEAR button']]],
+      ['Orders', [
+        ['Move or attack', 'Right-click (two-finger click or Ctrl+click) the ground or an enemy'],
+        ['Send units via the minimap', 'Right-click, two-finger click or Ctrl+click the minimap'],
+        ['Attack-move', 'A, then click the map or minimap'],
+        ['Patrol', 'P, then click the map or minimap'],
+        ['Reclaim', 'R, then click a wreck, tree, your building or ground'],
+        ['Stop', 'S'],
+        ['Unload a transport', 'U'],
+        ['Queue orders', 'Hold Shift while ordering'],
+        ['Cancel an order mode', 'Esc or right-click'],
+        ['Self-destruct', 'Cmd/Ctrl + D (5 s countdown; click CANCEL to stop)']]],
+      ['Menus', [
+        ['Settings and controls', '? key'],
+        ['Pause menu', '☰ button']]]
+    ],
+    touch: [
+      ['Camera', [
+        ['Zoom in / out', 'Pinch, or the + − buttons on the right'],
+        ['See the whole map', 'The ⤢ button (tap again to zoom back)'],
+        ['Pan', 'Drag one finger (two fingers while Box is on)'],
+        ['Jump the camera', 'Tap or drag on the minimap'],
+        ['Show / hide the minimap', 'The ▣ button (phone)'],
+        ['Jump to Commander', 'CMDR (tap again for your base)'],
+        ['Jump to an attack', 'Tap UNDER ATTACK']]],
+      ['Selecting', [
+        ['Select one', 'Tap a unit or building'],
+        ['Select every unit of a type', 'Double-tap a unit'],
+        ['Groups (Army, Air, Builders...)', 'SELECT, then a chip; hold SELECT for the land army'],
+        ['Box select', 'SELECT, then ▢ Box, then drag a box (grabs ground, air and naval combat units)'],
+        ['Fighters / Air / Builders', 'Chips above the command bar'],
+        ['Deselect', 'CLEAR']]],
+      ['Orders', [
+        ['Move or attack', 'Tap the ground or an enemy'],
+        ['Send units via the minimap', 'Press and hold the minimap'],
+        ['Attack-move / patrol / reclaim', 'FIGHT, PATROL or RECLAIM, then tap the map or minimap'],
+        ['Stop', 'STOP'],
+        ['Queue orders', 'QUEUE, then give orders'],
+        ['Cancel an order mode', 'Tap the lit button again'],
+        ['Self-destruct', 'SELF-DESTRUCT (bottom-right), 5 s countdown; tap CANCEL to stop']]],
+      ['Menus', [
+        ['Settings and controls', 'SETTINGS on the title screen or in the ☰ menu'],
+        ['Pause menu', '☰ button']]]
+    ]
+  };
+  let setFrom = null, setPausedBefore = false, ctlDev = null;
+  const escH = x => String(x).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+  function renderControls() {
+    const dev = ctlDev || (touchUI() ? 'touch' : 'mouse');
+    document.querySelectorAll('#sSettings [data-dev]').forEach(b => b.classList.toggle('on', b.dataset.dev === dev));
+    const el = $('ctlList'); if (!el) return;
+    el.innerHTML = CONTROLS[dev].map(([cat, rows]) => `<section class="hcat"><h3>${escH(cat.toUpperCase())}</h3>${rows.map(([a, how]) => `<div class="crow"><b>${escH(a)}</b><span>${escH(how)}</span></div>`).join('')}</section>`).join('');
+  }
+  function syncSettingsUI() {
+    const t = (id, txt, on) => { const b = $(id); if (b) { b.textContent = txt; b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } };
+    t('setMusic', A.musicOn ? 'ON' : 'OFF', A.musicOn); t('setSfx', A.sfxOn ? 'ON' : 'OFF', A.sfxOn);
+    t('setEdge', SET.edge ? 'ON' : 'OFF', SET.edge); t('setScroll', SET.scroll === 'pan' ? 'PAN' : 'ZOOM', SET.scroll === 'pan'); t('setDrag', SET.drag === 'pan' ? 'PAN' : 'BOX SELECT', SET.drag === 'pan');
+    if ($('setVol')) $('setVol').value = A.vol;
+    if ($('setZoom')) { $('setZoom').value = SET.zoomSpeed; $('setZoomV').textContent = Number(SET.zoomSpeed).toFixed(1) + '×'; }
+    if ($('setPan')) { $('setPan').value = SET.panSpeed; $('setPanV').textContent = Number(SET.panSpeed).toFixed(1) + '×'; }
+  }
+  function setTab(tab) {
+    document.querySelectorAll('#sSettings [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === tab));
+    if ($('setGeneral')) $('setGeneral').hidden = tab !== 'general';
+    if ($('setControls')) $('setControls').hidden = tab !== 'controls';
+    if (tab === 'controls') renderControls();
+  }
+  function openSettings(tab) {
+    const cur = document.querySelector('.scr.show');
+    if (cur && cur.id === 'sSettings') { setTab(tab || 'general'); return; }
+    setFrom = cur ? cur.id : null; setPausedBefore = paused;
+    if (S && mode === 'solo' && !setFrom) paused = true;
+    ctlDev = null; syncSettingsUI(); setTab(tab || 'general'); show('sSettings');
+    const sc = $('sSettings'); if (sc) sc.scrollTop = 0;
+  }
+  function closeSettings() {
+    const back = setFrom; setFrom = null;
+    if (back) show(back); else { if (S && mode === 'solo') paused = setPausedBefore; show(S ? null : 'sMain'); }
+  }
+  if ($('sSettings')) {
+    $('sSettings').addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return; A.init(); A.ui('click');
+      if (b.dataset.st) setTab(b.dataset.st);
+      if (b.dataset.dev) { ctlDev = b.dataset.dev; renderControls(); }
+      if (b.id === 'setBack') closeSettings();
+      if (b.id === 'setMusic') A.setMusic(!A.musicOn);
+      if (b.id === 'setSfx') A.setSfx(!A.sfxOn);
+      if (b.id === 'setEdge') { SET.edge = !SET.edge; saveSet(); }
+      if (b.id === 'setScroll') { SET.scroll = SET.scroll === 'pan' ? 'zoom' : 'pan'; saveSet(); }
+      if (b.id === 'setDrag') { SET.drag = SET.drag === 'pan' ? 'box' : 'pan'; saveSet(); }
+      syncSettingsUI();
+    });
+    $('setVol').addEventListener('input', e => { A.init(); A.setVol(+e.target.value); if ($('vol')) $('vol').value = A.vol; });
+    $('setZoom').addEventListener('input', e => { SET.zoomSpeed = +e.target.value; saveSet(); syncSettingsUI(); });
+    $('setPan').addEventListener('input', e => { SET.panSpeed = +e.target.value; saveSet(); syncSettingsUI(); });
+  }
+  if ($('setGo')) $('setGo').addEventListener('click', () => { A.init(); openSettings('general'); });
+  if ($('mSettings')) $('mSettings').addEventListener('click', () => { A.init(); openSettings('general'); });
   $('menuB').addEventListener('click', () => { A.init(); if (mode === 'solo') paused = true; $('vol').value = A.vol; show('sMenu'); });
   $('mResume').addEventListener('click', () => { paused = false; show(null); });
   // ---------- Save & Exit / Continue ----------
@@ -1307,7 +1561,7 @@
     list.innerHTML = Cosmetics.packs().map(p => {
       const on = eq[p.slot] === p.value || (p.slot === 'skin' && eq.skin === p.value);
       const own = owned(p.id);
-      const lab = own ? (on ? 'EQUIPPED' : 'EQUIP') : ('PURCHASE<small>$' + p.price.toFixed(2) + '</small>');
+      const lab = own ? (on ? 'UNEQUIP<small>Equipped</small>' : 'EQUIP') : ('PURCHASE<small>$' + p.price.toFixed(2) + '</small>');
       const play = p.slot === 'voice' ? `<button class="ob armplay" type="button" data-play="${p.value}" aria-label="Play ${p.name} sound">▶</button>` : '';
       return `<div class="armcard" role="button" tabindex="0" data-sku="${p.id}"><canvas class="armprev" width="224" height="160" data-prev="${p.id}" aria-hidden="true"></canvas><span class="armtxt"><b>${p.name}</b><small>${p.kind} · ${p.blurb}</small></span>${play}<span class="ob${own ? (on ? ' on' : '') : ' buy go'}">${lab}</span></div>`;
     }).join('');
@@ -1324,9 +1578,9 @@
     const p = Cosmetics.packs().find(x => x.id === sku); if (!p) return;
     armSku = sku;
     if (Cosmetics.owns(sku)) {
-      Cosmetics.equip(sku);
-      if (Net.pushLook) Net.pushLook();
-      toast(p.name + ' equipped');
+      const eq = Cosmetics.look(), on = eq[p.slot] === p.value;
+      if (on) { Cosmetics.clearSlot(p.slot); if (Net.pushLook) Net.pushLook(); toast('Unequipped'); }
+      else { Cosmetics.equip(sku); if (Net.pushLook) Net.pushLook(); toast(p.name + ' equipped'); }
       renderArmory();
       return;
     }
@@ -1346,7 +1600,13 @@
     const row = $('armCodeRow'), t = $('armCodeToggle'); if (!row || !t) return;
     row.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
     t.textContent = open ? 'Hide code' : 'Have a code?';
-    if (open) $('armCode').focus();
+    if (open) { $('armCode').focus(); setTimeout(() => { try { row.scrollIntoView({ block: 'center' }); } catch (e) {} }, 300); }
+  }
+  if ($('armCode')) $('armCode').addEventListener('focus', () => setTimeout(() => { try { $('armCodeRow').scrollIntoView({ block: 'center' }); } catch (e) {} }, 350));
+  { // keyboard open (visual viewport shrinks): keep the focused text field in view
+    const keepInput = () => { const el = document.activeElement; if (!el || el.tagName !== 'INPUT' || el.type === 'range') return; setTimeout(() => { try { (el.closest('.armcode-row') || el).scrollIntoView({ block: 'center' }); } catch (e) {} }, 60); };
+    if (window.visualViewport) visualViewport.addEventListener('resize', keepInput);
+    addEventListener('resize', keepInput);
   }
   function applyArmCode() {
     const code = ($('armCode').value || '').trim();
@@ -1591,5 +1851,5 @@
 
   const rq = new URLSearchParams(location.search).get('room');
   if (rq) { show('sMp'); $('mpCode').value = rq; } else show('sMain');
-  window.__ts = { state: () => S, cam: () => cam, clampCam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); if (o && o.n) renderSolo(); if (o && o.go !== false) $('soloGo').click(); }, setSolo: (o) => { Object.assign(solo, o || {}); if (o && o.color) { if (!solo.colors) solo.colors = Sim.COLORS.map(c => c.id); solo.colors[0] = o.color; solo.color = o.color; } renderSolo(); }, getSolo: () => JSON.parse(JSON.stringify(solo)), net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused, play, zMin, defaultZoom, applySavedCam, syncViewport, toggleSelPick, closeSelPick, selPickOn: () => selPickOn, selected: () => sel.slice(), touchUI, loopOn: () => loopOn, rafId: () => rafId, cacheStats: () => Render.cacheStats && Render.cacheStats(), endSession, syncFog };
+  window.__ts = { state: () => S, cam: () => cam, clampCam, sel: ids => selectIds(ids), send, solo: (o) => { Object.assign(solo, o || {}); if (o && o.n) renderSolo(); if (o && o.go !== false) $('soloGo').click(); }, setSolo: (o) => { Object.assign(solo, o || {}); if (o && o.color) { if (!solo.colors) solo.colors = Sim.COLORS.map(c => c.id); solo.colors[0] = o.color; solo.color = o.color; } renderSolo(); }, getSolo: () => JSON.parse(JSON.stringify(solo)), net: Net, show, me: () => ME, place: () => place, tutorial: Tut, startTutorial, openSettings, closeSettings, settings: () => Object.assign({}, SET), zoomAt, zoomOverview, zAnim: () => zAnim, miniOrder, CONTROLS, fog: () => FOG, saveData: () => soloSaveData(), loadSolo, openLoad, writeSlot, readSlot, openGuide, paused: () => paused, play, zMin, defaultZoom, applySavedCam, syncViewport, toggleSelPick, closeSelPick, selPickOn: () => selPickOn, selected: () => sel.slice(), touchUI, loopOn: () => loopOn, rafId: () => rafId, cacheStats: () => Render.cacheStats && Render.cacheStats(), endSession, syncFog };
 })();

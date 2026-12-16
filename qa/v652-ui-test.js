@@ -55,42 +55,31 @@ const fail = (m, srv) => { console.error('FAIL:', m); try { srv && srv.kill(); }
   await p.waitForTimeout(200);
   const panel = await p.evaluate(() => {
     const el = document.getElementById('selPick');
-    const cats = [...el.querySelectorAll('[data-cat]')].map(x => ({ id: x.dataset.cat, label: x.textContent.replace(/\s+\d+$/, '').trim(), n: (x.textContent.match(/(\d+)\s*$/) || [])[1] || '0' }));
-    const groups = {};
-    let cur = null;
-    for (const node of el.children) {
-      if (node.classList.contains('sp-lab')) { cur = node.textContent.trim(); groups[cur] = []; }
-      else if (node.classList.contains('sp-types') && cur) {
-        groups[cur] = [...node.querySelectorAll('[data-type]')].map(x => x.dataset.type);
-      }
-    }
+    const chips = [...el.querySelectorAll('.sp-cats .chip')].filter(x => !x.classList.contains('spx'));
+    const cats = chips.map(x => ({ a: x.dataset.a, id: x.dataset.cat || '', label: (x.childNodes[0].textContent || '').trim().toUpperCase(), n: ((x.querySelector('b') || {}).textContent || '') }));
+    const types = [...el.querySelectorAll('.sp-types [data-type]')].map(x => x.dataset.type);
     const typeH = [...el.querySelectorAll('[data-type]')].map(x => x.getBoundingClientRect().height);
-    const catBtn = el.querySelector('[data-cat]');
-    return { cats, groups, typeH, catH: catBtn && catBtn.getBoundingClientRect().height };
+    return { cats, types, typeH, catH: Math.min(...chips.map(x => x.getBoundingClientRect().height)), rows: el.querySelectorAll('.sp-row').length };
   });
-
-  const catIds = panel.cats.map(c => c.id);
+  // v9.0 compact sheet: one row of category chips with counts (no duplicates, empty ones hidden), one row of types
+  const catIds = panel.cats.map(c => c.id).filter(Boolean);
   const catLabs = panel.cats.map(c => c.label);
-  if (!['vehicles', 'bots', 'air'].every(id => catIds.includes(id))) fail('missing core categories: ' + JSON.stringify(panel.cats), srv);
-  if (!catLabs.includes('VEHICLES') || !catLabs.includes('BOTS') || !catLabs.includes('AIR')) fail('categories must be labelled VEHICLES, BOTS, AIR: ' + JSON.stringify(catLabs), srv);
-  if (!catIds.includes('hover') || !catLabs.includes('HOVER')) fail('HOVER should appear once a hover unit exists: ' + JSON.stringify(panel.cats), srv);
-  if (catIds.includes('naval') || catLabs.includes('NAVAL') || catLabs.includes('SEA')) fail('NAVAL/SEA should not appear without ships: ' + JSON.stringify(panel.cats), srv);
-  if (catIds.includes('army') || catIds.includes('all') || catIds.includes('builders') || catIds.includes('sea')) fail('category buttons must be exclusive movement classes, no Army/All/Builders/Sea mix-in: ' + JSON.stringify(panel.cats), srv);
-
-  const g = panel.groups;
-  if (!(g.AIR && g.AIR.slice().sort().join() === 'hawk,pelican,thunder')) fail('AIR type list should be only aircraft: ' + JSON.stringify(g), srv);
-  if (!(g.BOTS && g.BOTS.join() === 'grunt')) fail('BOTS type list should be only bots: ' + JSON.stringify(g), srv);
-  if (!(g.VEHICLES && g.VEHICLES.join() === 'dart')) fail('VEHICLES type list should be only vehicles: ' + JSON.stringify(g), srv);
-  if (!(g.HOVER && g.HOVER.join() === 'skimmer')) fail('HOVER type list should be only hovercraft: ' + JSON.stringify(g), srv);
-  if (g.AIR.some(t => ['dart', 'grunt', 'skimmer', 'commander'].includes(t))) fail('a ground unit was listed under AIR', srv);
-  if ((g.VEHICLES || []).concat(g.BOTS || [], g.HOVER || []).some(t => ['hawk', 'thunder', 'pelican', 'kestrel', 'peregrine'].includes(t))) fail('an aircraft was listed under a ground category: ' + JSON.stringify(g), srv);
-  if (panel.typeH.some(h => h < 44)) fail('type buttons too small (do not shrink the layout): ' + JSON.stringify(panel.typeH), srv);
-  if (panel.catH < 48) fail('category buttons shorter than 48px: ' + panel.catH, srv);
-  console.log('ok SELECT groups', JSON.stringify({ cats: panel.cats, groups: panel.groups }));
+  if (!['vehicles', 'bots', 'hover'].every(id => catIds.includes(id))) fail('missing core categories: ' + JSON.stringify(panel.cats), srv);
+  if (!catLabs.includes('VEHICLES') || !catLabs.includes('BOTS') || !catLabs.includes('AIR') || !catLabs.includes('ARMY')) fail('chips must include ARMY, VEHICLES, BOTS, AIR: ' + JSON.stringify(catLabs), srv);
+  if (catIds.includes('naval') || catLabs.includes('NAVAL')) fail('NAVAL should not appear without ships: ' + JSON.stringify(panel.cats), srv);
+  if (new Set(catLabs).size !== catLabs.length) fail('duplicate chips: ' + catLabs, srv);
+  if (catLabs.includes('COMMANDERS')) fail('Commanders chip should hide with one commander', srv);
+  const cnt = l => +(panel.cats.find(c => c.label === l) || {}).n;
+  if (cnt('VEHICLES') !== 2 || cnt('BOTS') !== 2 || cnt('AIR') !== 4 || cnt('HOVER') !== 1) fail('chip counts wrong: ' + JSON.stringify(panel.cats), srv);
+  if (panel.types.slice().sort().join() !== 'dart,grunt,hawk,pelican,skimmer,thunder') fail('type row should list each owned type once: ' + JSON.stringify(panel.types), srv);
+  if (panel.rows > 2) fail('SELECT sheet should be at most 2 rows: ' + panel.rows, srv);
+  if (panel.typeH.some(h => h < 44)) fail('type buttons too small: ' + JSON.stringify(panel.typeH), srv);
+  if (panel.catH < 44) fail('category chips shorter than 44px: ' + panel.catH, srv);
+  console.log('ok SELECT chips', JSON.stringify({ cats: panel.cats, types: panel.types }));
 
   const typesOf = () => p.evaluate(() => __ts.selected().map(id => { const e = __ts.state().ents.find(x => x.id === id); return e && e.type; }));
 
-  await p.evaluate(() => document.querySelector('#selPick [data-cat=air]').click());
+  await p.evaluate(() => document.querySelector('#selPick [data-a=airgrp]').click());
   await p.waitForTimeout(200);
   const airSel = await typesOf();
   if (!airSel.length || airSel.some(t => t !== 'hawk' && t !== 'thunder' && t !== 'pelican')) fail('AIR must not select ground units: ' + JSON.stringify(airSel), srv);

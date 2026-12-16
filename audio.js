@@ -1,14 +1,14 @@
 'use strict';
 /* Total Siege - procedural audio (Web Audio). Every sound and the music are synthesized at runtime: no samples. */
 const Audio2 = (() => {
-  let ac = null, master, sfx, mus, noiseBuf, vol = +(localStorage.getItem('ts_vol') ?? 0.8), muted = localStorage.getItem('ts_mute') === '1', musicOn = true, listener = { x: 0, y: 0, z: 1 };
+  let ac = null, master, sfx, mus, noiseBuf, vol = +(localStorage.getItem('ts_vol') ?? 0.8), muted = localStorage.getItem('ts_mute') === '1', musicOn = localStorage.getItem('ts_music') !== '0', sfxOn = localStorage.getItem('ts_sfx') !== '0', listener = { x: 0, y: 0, z: 1 };
   const recent = {};
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : vol; master.connect(ac.destination);
     const comp = ac.createDynamicsCompressor(); comp.connect(master);
-    sfx = ac.createGain(); sfx.gain.value = .9; sfx.connect(comp); mus = ac.createGain(); mus.gain.value = .32; mus.connect(comp);
+    sfx = ac.createGain(); sfx.gain.value = sfxOn ? .9 : 0; sfx.connect(comp); mus = ac.createGain(); mus.gain.value = musicOn ? .32 : 0; mus.connect(comp);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // iOS unlock: play a silent buffer
     const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0);
@@ -111,6 +111,8 @@ const Audio2 = (() => {
     }, 100);
   }
   function setMute(m) { muted = m; localStorage.setItem('ts_mute', m ? '1' : '0'); if (master) master.gain.value = muted ? 0 : vol; }
+  function setMusic(on) { musicOn = !!on; localStorage.setItem('ts_music', on ? '1' : '0'); if (mus) mus.gain.setTargetAtTime(on ? .32 : 0, ac.currentTime, .05); }
+  function setSfx(on) { sfxOn = !!on; localStorage.setItem('ts_sfx', on ? '1' : '0'); if (sfx) sfx.gain.setTargetAtTime(on ? .9 : 0, ac.currentTime, .05); }
   function setVol(v) { vol = v; localStorage.setItem('ts_vol', v); if (master && !muted) master.gain.value = v; }
-  return { init, weapon, boom, ui, alert, alarm, elimSting, setHum, setMute, setVol, get muted() { return muted; }, get vol() { return vol; }, setListener(x, y, z) { listener = { x, y, z }; } };
+  return { init, weapon, boom, ui, alert, alarm, elimSting, setHum, setMute, setVol, setMusic, setSfx, get musicOn() { return musicOn; }, get sfxOn() { return sfxOn; }, get muted() { return muted; }, get vol() { return vol; }, setListener(x, y, z) { listener = { x, y, z }; } };
 })();

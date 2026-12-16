@@ -181,8 +181,10 @@ const installAudit = () => {
       if (botEl.scrollWidth > botEl.clientWidth + 4) a.issues.push('command bar scrolls sideways');
       const minH = land ? 44 : 48;
       for (const el of botEl.querySelectorAll('.ob')) a.reach(el, minH, land ? 44 : 36);
-      const groups = [...document.querySelectorAll('#groupBar button')];
-      if (groups.map(g => g.textContent.trim()).join(',') !== 'FIGHTERS,AIR,BUILDERS') a.issues.push('groups ' + groups.map(g => g.textContent.trim()));
+      // v9.0: group chips show counts and hide when empty
+      const groups = [...document.querySelectorAll('#groupBar button')].filter(g => g.offsetParent);
+      const gl = groups.map(g => (g.childNodes[0].textContent || '').trim().toUpperCase() + ':' + ((g.querySelector('b') || {}).textContent || ''));
+      if (gl.some(l => !/^(FIGHTERS|AIR|BUILDERS):[1-9]\d*$/.test(l))) a.issues.push('groups ' + gl);
       const gb = document.getElementById('groupBar').getBoundingClientRect();
       if (gb.bottom > bot.top + 1 && gb.top < bot.bottom) a.issues.push('group bar overlaps command bar');
       if (gb.right > a.vw - a.sar + 2) a.issues.push('group bar under right inset');
