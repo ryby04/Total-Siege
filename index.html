@@ -407,6 +407,20 @@ body.port-phone #mini.corner{width:118px;height:118px;top:calc(var(--hud-top, ca
 #selPick .sp-cats .spx{position:sticky;right:0;z-index:1;background:#23261f;box-shadow:-8px 0 8px #16180fcc}
 #selPick .sp-types .ob.chip{font-size:11px;min-width:0}
 #selPick .sp-lab{margin:2px 0 0}
+/* SELECT sheet chip rows: wrap onto more lines on wide/tall screens (iPad, laptop); on phones keep the
+   sideways scroll but show a fade + arrow at the right edge while more chips are off to the right */
+@media (min-width:700px) and (min-height:700px){
+#selPick .sp-types,#selPick .sp-cats{flex-wrap:wrap;overflow-x:visible}
+#selPick .sp-cats .spx{position:static}
+}
+#selPick .sp-wrap{position:relative;margin:0 0 5px}
+#selPick .sp-wrap:last-child{margin:0}
+#selPick .sp-wrap .sp-row{margin:0}
+#selPick .sp-more{display:none}
+#selPick .sp-wrap.more-r .sp-row{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent calc(100% - 20px));mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent calc(100% - 20px))}
+#selPick .sp-wrap.more-r .sp-more{display:block;position:absolute;right:1px;top:50%;transform:translateY(-52%);font-size:28px;line-height:1;font-weight:700;color:#ffd77a;text-shadow:0 1px 2px #000,0 0 6px #000;pointer-events:none;z-index:3}
+#selPick .sp-wrap.more-r:has(.sp-cats) .sp-row{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 90px),transparent calc(100% - 66px),#000 calc(100% - 52px));mask-image:linear-gradient(to right,#000 calc(100% - 90px),transparent calc(100% - 66px),#000 calc(100% - 52px))}
+#selPick .sp-wrap.more-r:has(.sp-cats) .sp-more{right:50px}
 /* self-destruct: last, bottom-right, after a gap */
 #bot .sdwrap{display:flex;justify-content:flex-end;align-items:stretch;flex:1 0 auto;padding-left:12px;margin-left:auto;order:99;min-width:0}
 #bot .sdwrap .ob{flex:0 0 auto!important;min-width:58px;max-width:none;white-space:normal!important;line-height:1.05}
