@@ -336,7 +336,7 @@
     if (mouseP && (e.button === 2 || (e.button === 0 && e.ctrlKey))) { miniOrder(w, false); return; }
     if (mouseP && e.button !== 0) return;
     try { mini.setPointerCapture(e.pointerId); } catch (err) {}
-    mStart = { x: e.clientX, y: e.clientY, w, moved: false, held: false, armed: !!(cmdMode && MINI_ARMED[cmdMode]), touch: !mouseP };
+    mStart = { x: e.clientX, y: e.clientY, w, moved: false, held: false, armed: !!(cmdMode && MINI_ARMED[cmdMode]), touch: !mouseP, t0: performance.now() };
     if (mStart.armed) return;
     if (!mStart.touch) { mdown = true; miniGoal = w; return; }
     clearTimeout(mHold);
@@ -344,13 +344,15 @@
   }, pe);
   mini.addEventListener('pointermove', e => {
     if (!mStart || !S) return; eat(e);
-    if (!mStart.moved && Math.hypot(e.clientX - mStart.x, e.clientY - mStart.y) > 6) { mStart.moved = true; clearTimeout(mHold); }
+    // Touch: a finger resting for a hold wobbles more than a mouse, so allow ~12 px before treating it as a drag.
+    if (!mStart.moved && Math.hypot(e.clientX - mStart.x, e.clientY - mStart.y) > (mStart.touch ? 12 : 6)) { mStart.moved = true; clearTimeout(mHold); }
     if (!mStart.armed && !mStart.held && (mdown || mStart.moved)) { mdown = true; miniGoal = miniW(e); }
   }, pe);
   mini.addEventListener('pointerup', e => {
     clearTimeout(mHold); if (!mStart || !S) { mdown = false; return; } eat(e);
     const st = mStart; mStart = null;
     if (st.armed) { if (!st.moved) miniOrder(miniW(e), true); }
+    else if (st.touch && !st.held && !st.moved && !st.armed && performance.now() - st.t0 >= 350) miniOrder(st.w, false); // held long enough even if the 350 ms timer ran late
     else if (!st.held) miniGoal = miniW(e);
     mdown = false;
   }, pe);
@@ -466,7 +468,7 @@
     const army = unitsOf(isArmy).length, air = n('air'), fight = unitsOf(e => Sim.isFighter(e.type)).length, build = unitsOf(e => Sim.isBuilderUnit(e.type)).length;
     const veh = n('vehicles'), bots = n('bots'), cmdrs = n('commander');
     const chip = (a, lab, cnt, extra) => `<button class="ob chip" data-a="${a}"${extra || ''}>${lab}<b>${cnt}</b></button>`;
-    let h = '<div class="sp-row sp-cats">';
+    let h = '<div class="sp-wrap"><div class="sp-row sp-cats">';
     h += `<button class="ob chip boxchip${selMode ? ' on' : ''}" data-a="selbox" aria-pressed="${selMode ? 'true' : 'false'}">&#9634; Box</button>`;
     if (army) h += chip('army', 'Army', army);
     if (veh && bots) h += chip('selcat', 'Vehicles', veh, ' data-cat="vehicles"') + chip('selcat', 'Bots', bots, ' data-cat="bots"');
@@ -476,16 +478,26 @@
     if (n('naval')) h += chip('selcat', 'Naval', n('naval'), ' data-cat="naval"');
     if (build) h += chip('builders', 'Builders', build);
     if (cmdrs >= 2) h += chip('selcat', 'Commanders', cmdrs, ' data-cat="commander"');
-    h += '<button class="ob chip spx" data-a="spclose" aria-label="Close">&#10005;</button></div>';
+    h += '<button class="ob chip spx" data-a="spclose" aria-label="Close">&#10005;</button></div><span class="sp-more" aria-hidden="true">&#8250;</span></div>';
     const types = [];
     for (const [id] of SEL_CATS) if (id !== 'commander') for (const typ of (byCat[id] || [])) types.push(typ);
-    if (types.length >= 2) h += '<div class="sp-row sp-types">' + types.map(typ => `<button class="ob chip" data-a="seltype" data-type="${typ}">${(D[typ].name || typ)}<b>${counts[typ]}</b></button>`).join('') + '</div>';
+    if (types.length >= 2) h += '<div class="sp-wrap"><div class="sp-row sp-types">' + types.map(typ => `<button class="ob chip" data-a="seltype" data-type="${typ}">${(D[typ].name || typ)}<b>${counts[typ]}</b></button>`).join('') + '</div><span class="sp-more" aria-hidden="true">&#8250;</span></div>';
     if (!army && !air && !build && !n('hover') && !n('naval')) h += '<div class="sp-lab">No units yet: train some at a factory</div>';
     el.innerHTML = h;
+    markSelPickScroll();
+  }
+  // Phones: mark chip rows that still have chips off to the right, so the fade + arrow hint shows.
+  function markSelPickScroll() {
+    const el = $('selPick'); if (!el) return;
+    for (const row of el.querySelectorAll('.sp-cats, .sp-types')) {
+      const upd = () => row.parentElement.classList.toggle('more-r', row.scrollWidth - row.clientWidth - row.scrollLeft > 4);
+      row.addEventListener('scroll', upd, { passive: true });
+      upd();
+    }
   }
   function toggleSelPick() {
     if (selPickOn) { closeSelPick(); return; }
-    selPickOn = true; renderSelPick(); $('selPick').classList.add('show'); botSig = '';
+    selPickOn = true; renderSelPick(); $('selPick').classList.add('show'); markSelPickScroll(); botSig = '';
     $('hint') && $('hint').classList.remove('show');
   }
   function selectAllArmy() { pickUnits(isArmy, 'Army'); }
