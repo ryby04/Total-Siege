@@ -1023,7 +1023,46 @@
     const queued = e.q && e.q.length;
     if (!e.order && queued) { setOrder(e, null); return; }
     const o = e.order;
-    if (!o) { e.stallN = 0; e.stallTry = 0; return; }
+    if (!o) { e.stallN = 0; e.stallTry = 0; e.stallAx = null; return; }
+    // Travelling to a queued build site: sliding along a shore or obstacle barely changes
+    // position, but the old check treated any 1px change as progress, so the commander
+    // never skipped an unreachable next site and the rest of the queue sat forever.
+    // Count progress only when the builder actually covers ground or gets closer.
+    if ((o.t === 'site' || o.t === 'build') && D[e.type].move !== 'air') {
+      let gx = o.x, gy = o.y, reach = 0, travelling = true;
+      if (o.t === 'site') reach = (D[o.b] ? D[o.b].fp * 20 : 40) + 90;
+      else {
+        const b = S.byId.get(o.id);
+        if (!b || b.dead) travelling = false;
+        else {
+          gx = b.x; gy = b.y; reach = (b.r || 16) + 100;
+          if (b.done && b.hp >= b.maxhp) travelling = false;
+        }
+      }
+      const dist = travelling ? hyp(gx - e.x, gy - e.y) : 0;
+      if (travelling && dist > reach) {
+        if (e.stallAx == null || e.stallOrd !== o) {
+          e.stallOrd = o; e.stallAx = e.x; e.stallAy = e.y; e.stallAd = dist; e.stallAt = S.tick;
+        }
+        const moved = hyp(e.x - e.stallAx, e.y - e.stallAy);
+        const closer = e.stallAd - dist;
+        if (moved > 16 || closer > 16) {
+          e.stallAx = e.x; e.stallAy = e.y; e.stallAd = dist; e.stallAt = S.tick; e.stallTry = 0;
+          return;
+        }
+        if (S.tick - e.stallAt < 5 * TPS) return;
+        e.stallAt = S.tick; e.stallAx = e.x; e.stallAy = e.y; e.stallAd = dist;
+        e.stallTry = (e.stallTry || 0) + 1;
+        if (e.stallTry <= 1) {
+          e.path = null; e.stuck = 0;
+          e.needPath = e.cls !== 'air';
+          return;
+        }
+        e.stallTry = 0; e.stallAx = null;
+        setOrder(e, null);
+        return;
+      }
+    }
     let key = ((e.x | 0) * 131) ^ ((e.y | 0) * 17) ^ (o.t.charCodeAt(0) << 4);
     if (o.t === 'build') { const b = S.byId.get(o.id); if (b) key ^= Math.floor((b.prog || 0) * 200) ^ Math.floor(b.hp); }
     if (o.t === 'capture') { const t = S.byId.get(o.id); if (t && t.cap) key ^= Math.floor((t.cap.v || 0) * 500); }
