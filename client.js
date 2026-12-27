@@ -1405,7 +1405,10 @@
   // ---------- networking (lockstep: server is the clock; everyone runs sim.step on the same command stream) ----------
   const Net = (() => {
     let ws = null, room = null, token = null, lobby = null, ticks = [], lastTickAt = 0, inGame = false, myId = null, retry = null;
-    const url = () => { const q = new URLSearchParams(location.search).get('server'); if (q) return q; if (window.TS_SERVER) return window.TS_SERVER; return location.origin.replace(/^http/, 'ws') + '/ws'; };
+    const url = () => { const q = new URLSearchParams(location.search).get('server'); if (q) return q; if (window.TS_SERVER) return window.TS_SERVER;
+      // iOS App Store shell loads the game from the app bundle (capacitor://localhost), so reach the live multiplayer server directly.
+      if (/^(capacitor|ionic):$/.test(location.protocol) || (typeof Cosmetics !== 'undefined' && Cosmetics.iosFree && Cosmetics.iosFree() && !/^https?:$/.test(location.protocol))) return 'wss://total-siege.onrender.com/ws';
+      return location.origin.replace(/^http/, 'ws') + '/ws'; };
     function connect(onOpen) {
       try { ws = new WebSocket(url()); } catch (e) { $('mpStatus').textContent = 'Cannot reach server'; return; }
       ws.onopen = onOpen; ws.onclose = () => { if (inGame || lobby) { $('mpStatus').textContent = 'Reconnecting…'; toast('Connection lost, reconnecting…'); clearTimeout(retry); retry = setTimeout(() => connect(() => send({ t: 'hello', room, token, name: $('mpName').value })), 1500); } };

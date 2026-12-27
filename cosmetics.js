@@ -45,7 +45,23 @@
     mem.st = st;
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
   }
-  function owns(id) { return !!(read().owned && read().owned[id]); }
+  // iOS App Store shell only: every cosmetic pack is free and equippable. The web build is unchanged.
+  function iosShell() {
+    try {
+      if (typeof navigator !== 'undefined' && /TotalSiegeIOSShell/i.test(navigator.userAgent || '')) return true;
+      if (typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()
+          && typeof location !== 'undefined' && /^(capacitor|ionic):$/.test(location.protocol)) return true;
+    } catch (e) {}
+    return false;
+  }
+  const IOS_FREE = iosShell();
+  if (IOS_FREE && typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.classList.add('ts-ios-free');
+    const css = document.createElement('style');
+    css.textContent = '.ts-ios-free #armBuy,.ts-ios-free #armPrice,.ts-ios-free .armcode,.ts-ios-free .armcard .ob.buy{display:none!important}';
+    (document.head || document.documentElement).appendChild(css);
+  }
+  function owns(id) { if (IOS_FREE && byId[id]) return true; return !!(read().owned && read().owned[id]); }
   function grant(id) {
     if (!byId[id]) return false;
     const st = read(); st.owned[id] = 1; write(st); return true;
@@ -96,6 +112,6 @@
     };
   }
   function reset() { write(blank()); }
-  const api = { packs: () => PACKS.map(p => Object.assign({}, p)), owns, grant, grantAll, redeem, purchase, equip, clearSlot, look, reset };
+  const api = { iosFree: () => IOS_FREE, packs: () => PACKS.map(p => Object.assign({}, p)), owns, grant, grantAll, redeem, purchase, equip, clearSlot, look, reset };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Cosmetics = api;
 })(typeof self !== 'undefined' ? self : this);

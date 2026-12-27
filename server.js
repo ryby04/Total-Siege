@@ -7,9 +7,10 @@ const { WebSocketServer } = require('ws');
 const Sim = require('./sim.js');
 const PORT = +process.env.PORT || 8080, ROOT = __dirname, TICK_MS = 1000 / Sim.TPS;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
-const STATIC = new Set(['index.html', 'client.js', 'sim.js', 'maps.js', 'render.js', 'audio.js', 'tutorial.js', 'fog.js', 'codex.js', 'cosmetics.js', 'config.js', 'privacy.html', 'terms.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png']);
+const STATIC = new Set(['index.html', 'client.js', 'sim.js', 'maps.js', 'render.js', 'audio.js', 'tutorial.js', 'fog.js', 'codex.js', 'cosmetics.js', 'config.js', 'privacy.html', 'terms.html', 'support.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png']);
 const server = http.createServer((req, res) => {
   let f = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '') || 'index.html';
+  if (f === 'support') f = 'support.html';
   if (f === 'health') { res.writeHead(200); return res.end('ok'); }
   if (!STATIC.has(f)) { res.writeHead(404); return res.end('not found'); }
   fs.readFile(path.join(ROOT, f), (err, data) => { if (err) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(data); });
