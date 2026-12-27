@@ -1378,6 +1378,152 @@
     airplant2: [['raptor', 3], ['hailstorm', 2]], hoverplant2: [['breaker', 3]], shipyard2: [['ironwake', 2], ['nightfin', 2]]
   };
   const CONS = { vehfac: 'mason', botlab: 'rivet', airplant: 'kestrel', shipyard: 'tender', hoverplant: 'wader', vehfac2: 'foreman', botlab2: 'smith', airplant2: 'osprey', shipyard2: 'shipwright', hoverplant2: 'tidewright' };
+  // ---------------- AI fog of war ----------------
+  // Each AI team keeps its own current-vision / radar / sonar grids (same sight rules as the player's fog),
+  // uses the team's explored grid, and remembers only enemies it actually saw (last-known positions),
+  // plus places where its own units or buildings were recently hit. AI decisions read only this knowledge.
+  function aiArr(v, N) {
+    if (v instanceof Uint8Array && v.length === N) return v;
+    const b = new Uint8Array(N);
+    if (v && typeof v === 'object') for (let i = 0; i < N; i++) b[i] = v[i] ? 1 : 0;
+    return b;
+  }
+  function aiMarkCircle(arr, S, x, y, r, v) {
+    const m = S.map, tw = m.tw, th = m.th, ts = m.ts, R = r / ts, cx = x / ts, cy = y / ts;
+    for (let ty = Math.max(0, Math.floor(cy - R)); ty <= Math.min(th - 1, Math.floor(cy + R)); ty++)
+      for (let tx = Math.max(0, Math.floor(cx - R)); tx <= Math.min(tw - 1, Math.floor(cx + R)); tx++) {
+        const dx = tx + .5 - cx, dy = ty + .5 - cy; if (dx * dx + dy * dy <= R * R) arr[ty * tw + tx] = v;
+      }
+  }
+  function aiKnow(S, pl) {
+    const N = S.map.tw * S.map.th;
+    if (!S.aiKnow || typeof S.aiKnow !== 'object') S.aiKnow = {};
+    const key = 't' + (pl.team != null ? pl.team : pl.id + 1);
+    let K = S.aiKnow[key];
+    if (!K) K = S.aiKnow[key] = { mem: [], threats: [], vt: -1 };
+    K.vis = aiArr(K.vis, N); K.radar = aiArr(K.radar, N); K.sonar = aiArr(K.sonar, N);
+    if (!Array.isArray(K.mem)) K.mem = [];
+    if (!Array.isArray(K.threats)) K.threats = [];
+    if (K.vt == null) K.vt = -1;
+    return K;
+  }
+  function aiExploredAt(S, pl, x, y) {
+    const i = tileAt(S, x, y); if (i < 0) return true;
+    for (const p of S.players) if (allied(S, p.id, pl.id) && p.explored && p.explored[i]) return true;
+    return false;
+  }
+  // Is enemy entity e currently detected by this AI team? Mirrors the player's fog rules.
+  function aiSees(S, K, e) {
+    if (!e || e.dead || e.carried) return false;
+    const i = tileAt(S, e.x, e.y); if (i < 0) return false;
+    if (e.cls === 'sub') return !!K.sonar[i];
+    if (K.vis[i]) return !(e.cloak && e.kind !== 'building');
+    return e.kind !== 'building' && !!K.radar[i]; // radar contact (blip)
+  }
+  function aiUpdateKnowledge(S, pl) {
+    const K = aiKnow(S, pl);
+    if (K.vt === S.tick) return K;
+    if (K.vt >= 0 && S.tick > K.vt && S.tick - K.vt < 4) return K;
+    K.vt = S.tick;
+    K.vis.fill(0); K.radar.fill(0); K.sonar.fill(0);
+    for (const e of S.ents) {
+      if (e.dead || e.carried || !allied(S, e.owner, pl.id)) continue;
+      const d = D[e.type]; if (!d) continue;
+      const air = e.cls === 'air' || d.move === 'air';
+      markSight(K.vis, S, e.x, e.y, sightOf(S, e), air);
+      if (d.radar && e.done) aiMarkCircle(K.radar, S, e.x, e.y, d.radar, 1);
+      if (d.sonar && e.done) aiMarkCircle(K.sonar, S, e.x, e.y, d.sonar, 1);
+      if (d.sonar && e.kind === 'unit') aiMarkCircle(K.sonar, S, e.x, e.y, d.sonar, 1);
+    }
+    for (const e of S.ents) if (!e.dead && !allied(S, e.owner, pl.id) && e.type === 'jammer' && e.done) aiMarkCircle(K.radar, S, e.x, e.y, D.jammer.jam, 0);
+    // record sightings
+    const seen = new Set();
+    for (const e of S.ents) {
+      if (e.dead || e.carried || allied(S, e.owner, pl.id) || e.owner < 0) continue;
+      if (!aiSees(S, K, e)) continue;
+      seen.add(e.id);
+      let m = K.mem.find(x => x.id === e.id);
+      if (!m) { m = { id: e.id }; K.mem.push(m); }
+      m.x = Math.round(e.x); m.y = Math.round(e.y); m.kind = e.kind; m.type = e.type; m.owner = e.owner; m.cls = e.cls; m.t = S.tick;
+    }
+    // clear stale sightings: the remembered spot is currently watched and the enemy is no longer there / is gone
+    K.mem = K.mem.filter(m => {
+      if (seen.has(m.id)) return true;
+      const live = S.byId.get(m.id);
+      if (live && !live.dead && allied(S, live.owner, pl.id)) return false; // captured by us
+      const i = tileAt(S, m.x, m.y); if (i < 0) return false;
+      const watched = m.cls === 'sub' ? K.sonar[i] : K.vis[i];
+      if (!watched) return true;
+      if (!live || live.dead) return false;
+      if (m.kind === 'building') return false;
+      // unit moved away from its last-known spot: if it is seen elsewhere it was updated above; otherwise forget the old spot
+      return false;
+    });
+    // threats: places where our units/buildings were recently damaged by an enemy
+    for (const e of S.ents) {
+      if (e.dead || !allied(S, e.owner, pl.id)) continue;
+      if (!e.lastHit || S.tick - e.lastHit > 300 || e.lastFrom == null || e.lastFrom < 0 || allied(S, e.lastFrom, pl.id)) continue;
+      const atk = e.lastAtk ? S.byId.get(e.lastAtk) : null;
+      const known = atk && seen.has(atk.id);
+      let th = K.threats.find(t => hyp(t.x - e.x, t.y - e.y) < 350);
+      if (!th) { th = { x: Math.round(e.x), y: Math.round(e.y) }; K.threats.push(th); }
+      th.x = Math.round(e.x); th.y = Math.round(e.y); th.t = S.tick; th.from = e.lastFrom;
+      if (known) { th.ax = Math.round(atk.x); th.ay = Math.round(atk.y); } else { delete th.ax; delete th.ay; }
+    }
+    K.threats = K.threats.filter(t => S.tick - t.t < 1800);
+    return K;
+  }
+  // Pick a spot worth exploring: unexplored enemy start areas first, then unexplored metal spots, then unexplored map tiles.
+  function aiExploreGoal(S, pl, K, from, avoid) {
+    const busy = (x, y) => (avoid || []).some(a => hyp(a.x - x, a.y - y) < 300);
+    const starts = [];
+    for (const q of S.players) {
+      if (q.id === pl.id || allied(S, q.id, pl.id)) continue;
+      if (!aiExploredAt(S, pl, q.sx, q.sy) && !busy(q.sx, q.sy)) starts.push({ x: q.sx, y: q.sy });
+    }
+    if (starts.length) { starts.sort((a, b) => hyp(a.x - from.x, a.y - from.y) - hyp(b.x - from.x, b.y - from.y)); return starts[0]; }
+    const spots = (S.spots || []).filter(s => !aiExploredAt(S, pl, s.x, s.y) && !busy(s.x, s.y));
+    if (spots.length) { spots.sort((a, b) => hyp(a.x - from.x, a.y - from.y) - hyp(b.x - from.x, b.y - from.y)); const s = spots[Math.floor(rnd(S) * Math.min(3, spots.length))]; return { x: s.x, y: s.y }; }
+    const m = S.map, N = m.tw * m.th; let best = null, bs = -1e18;
+    for (let k = 0; k < 60; k++) {
+      const i = Math.floor(rnd(S) * N); if (aiExploredAt(S, pl, (i % m.tw + .5) * m.ts, (((i / m.tw) | 0) + .5) * m.ts)) continue;
+      const x = (i % m.tw + .5) * m.ts, y = (((i / m.tw) | 0) + .5) * m.ts;
+      if (busy(x, y)) continue;
+      const sc = -hyp(x - from.x, y - from.y) * 0.3 + rnd(S) * 400;
+      if (sc > bs) { bs = sc; best = { x, y }; }
+    }
+    if (best) return best;
+    // everything explored and nothing known: sweep enemy start areas and the middle of the map again
+    const sweep = [];
+    for (const q of S.players) if (q.id !== pl.id && !allied(S, q.id, pl.id) && !busy(q.sx, q.sy)) sweep.push({ x: q.sx, y: q.sy });
+    sweep.push({ x: S.W / 2, y: S.H / 2 });
+    return sweep[Math.floor(rnd(S) * sweep.length)];
+  }
+  // Best objective the AI legitimately knows about: visible enemies first, then last-known buildings/units, then recent threats.
+  function aiObjective(S, pl, K, df) {
+    let best = null, bs = 1e18;
+    for (const e of S.ents) {
+      if (e.dead || e.carried || allied(S, e.owner, pl.id) || e.owner < 0) continue;
+      if (!aiSees(S, K, e)) continue;
+      let sc = hyp(e.x - pl.sx, e.y - pl.sy);
+      if (e.kind === 'building') sc -= 300;
+      if (e.type === 'commander' && df === 'hard') sc -= 500;
+      if (D[e.type] && D[e.type].weapons && D[e.type].weapons.length && e.kind === 'unit') sc -= 80;
+      if (sc < bs) { bs = sc; best = { x: e.x, y: e.y, id: e.id, live: true, b: e.kind === 'building', owner: e.owner, src: 'seen' }; }
+    }
+    if (best) return best;
+    for (const m of K.mem) {
+      if (allied(S, m.owner, pl.id)) continue;
+      let sc = hyp(m.x - pl.sx, m.y - pl.sy) + (m.kind === 'building' ? 0 : 600) + (S.tick - m.t) * 0.05;
+      if (m.type === 'commander' && df === 'hard') sc -= 500;
+      if (sc < bs) { bs = sc; best = { x: m.x, y: m.y, id: m.id, live: false, b: m.kind === 'building', owner: m.owner, src: 'memory' }; }
+    }
+    if (best) return best;
+    let th = null;
+    for (const t of K.threats) if (!th || t.t > th.t) th = t;
+    if (th) return { x: th.ax != null ? th.ax : th.x, y: th.ay != null ? th.ay : th.y, live: false, b: false, owner: th.from, src: 'threat' };
+    return null;
+  }
   function aiCommands(S) {
     const out = [];
     for (const pl of S.players) {
@@ -1386,10 +1532,12 @@
       const period = df === 'easy' ? 36 : df === 'hard' ? 12 : 20;
       if ((S.tick + pl.id * 7) % period !== 0) continue;
       const mine = S.ents.filter(e => e.owner === pl.id && !e.dead);
+      const K = aiUpdateKnowledge(S, pl);
       const C = { enemyAir: 0, enemyNuke: false };
       for (const k of Object.keys(D)) { C[k] = 0; C[k + '_n'] = 0; }
       for (const e of mine) C[e.type]++;
-      for (const e of S.ents) if (!allied(S, e.owner, pl.id)) { if (e.cls === 'air' && D[e.type].weapons.length) C.enemyAir++; if (e.type === 'nuke') C.enemyNuke = true; }
+      // count only enemy air / nukes this AI has seen (now or remembered), never the hidden global list
+      for (const m of K.mem) if (!allied(S, m.owner, pl.id)) { if (m.cls === 'air' && D[m.type] && D[m.type].weapons.length) C.enemyAir++; if (m.type === 'nuke') C.enemyNuke = true; }
       const sc = (S.W || 2800) / 2800;
       C.shipyard_ok = !!findSite(S, 'shipyard', pl.sx, pl.sy, 650 * sc);
       const cons = mine.filter(e => e.kind === 'unit' && D[e.type].W);
@@ -1429,6 +1577,7 @@
           let best = null, bs = 1e9;
           for (const en of S.ents) {
             if (allied(S, en.owner, pl.id) || !canCapture(en)) continue;
+            if (!aiSees(S, K, en)) continue;
             const bt = D[en.type].bt || 400; if (bt > maxBt) continue;
             const dd = hyp(en.x - cm.x, en.y - cm.y); if (dd > reach) continue;
             const sc = dd + bt * 0.05; if (sc < bs) { bs = sc; best = en; }
@@ -1438,42 +1587,76 @@
       }
       // nukes
       for (const s of mine) if (s.type === 'nuke' && s.stock >= 1) {
-        let tg = null, bd = 1e9; for (const e of S.ents) if (!allied(S, e.owner, pl.id) && e.kind === 'building' && e.done) { const d = hyp(e.x - s.x, e.y - s.y); if (d < bd) { bd = d; tg = e; } }
+        // nukes only at enemy buildings this AI can currently see or remembers seeing
+        let tg = null, bd = 1e9;
+        for (const e of S.ents) if (!allied(S, e.owner, pl.id) && e.kind === 'building' && e.done && aiSees(S, K, e)) { const d = hyp(e.x - s.x, e.y - s.y); if (d < bd) { bd = d; tg = { x: e.x, y: e.y }; } }
+        if (!tg) for (const m of K.mem) if (m.kind === 'building' && !allied(S, m.owner, pl.id)) { const d = hyp(m.x - s.x, m.y - s.y); if (d < bd) { bd = d; tg = { x: m.x, y: m.y }; } }
         if (tg) out.push({ t: 'nuke', p: pl.id, id: s.id, x: tg.x, y: tg.y });
+      }
+      // scouting: fast/cheap units (and scout planes) explore unexplored map areas and plausible enemy start areas
+      const scoutCap = df === 'easy' ? 1 : df === 'hard' ? 3 : 2;
+      const scoutGoals = [];
+      const scouts = [];
+      for (const u of mine) {
+        if (u.kind !== 'unit' || D[u.type].W || D[u.type].carry) continue;
+        if (u.aiScout && u.type !== 'commander') scouts.push(u);
+      }
+      const scoutRank = t => t === 'peregrine' ? 0 : (t === 'dart' || t === 'hawk' || t === 'skimmer' || t === 'grunt') ? 1 : 2;
+      if (scouts.length < scoutCap && S.tick > 900) {
+        const cands = mine.filter(u => u.kind === 'unit' && !u.aiScout && u.type !== 'commander' && !D[u.type].W && !D[u.type].carry && u.cls !== 'sub' && (!u.order || u.order.t === 'move'));
+        cands.sort((a, b) => scoutRank(a.type) - scoutRank(b.type) || a.id - b.id);
+        for (const u of cands) { if (scouts.length >= scoutCap) break; if (scoutRank(u.type) === 2 && scouts.length >= 1 && S.tick < 3600) continue; u.aiScout = 1; scouts.push(u); }
+      }
+      for (const u of mine) if (u.type === 'peregrine' && !u.aiScout) { u.aiScout = 1; scouts.push(u); }
+      for (const sc of scouts) {
+        if (sc.order && !sc.aiGoing) continue; // busy with something else (e.g. leaving the factory)
+        if (sc.order && sc.aiGoing && hyp(sc.order.x - sc.x, sc.order.y - sc.y) > 80) { scoutGoals.push({ x: sc.aiGx, y: sc.aiGy }); continue; }
+        const g = aiExploreGoal(S, pl, K, sc, scoutGoals);
+        if (g) { scoutGoals.push(g); sc.aiGoing = 1; sc.aiGx = Math.round(g.x); sc.aiGy = Math.round(g.y); out.push({ t: 'move', p: pl.id, ids: [sc.id], x: sc.aiGx, y: sc.aiGy }); }
+      }
+      // defence: if our base or units were recently hit, send idle nearby fighters to the trouble spot
+      const threat = K.threats.filter(t => S.tick - t.t < 600).sort((a, b) => b.t - a.t)[0];
+      if (threat) {
+        const defenders = mine.filter(e => e.kind === 'unit' && !e.aiScout && !D[e.type].W && !D[e.type].carry && e.type !== 'commander' && !e.order && D[e.type].weapons.length && hyp(e.x - threat.x, e.y - threat.y) < 1800 * ((S.W || 2800) / 2800));
+        if (defenders.length) out.push({ t: 'move', p: pl.id, ids: defenders.map(e => e.id), x: threat.ax != null ? threat.ax : threat.x, y: threat.ay != null ? threat.ay : threat.y, am: df !== 'easy' ? 1 : 0 });
       }
       // attack waves
       const firstAtk = df === 'easy' ? 10800 : df === 'hard' ? 4200 : 6300;
       if (S.tick < firstAtk) continue;
-      const army = mine.filter(e => e.kind === 'unit' && !D[e.type].W && !D[e.type].carry && e.type !== 'peregrine' && !e.order);
-      for (const sc of mine) if (sc.type === 'peregrine' && !sc.order) { const sp = S.spots[Math.floor(rnd(S) * S.spots.length)]; out.push({ t: 'move', p: pl.id, ids: [sc.id], x: sp.x, y: sp.y }); }
+      const army = mine.filter(e => e.kind === 'unit' && !e.aiScout && !D[e.type].W && !D[e.type].carry && e.type !== 'peregrine' && !e.order);
       if (army.length >= pl.wave) {
         const foes = S.players.filter(q => q.alive && !allied(S, q.id, pl.id));
-        let tgt = null;
         if (!foes.length) continue;
-        if (df === 'easy') tgt = foes[Math.floor(rnd(S) * foes.length)];
-        else if (df === 'hard') {
-          let bd = 1e9;
-          for (const q of foes) {
-            const cm = S.ents.find(e => e.owner === q.id && e.type === 'commander' && !e.dead);
-            const d = hyp((cm ? cm.x : q.sx) - pl.sx, (cm ? cm.y : q.sy) - pl.sy);
-            if (d < bd) { bd = d; tgt = q; }
-          }
-        } else {
-          let bd = 1e9;
-          for (const q of foes) { const d = hyp(q.sx - pl.sx, q.sy - pl.sy); if (d < bd) { bd = d; tgt = q; } }
-        }
-        if (!tgt) continue;
-        const cm = S.ents.find(e => e.owner === tgt.id && e.type === 'commander' && !e.dead);
-        const tx = (df === 'hard' && cm) ? cm.x : tgt.sx, ty = (df === 'hard' && cm) ? cm.y : tgt.sy;
         const am = df !== 'easy';
-        const myR = regionAt(S, pl.sx, pl.sy), sameLand = regionAt(S, tgt.sx, tgt.sy) === myR;
+        const obj = aiObjective(S, pl, K, df);
+        let tx, ty, search = false;
+        if (obj) { tx = obj.x; ty = obj.y; }
+        else {
+          // nothing known: search instead of marching on a hidden base
+          const g = aiExploreGoal(S, pl, K, { x: pl.sx, y: pl.sy }, scoutGoals);
+          if (!g) continue;
+          tx = g.x; ty = g.y; search = true;
+        }
+        tx = Math.round(tx); ty = Math.round(ty);
+        const myR = regionAt(S, pl.sx, pl.sy), sameLand = regionAt(S, tx, ty) === myR;
         const land = army.filter(e => e.cls !== 'air' && e.cls !== 'ship' && e.cls !== 'sub' && (sameLand || e.cls === 'hover'));
         const sea = army.filter(e => e.cls === 'ship' || e.cls === 'sub');
         const fighters = army.filter(e => e.type === 'hawk'), bombers = army.filter(e => e.type === 'thunder');
-        if (land.length) out.push({ t: 'move', p: pl.id, ids: land.map(e => e.id), x: tx, y: ty, am });
-        if (sea.length) out.push({ t: 'move', p: pl.id, ids: sea.map(e => e.id), x: tx, y: ty, am });
-        if (fighters.length) out.push({ t: 'move', p: pl.id, ids: fighters.map(e => e.id), x: tx, y: ty, am });
-        if (bombers.length) { let tb = cm || null, tbd = 1e9; if (!tb || df !== 'hard') { tb = null; tbd = 1e9; for (const e of S.ents) if (e.owner === tgt.id && e.kind === 'building') { const d = hyp(e.x - pl.sx, e.y - pl.sy); if (d < tbd) { tbd = d; tb = e; } } } if (tb) out.push({ t: 'attack', p: pl.id, ids: bombers.map(e => e.id), target: tb.id }); }
+        if (search) {
+          // send a search party (about half, at least a few) to look around; the rest stays home to defend
+          const party = army.slice(0, Math.max(3, Math.ceil(army.length / 2)));
+          out.push({ t: 'move', p: pl.id, ids: party.map(e => e.id), x: tx, y: ty, am });
+        } else {
+          if (land.length) out.push({ t: 'move', p: pl.id, ids: land.map(e => e.id), x: tx, y: ty, am });
+          if (sea.length) out.push({ t: 'move', p: pl.id, ids: sea.map(e => e.id), x: tx, y: ty, am });
+          if (fighters.length) out.push({ t: 'move', p: pl.id, ids: fighters.map(e => e.id), x: tx, y: ty, am });
+          if (bombers.length) {
+            let tb = null;
+            if (obj && obj.live && obj.b) tb = obj.id;
+            if (tb) out.push({ t: 'attack', p: pl.id, ids: bombers.map(e => e.id), target: tb });
+            else out.push({ t: 'move', p: pl.id, ids: bombers.map(e => e.id), x: tx, y: ty, am: 1 });
+          }
+        }
         const cap = df === 'easy' ? 22 : df === 'hard' ? 44 : 34;
         const stepW = df === 'easy' ? 2 : df === 'hard' ? 5 : 3;
         pl.wave = Math.min(cap, pl.wave + stepW);
@@ -1768,6 +1951,7 @@
   const SKIP = new Set(['fmap', 'byId', 'grid', 'map', 'fx', 'occ', 'blk', 'region', 'spots', 'vents', 'gw']);
   function serialize(S) {
     const o = {}; for (const k in S) if (!SKIP.has(k)) o[k] = S[k];
+    if (S.aiKnow) { const ak = {}; for (const k of Object.keys(S.aiKnow)) { const K = S.aiKnow[k] || {}; ak[k] = { mem: K.mem || [], threats: K.threats || [] }; } o.aiKnow = ak; }
     o.players = S.players.map(p => {
       const q = {}; for (const k in p) if (k !== 'explored') q[k] = p[k];
       if (p.explored && p.explored.length) q.explored = packEx(p.explored);
